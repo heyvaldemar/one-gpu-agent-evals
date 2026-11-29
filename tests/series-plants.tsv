@@ -23,3 +23,5 @@
 "workstation/run_series.py"	" and len(values) == len(fields.split(\",\")) else None"	" else None"	"a reading nvidia-smi left out shifts the rest onto other names"
 "workstation/run_series.py"	"    if plan[\"server\"].get(\"gpu_flags\") and not shutil.which(\"nvidia-smi\"):\n"	"    if False:\n"	"a GPU series starts with no nvidia-smi to read the card"
 "workstation/run_series.py"	"            if limit is None:\n"	"            if raw is not None and limit is None:\n"	"a unit runs at a power limit that got no answer, without the host's word"
+"workstation/run_series.py"	"    args += unit.get(\"server_extra_args\", [])\n"	"    pass\n"	"a unit's --n-cpu-moe and --load-mode never reach the server"
+"workstation/run_series.py"	"            if (flag not in EXTRA_ARGS or flags.count(flag) > 1 or not isinstance(value, str)\n"	"            if (False or flags.count(flag) > 1 or not isinstance(value, str)\n"	"a unit may add any flag to the release's server arguments"

@@ -358,6 +358,34 @@ PY
 unpacked "capacity.py left empty" ': >scripts/capacity.py' empty
 unpacked "a module beside capacity.py that the release does not hold" 'printf "x = 1\n" >scripts/json.py' extra
 
+# A unit may add --n-cpu-moe and --load-mode to the release's arguments, and
+# nothing else: gpt-oss-120b needs both to run on a 24 GB card.
+python3 -I - "$work/plan.json" "$work/plan-addargs.json" "$work/plan-badargs.json" <<'PY'
+import json, sys
+plan = json.load(open(sys.argv[1]))
+u = plan["units"]
+plan["units"] = [dict(u[1], server_extra_args=["--n-cpu-moe", "27", "--load-mode", "none"])]
+json.dump(plan, open(sys.argv[2], "w"))
+plan["units"] = [dict(u[0], server_extra_args=["--n-cpu-moe", "27", "--threads", "4"])]
+json.dump(plan, open(sys.argv[3], "w"))
+PY
+if SERIES_SKIP_ISOLATION_CHECK="a test machine is not the environment" MODELS_LOCK="$work/models.lock" \
+     python3 -I "$ROOT/workstation/run_series.py" "$work/plan-addargs.json" "$work/out-addargs" >"$work/run-addargs.txt" 2>&1 \
+   && python3 -I -c 'import json, sys; a = json.load(open(sys.argv[1]))["server_args"]; sys.exit(a[-4:] != ["--n-cpu-moe", "27", "--load-mode", "none"])' \
+        "$work/out-addargs/units/u2/manifest.json"; then
+  pass "a unit's --n-cpu-moe and --load-mode reach the server, after the release's arguments"
+else
+  fail "a unit's extra server arguments did not reach the server: $(tail -2 "$work/run-addargs.txt" | tr '\n' ' ')"
+fi
+if SERIES_SKIP_ISOLATION_CHECK="a test machine is not the environment" MODELS_LOCK="$work/models.lock" \
+     python3 -I "$ROOT/workstation/run_series.py" "$work/plan-badargs.json" "$work/out-badargs" >"$work/run-badargs.txt" 2>&1; then
+  fail "a unit added --threads to the release's server arguments and the series ran"
+elif grep -q "only --n-cpu-moe N and --load-mode" "$work/run-badargs.txt" && [ -z "$(ls "$work/out-badargs/units" 2>/dev/null)" ]; then
+  pass "any other added server argument stops the series before any unit"
+else
+  fail "an added --threads was not refused cleanly: $(tail -2 "$work/run-badargs.txt" | tr '\n' ' ')"
+fi
+
 # An environment that is not closed: the isolation check runs and fails here.
 if series "$work/out3" >"$work/run4.txt" 2>&1; then
   fail "a series started although its isolation check had not passed"

@@ -153,6 +153,17 @@ pins = dict(re.findall(r"^([A-Z0-9_]+_IMAGE)=(\S+)$", open(sys.argv[3]).read(), 
 bad = []
 if not theirs or ours != theirs:
     bad.append("its server's arguments %s are not the release's GPU server's %s" % (ours, theirs))
+# A unit may add where a mixture of experts keeps its experts and how the
+# weights are read in, each once, and nothing else (workstation/run_series.py).
+allowed = {"--n-cpu-moe": r"[0-9]{1,3}", "--load-mode": r"none|mmap"}
+for u in plan["units"]:
+    extra = u.get("server_extra_args", [])
+    flags = extra[::2] if isinstance(extra, list) else [None]
+    if not isinstance(extra, list) or len(extra) % 2 or any(
+            f not in allowed or flags.count(f) > 1 or not isinstance(v, str) or not re.fullmatch(allowed[f], v)
+            for f, v in zip(flags, extra[1::2])):
+        bad.append("unit %s adds %s to the release's server arguments: only --n-cpu-moe N and --load-mode none|mmap"
+                   % (u.get("id"), extra))
 if plan["images"]["server"] != pins.get("LLAMA_CUDA_IMAGE"):
     bad.append("its server image is not LLAMA_CUDA_IMAGE")
 if plan["images"]["client"] != pins.get("PYTHON_IMAGE"):

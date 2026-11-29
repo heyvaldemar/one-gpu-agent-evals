@@ -1,0 +1,49 @@
+{
+ "_about": "A probe, never published: gpt-oss-120b read in (--load-mode none, chosen on 24.11 from memory-2) on the flagship's GPU server's own arguments, before its row is planned. memory-1 and memory-2 ran one slot of 8192 tokens; the release serves eight slots of 65536 tokens in all, with --cache-ram 512, so its KV cache and compute buffers take more of the card. This spec measures that, from most experts on the CPU to the fewest that left room on 24.11, so the row's --n-cpu-moe is the smallest that keeps the card below its edge with the release's arguments. The first N that does not come up ends it. The host gives the environment more memory for this block only and puts it back after. Files carried in under /srv/line2, listed in /srv/line2/SHA256SUMS, as for memory-1 and memory-2.",
+ "probe": "gpt-oss-120b-memory-3",
+ "probes": "/etc/portfolio/probes",
+ "carry_in": "/srv/line2/SHA256SUMS",
+ "model": "gpt-oss-120b",
+ "models_dir": "/srv/line2/models",
+ "image": "ghcr.io/ggml-org/llama.cpp:server-cuda-b11429@sha256:a863a2d1dc2cbc5326c995ae380eec9c57f37a7e1cac944f0c6f43e4e9afff23",
+ "client_image": "docker.io/library/python:3.13-alpine@sha256:1e1f6334529d1fb26a2ef619d7cffb30a7c7d7cc1cc7338ebee283a58d1aeaca",
+ "base_args": [
+  "-m",
+  "/models/model.gguf",
+  "--alias",
+  "gpt-oss-120b",
+  "--jinja",
+  "-c",
+  "65536",
+  "-np",
+  "8",
+  "-ngl",
+  "99",
+  "--metrics",
+  "--cache-ram",
+  "512",
+  "--reasoning",
+  "off",
+  "--host",
+  "0.0.0.0",
+  "--port",
+  "8080"
+ ],
+ "gpu_flags": [
+  "--device",
+  "nvidia.com/gpu=all"
+ ],
+ "n_cpu_moe": [
+  28,
+  27,
+  26,
+  25
+ ],
+ "mmap": [
+  "no-mmap"
+ ],
+ "ready_timeout_s": 1500,
+ "calls": 3,
+ "max_tokens": 128,
+ "budget_s": 2400
+}

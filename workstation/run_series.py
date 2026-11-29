@@ -60,6 +60,26 @@ SERVER = "series-server"
 UNIT_FILES = {"manifest.json", "capacity.json", "calls.jsonl", "client.log", "server.log", "recompute.txt",
               "gpu-samples.csv"}
 SAFE_NAME = re.compile(r"[A-Za-z0-9._-]{1,128}")
+# The only arguments a unit may add to the release's GPU server's: where a
+# mixture of experts keeps its experts, and how the weights are read in. They
+# decide whether a model larger than the card runs on it at all, not how the
+# load is served; everything else stays the release's.
+EXTRA_ARGS = {"--n-cpu-moe": re.compile(r"[0-9]{1,3}"), "--load-mode": re.compile(r"none|mmap")}
+
+
+def extra_args_refused(plan):
+    """Why a unit's server_extra_args are refused, or None."""
+    for unit in plan["units"]:
+        extra = unit.get("server_extra_args", [])
+        if not isinstance(extra, list) or len(extra) % 2:
+            return "unit %s: server_extra_args is not a list of flag and value pairs" % unit.get("id")
+        flags = extra[::2]
+        for flag, value in zip(flags, extra[1::2]):
+            if (flag not in EXTRA_ARGS or flags.count(flag) > 1 or not isinstance(value, str)
+                    or not EXTRA_ARGS[flag].fullmatch(value)):
+                return ("unit %s adds %r %r to the release's server arguments: only --n-cpu-moe N and "
+                        "--load-mode none|mmap may be added, each once" % (unit.get("id"), flag, value))
+    return None
 SAMPLE_FIELDS = ("timestamp,power.draw,power.limit,clocks.sm,clocks.mem,temperature.gpu,utilization.gpu,"
                  "memory.used,memory.total,pcie.link.gen.current,pcie.link.width.current,"
                  "pcie.link.gen.max,pcie.link.width.max")
@@ -318,6 +338,7 @@ def _unit_run(plan, unit, udir):
     for src, dst in server.get("mounts", []):
         cmd += ["-v", "%s:%s:ro" % (os.path.join(ROOT, src) if not src.startswith("/") else src, dst)]
     args = [a.replace("@MODEL@", unit["model"]) for a in server["args"]]
+    args += unit.get("server_extra_args", [])
     cmd += [plan["images"]["server"]] + args
     t0 = time.time()
     r = run(cmd)
@@ -388,7 +409,11 @@ def main(argv):
     inv = {"started": utc(), "power_limit_w": opts.get("--power-limit-w"), "only": opts.get("--only"),
            "interrupted_units": [], "units": {}}
     series["invocations"].append(inv)
-    pre, why = preflight(plan, series, os.environ.get("SERIES_SKIP_ISOLATION_CHECK"))
+    # A plan that adds what the release does not allow is refused before the
+    # preflight, which would spend minutes hashing the models first.
+    why, pre = extra_args_refused(plan), {}
+    if not why:
+        pre, why = preflight(plan, series, os.environ.get("SERIES_SKIP_ISOLATION_CHECK"))
     inv["preflight"] = pre
     first = next((i["preflight"]["conditions"] for i in series["invocations"][:-1]
                   if i.get("preflight", {}).get("conditions")), None)
