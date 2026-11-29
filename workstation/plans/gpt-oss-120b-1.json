@@ -1,0 +1,68 @@
+{
+  "_about": "The gpt-oss-120b row of the flagship's GPU server on one RTX 4090, with its release's arguments (eight slots of 8192 tokens, --cache-ram 512, --reasoning off). A 24 GB card cannot hold the 120b model, so the unit adds the two arguments the runner allows: --n-cpu-moe 26 keeps the experts of 26 of its 36 layers in the environment's memory, and --load-mode none reads the file in instead of mapping it. 26 is the smallest N that left room on the card with the release's arguments in probe gpt-oss-120b-memory-3 on 29.11 (card peak 22,672 MiB of 24,564; N=25 peaked at 23,830). The server container gets 58 GiB: that probe's container peaked at 54.1 GB with its page cache, 44.4 GB resident, in an environment of 63 GiB the host gives it for this block only. One unit at the card's default limit on all cores, levels 1, 2, 4 and 8. Series 1, 2 and 3 are the same plan on three nights. Paths are the environment's (ADR 3), as for probe-gptoss-1; nothing under /srv/line1 changes.",
+  "series": "gpt-oss-120b-1",
+  "probes": "/etc/portfolio/probes",
+  "carry_in": "/srv/line2/SHA256SUMS",
+  "accelerator": "GPU, NVIDIA GeForce RTX 4090, a workstation",
+  "flagship": {
+    "tag": "v1.9.0",
+    "sha256": "623da314d0e2c13a29bc85ef60cdf5ab975f542f3342448721e898fc6e29cb4d",
+    "archive": "/srv/line1/archive/kubernetes-air-gapped-ai-agent-v1.9.0.tar.gz",
+    "dir": "/srv/line1/flagship"
+  },
+  "images": {
+    "server": "ghcr.io/ggml-org/llama.cpp:server-cuda-b11429@sha256:a863a2d1dc2cbc5326c995ae380eec9c57f37a7e1cac944f0c6f43e4e9afff23",
+    "client": "docker.io/library/python:3.13-alpine@sha256:1e1f6334529d1fb26a2ef619d7cffb30a7c7d7cc1cc7338ebee283a58d1aeaca"
+  },
+  "models_dir": "/srv/line2/models",
+  "server": {
+    "args": [
+      "-m",
+      "/models/model.gguf",
+      "--alias",
+      "@MODEL@",
+      "--jinja",
+      "-c",
+      "65536",
+      "-np",
+      "8",
+      "-ngl",
+      "99",
+      "--metrics",
+      "--cache-ram",
+      "512",
+      "--reasoning",
+      "off",
+      "--host",
+      "0.0.0.0",
+      "--port",
+      "8080"
+    ],
+    "memory": "58g",
+    "gpu_flags": [
+      "--device",
+      "nvidia.com/gpu=all"
+    ]
+  },
+  "units": [
+    {
+      "id": "gpt-oss-120b-450w-all-cpus",
+      "model": "gpt-oss-120b",
+      "power_limit_w": 450,
+      "server_cpus": "all",
+      "levels": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "min_seconds": 30,
+      "server_extra_args": [
+        "--n-cpu-moe",
+        "26",
+        "--load-mode",
+        "none"
+      ]
+    }
+  ]
+}
