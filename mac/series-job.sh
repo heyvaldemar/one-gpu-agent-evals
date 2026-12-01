@@ -39,7 +39,7 @@ names=$(printf '%s\n' "$(hostname -s)" "$(scutil --get LocalHostName 2>/dev/null
 while IFS= read -r n; do
   [ -n "$n" ] || continue
   hit=$(grep -rlF -- "$n" "$dest" | head -n 1)
-  [ -z "$hit" ] || { say "a file names this Mac or its user (${hit#$dest/}): not pushed"; exit 1; }
+  [ -z "$hit" ] || { say "a file names this Mac or its user (${hit#"$dest"/}): not pushed"; exit 1; }
 done <<<"$names"
 git -C "$RESULTS" add "series/$plan"
 TZ=UTC git -C "$RESULTS" commit -q -m "$plan: runner exit $rc" || say "nothing new to commit"

@@ -44,7 +44,11 @@ port=8080; prev=""
 for a in "\$@"; do [ "\$prev" = "--port" ] && port="\$a"; prev="\$a"; done
 exec "$PY" -I "$ROOT/tests/stub_server.py" "\$port" 127.0.0.1
 EOF
-printf '#!/bin/sh\n[ "$1" = "--version" ] && { echo stub; exit 0; }\nsleep 1; exit 3\n' >"$work/bin/llama-server-exits"
+cat >"$work/bin/llama-server-exits" <<'EOF'
+#!/bin/sh
+[ "$1" = "--version" ] && { echo stub; exit 0; }
+sleep 1; exit 3
+EOF
 chmod +x "$work/bin/llama-server" "$work/bin/llama-server-exits"
 
 python3 -I - "$work" "$FLAGSHIP" "$ARCHIVE" "$SHA" "$PY" "$PYV" "$(sum "$work/bin/llama-server")" "$(sum "$work/bin/llama-server-exits")" <<'PY'

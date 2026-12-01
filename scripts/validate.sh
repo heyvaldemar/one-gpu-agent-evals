@@ -196,7 +196,7 @@ for a in (theirs, ours):
             a[a.index(flag) + 1] = "*"
 cuda = re.search(r"^LLAMA_CUDA_IMAGE=.*:server-cuda-(b[0-9]+)@", open(sys.argv[3]).read(), re.M)
 commit = re.search(r"^COMMIT=([0-9a-f]{40})$", open(sys.argv[4]).read(), re.M)
-pyimg = re.search(r"^PYTHON_IMAGE=.*:python:([0-9]+\.[0-9]+)-", open(sys.argv[3]).read(), re.M)
+pyimg = re.search(r"^PYTHON_IMAGE=.*/python:([0-9]+\.[0-9]+)-", open(sys.argv[3]).read(), re.M)
 lock = {l.split()[0] for l in open(sys.argv[5]) if l.strip() and not l.lstrip().startswith("#")}
 build = plan["server"].get("build", {})
 bad = []

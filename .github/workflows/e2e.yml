@@ -61,7 +61,7 @@ jobs:
       - name: ShellCheck
         run: |
           shellcheck --version
-          shellcheck scripts/*.sh tests/*.sh
+          shellcheck scripts/*.sh tests/*.sh mac/*.sh
 
       - name: The Python compiles
         run: python3 -I -m py_compile loadgen/calls.py scripts/recompute.py workstation/isolation_check.py workstation/run_series.py workstation/memory_probe.py mac/run_series.py train/release.py train/generate.py train/check_data.py tests/stub_server.py tests/plant-violations.py
