@@ -13,10 +13,12 @@ own and redone, nothing deleted, and a series that does not go on once the
 conditions it began under have changed.
 
 What differs, and why (ADR 5):
-  - The server is llama.cpp's llama-server built with Metal from the tag the
-    flagship's CUDA image was built from, a binary whose sha256 the plan pins
-    and whose own --version the manifest keeps. There is no Metal image, and a
-    container on macOS cannot reach the GPU.
+  - The server is llama.cpp's own macOS arm64 release of the tag the
+    flagship's CUDA image was built from (llama-server and the libraries it
+    loads, Metal among them), its archive pinned by sha256 and its unpacked
+    directory held to that archive file for file, link for link; the
+    server's own --version goes into the series. There is no Metal image,
+    and a container on macOS cannot reach the GPU.
   - It listens on 127.0.0.1, not on the release's 0.0.0.0: a Mac on a home
     network is not a closed environment, so the server is not offered to it.
     That one value is replaced, and the manifest says so; every other argument
@@ -40,12 +42,14 @@ MAC_SERIES_TEST names why the Mac's own checks (the platform, the power
 source, Low Power Mode, the load) are skipped, for tests/mac_series.sh on a
 Linux runner; the manifest records it, and such a series is never published.
 """
+import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import time
@@ -151,6 +155,44 @@ def mac_state(plan, test):
     return st, None
 
 
+def release_differs(archive, root):
+    """What in root is not the release archive unpacked with its top directory
+    stripped: files missing, files whose bytes differ, links whose target
+    differs or that are files now, and anything the archive does not hold.
+    The server loads its libraries from beside it, so every one of them is
+    the release's or the series does not start."""
+    want = {}
+    with tarfile.open(archive) as t:
+        for m in t:
+            if "/" not in m.name or m.isdir():
+                continue
+            rel = m.name.split("/", 1)[1]
+            if m.issym():
+                want[rel] = ("link", m.linkname)
+            elif m.isfile():
+                h, f = hashlib.sha256(), t.extractfile(m)
+                for block in iter(lambda: f.read(1 << 20), b""):
+                    h.update(block)
+                want[rel] = ("file", h.hexdigest())
+            else:
+                want[rel] = ("other", None)
+    have = {}
+    for top, dirs, files in os.walk(root):
+        for n in files + [d for d in dirs if os.path.islink(os.path.join(top, d))]:
+            full = os.path.join(top, n)
+            have[os.path.relpath(full, root)] = full
+    missing, changed = [], []
+    for rel, (kind, value) in want.items():
+        path = have.get(rel)
+        if path is None:
+            missing.append(rel)
+        elif not ((kind == "link" and os.path.islink(path) and os.readlink(path) == value)
+                  or (kind == "file" and not os.path.islink(path) and rs.sha256(path) == value)):
+            changed.append(rel)
+    extra = [n for n in have if n not in want]
+    return len(want), sorted(missing), sorted(changed), sorted(extra)
+
+
 def preflight(plan, test):
     pre = {"at": rs.utc(), "isolation": {"state": "not a closed environment",
                                          "why": "a Mac on a home network (ADR 5); the server listens on 127.0.0.1 only"}}
@@ -160,10 +202,16 @@ def preflight(plan, test):
         return pre, why
     server = plan["server"]
     binary = server["binary"]
-    got = rs.sha256(binary) if os.path.isfile(binary) else None
-    pre["server"] = {"binary_sha256": got, "build": server.get("build")}
-    if got != server["binary_sha256"]:
-        return pre, "the server binary is %s, the plan pins %s" % (got, server["binary_sha256"])
+    got = rs.sha256(server["archive"]) if os.path.isfile(server["archive"]) else None
+    pre["server"] = {"archive_sha256": got, "build": server.get("build")}
+    if got != server["archive_sha256"]:
+        return pre, "the server's release archive is %s, the plan pins %s" % (got, server["archive_sha256"])
+    count, missing, changed, extra = release_differs(server["archive"], server["dir"])
+    pre["server"]["unpacked"] = {"files": count, "missing": len(missing), "changed": len(changed), "extra": len(extra)}
+    if missing or changed or extra or not os.path.realpath(binary).startswith(os.path.realpath(server["dir"]) + os.sep):
+        return pre, ("the server's directory %s is not its release archive unpacked: %d missing, %d changed, %d not in it "
+                     "(first: %s)" % (server["dir"], len(missing), len(changed), len(extra),
+                                      ", ".join((missing + changed + extra)[:3]) or "the binary is outside it"))
     # Its own word on what it is, asked only once its bytes are the pinned ones.
     version = rs.run([binary, "--version"], timeout=30)
     pre["server"]["version"] = (version.stdout + version.stderr).strip()[-400:]
@@ -200,7 +248,7 @@ def preflight(plan, test):
     # system by its major and minor version only, never its build (AGENTS.md).
     pre["conditions"] = {"chip": sysctl("machdep.cpu.brand_string"), "memory_bytes": sysctl("hw.memsize"),
                          "cpus": sysctl("hw.ncpu"), "macos": ".".join(product.split(".")[:2]) or None,
-                         "server_binary_sha256": server["binary_sha256"], "client_python": pre["client"]["python"]}
+                         "server_archive_sha256": server["archive_sha256"], "client_python": pre["client"]["python"]}
     return pre, None
 
 

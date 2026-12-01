@@ -1,7 +1,10 @@
 # file	old	new	what tests/mac_series.sh must notice
 "mac/run_series.py"	"        args[args.index(\"--host\") + 1] = \"127.0.0.1\"\n"	"        pass\n"	"the server is offered to the network on the release's 0.0.0.0"
 "mac/run_series.py"	"    args[args.index(\"-m\") + 1] = os.path.join(plan[\"models_dir\"], unit[\"model\"] + \".gguf\")\n"	"    pass\n"	"the server is given the container's model path, not the model's own"
-"mac/run_series.py"	"    if got != server[\"binary_sha256\"]:\n        return pre, \"the server binary is"	"    if False:\n        return pre, \"the server binary is"	"a server binary that is not the pinned one runs"
+"mac/run_series.py"	"    if got != server[\"archive_sha256\"]:\n"	"    if False:\n"	"a server release archive that is not the pinned one is used"
+"mac/run_series.py"	"(kind == \"file\" and not os.path.islink(path) and rs.sha256(path) == value)"	"(kind == \"file\")"	"a library of the release changed on disk is loaded"
+"mac/run_series.py"	"(kind == \"link\" and os.path.islink(path) and os.readlink(path) == value)"	"(kind == \"link\")"	"a library link of the release pointing elsewhere is followed"
+"mac/run_series.py"	"    extra = [n for n in have if n not in want]\n"	"    extra = []\n"	"a library the release does not hold sits beside the server"
 "mac/run_series.py"	"        while time.time() - t0 < wait and proc.poll() is None:\n"	"        while time.time() - t0 < wait:\n"	"a server that exited is waited for until the timeout"
 "mac/run_series.py"	"        if name.endswith(\".partial\") and name[:-len(\".partial\")] in ids:\n"	"        if False:\n"	"a unit cut short is not set aside and redone"
 "mac/run_series.py"	"    if sys.platform != \"darwin\" or os.uname().machine != \"arm64\":\n"	"    if False:\n"	"a machine that is not a Mac with Apple silicon is measured as one"

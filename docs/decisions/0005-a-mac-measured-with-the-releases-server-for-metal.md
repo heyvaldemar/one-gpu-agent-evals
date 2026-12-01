@@ -1,4 +1,4 @@
-# 5. A Mac, measured with the release's server built for Metal
+# 5. A Mac, measured with the release's server for Metal
 
 - Status: accepted
 - Date: 2026-12-01
@@ -11,7 +11,7 @@ Three of the rules for the station do not carry over to it as written. The flags
 
 ## Decision
 
-- **The server** is llama.cpp's `llama-server`, built with Metal by `mac/build-llama.sh` from tag b11429. That is the tag of the flagship's pinned CUDA image (`images.lock`). The clone is refused unless the tag names commit `d81235049384534c167caea52b85a694f6103d14`. The binary is static, with its Metal shaders embedded, and links nothing outside the system's own libraries. A Mac plan pins the binary's sha256, and the runner keeps the binary's own `--version` in the series. A binary built again is a new pin, and its series is a new series.
+- **The server** is llama.cpp's own macOS arm64 release of tag b11429, the tag of the flagship's pinned CUDA image (`images.lock`): `llama-b11429-bin-macos-arm64.tar.gz` from ggml-org/llama.cpp's GitHub release, built by that project's CI. `mac/fetch-llama.sh` downloads it and deletes it unless its sha256 is `740288ec6887be94280a5dfa25b5e23a78285cab104519e6c7e218904ee82459`, the digest GitHub lists for that asset. A Mac plan pins the same sha256. Before any unit, the runner holds the unpacked directory to the archive file for file and link for link, with nothing added, because `llama-server` loads its Metal and ggml libraries from beside it. The server's own `--version` goes into the series. Another tag is a new pin, and its series is a new series.
 - **The arguments** are the release's GPU server's, held by `scripts/validate.sh plan` as on the station, with two exceptions the runner applies and records in each unit's manifest. The model's path is the Mac's own file. `--host` is 127.0.0.1 in place of 0.0.0.0, because a Mac on a home network should not offer the server to it.
 - **The weights** are the same files by the sha256 `models.lock` pins. The load is the flagship's `capacity.py`, unchanged, through `loadgen/calls.py`, run by a Python 3.13 of the plan's, the station client's version. Every level is recomputed from its call records, and a unit is done whole or measured again whole, as on the station (`mac/run_series.py` reuses its code).
 - **Not a closed environment.** The Mac runs nothing else during a series. A unit starts only on mains power, with Low Power Mode off and the one-minute load at or below the plan's limit, and the runner checks this again before each unit. Each manifest says the Mac is not a closed environment.
@@ -22,15 +22,15 @@ Three of the rules for the station do not carry over to it as written. The flags
 
 - A Mac number and a station number come from the same release, the same load generator and the same weights, and are recomputed the same way. They differ in the server's backend (Metal against CUDA, from one llama.cpp commit), the client's Python (native against a container), the power that can be measured, and the isolation.
 - A Mac's number says "measured on a MacBook Pro with an M4 Pro". It names neither the machine nor its owner.
-- Moving to a new llama.cpp tag moves `images.lock`, `mac/build-llama.sh`'s commit and every Mac plan's binary pin together.
+- Moving to a new llama.cpp tag moves `images.lock`, `mac/fetch-llama.sh`'s tag and sha256, and every Mac plan's pin, together.
 
 ## Alternatives
 
-- **llama.cpp from Homebrew.** Rejected: it is built from whichever tag is current, not from the flagship's, and with options this repository does not choose.
+- **llama.cpp from Homebrew, or built here from the tag.** Homebrew is rejected because it builds whichever tag is current, with its own options. A build from the tag on the Mac gives a binary whose hash nobody else can reproduce or check in advance. llama.cpp's own release asset of the same tag has a digest anyone can check.
 - **MLX (mlx-lm).** Apple's own stack may be faster on this hardware. It is not the flagship's server and does not read the same weights, so it would answer a different question. It can become a row of its own later, and it is never mixed into line 1.
 - **The CPU image in a Linux VM.** Rejected: that measures a VM's CPU and leaves out the GPU, which is the hardware a buyer is asking about.
 - **powermetrics for GPU power.** Rejected: it needs root, and a runner that holds root on someone's laptop is a worse trade than a whole-machine reading.
 
 ## How this is explained to a customer
 
-"We ran the flagship's own server code, built for the Mac's GPU from the same commit as the CUDA image, against the same model files and the same load, and we recomputed every number from the record of each call. The Mac was on mains power and doing nothing else. Its power figure is the whole laptop at the adapter, because that is what macOS reports without admin rights, so it is not comparable watt for watt with a card's board power."
+"We ran the flagship's own server code, from the llama.cpp project's own Mac release of the same version as the CUDA image, against the same model files and the same load, and we recomputed every number from the record of each call. The Mac was on mains power and doing nothing else. Its power figure is the whole laptop at the adapter, because that is what macOS reports without admin rights, so it is not comparable watt for watt with a card's board power."

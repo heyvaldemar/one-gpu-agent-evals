@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# mac_series.sh - mac/run_series.py on a plan whose server binary is a wrapper
-# around tests/stub_server.py, so every step of a unit runs with no Mac, no
-# GPU and no model: the pinned binary, the server's time to ready on
+# mac_series.sh - mac/run_series.py on a plan whose server "release" is an
+# archive holding a wrapper around tests/stub_server.py, a library and a link
+# to it, so every step of a unit runs with no Mac, no GPU and no model: the
+# pinned archive and its unpacked directory, the server's time to ready on
 # 127.0.0.1, the flagship's capacity.py through loadgen/calls.py from the
 # plan's Python, the recomputation, the manifest, the unit's SHA256SUMS. Then:
 #   - the server is given the release's arguments with 127.0.0.1 in place of
 #     0.0.0.0 and the model's own path, and the manifest says so;
 #   - a unit done before is not run again, and one cut short is set aside and
 #     redone;
-#   - a server binary that is not the pinned one stops the series before any
-#     unit, and is never run;
+#   - a release archive that is not the pinned one, and an unpacked directory
+#     that is not that archive (a library changed, a link pointing elsewhere,
+#     a file added), each stop the series before any unit, unrun;
 #   - a server that exits ends its unit at once, with its exit code;
 #   - outside the test, a machine that is not a Mac with Apple silicon is
 #     refused.
@@ -23,8 +25,9 @@ ARCHIVE="$(dirname "$FLAGSHIP")/release/kubernetes-air-gapped-ai-agent-v1.9.0.ta
 SHA="$(awk '$1 == "flagship" {print $4}' "$ROOT/sources.lock")"
 mkdir -p "$ROOT/.cache"
 work="$(mktemp -d "$ROOT/.cache/mac-series-test.XXXXXX")"
-mkdir -p "$work/models" "$work/bin"
-trap 'pkill -f "$work/bin/" >/dev/null 2>&1; /bin/rm -rf "$work"' EXIT
+bin="$work/src/stub-rel"
+mkdir -p "$work/models" "$bin" "$work/rel"
+trap '/bin/rm -rf "$work"' EXIT
 failed=0
 pass() { printf 'PASS  %s\n' "$*"; }
 fail() { printf 'FAIL  %s\n' "$*"; failed=1; }
@@ -36,7 +39,7 @@ sum() { python3 -I -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1
 printf 'stub-model https://huggingface.co/example/stub/resolve/%040d/stub.gguf %s Apache-2.0 unpinned\n' 0 "$(sum "$work/models/stub-model.gguf")" >"$work/models.lock"
 # The stub stands in for llama-server: it answers --version, records the
 # arguments it was given, and serves on the port they name.
-cat >"$work/bin/llama-server" <<EOF
+cat >"$bin/llama-server" <<EOF
 #!/bin/sh
 [ "\$1" = "--version" ] && { echo "version: 0 (stub)"; exit 0; }
 printf '%s\n' "\$@" >"$work/args.txt"
@@ -44,22 +47,27 @@ port=8080; prev=""
 for a in "\$@"; do [ "\$prev" = "--port" ] && port="\$a"; prev="\$a"; done
 exec "$PY" -I "$ROOT/tests/stub_server.py" "\$port" 127.0.0.1
 EOF
-cat >"$work/bin/llama-server-exits" <<'EOF'
+cat >"$bin/llama-server-exits" <<'EOF'
 #!/bin/sh
 [ "$1" = "--version" ] && { echo stub; exit 0; }
 sleep 1; exit 3
 EOF
-chmod +x "$work/bin/llama-server" "$work/bin/llama-server-exits"
+chmod +x "$bin/llama-server" "$bin/llama-server-exits"
+head -c 512 /dev/urandom >"$bin/libstub.0.1.dylib"
+ln -s libstub.0.1.dylib "$bin/libstub.dylib"
+COPYFILE_DISABLE=1 tar -czf "$work/rel.tar.gz" -C "$work/src" stub-rel
+tar -xzf "$work/rel.tar.gz" -C "$work/rel"
 
-python3 -I - "$work" "$FLAGSHIP" "$ARCHIVE" "$SHA" "$PY" "$PYV" "$(sum "$work/bin/llama-server")" "$(sum "$work/bin/llama-server-exits")" <<'PY'
+python3 -I - "$work" "$FLAGSHIP" "$ARCHIVE" "$SHA" "$PY" "$PYV" "$(sum "$work/rel.tar.gz")" <<'PY'
 import json, sys
-work, flagship, archive, sha, py, pyv, bsum, xsum = sys.argv[1:]
+work, flagship, archive, sha, py, pyv, rsum = sys.argv[1:]
+d = work + "/rel/stub-rel"
 plan = {
     "series": "test", "accelerator": "stub, tests/mac_series.sh",
     "flagship": {"tag": "v1.9.0", "sha256": sha, "archive": archive, "dir": flagship},
     "models_dir": work + "/models",
-    "server": {"binary": work + "/bin/llama-server", "binary_sha256": bsum, "ready_timeout_s": 60,
-               "build": {"repo": "stub", "tag": "stub", "commit": "0" * 40},
+    "server": {"archive": work + "/rel.tar.gz", "archive_sha256": rsum, "dir": d, "binary": d + "/llama-server",
+               "ready_timeout_s": 60, "build": {"tag": "stub", "url": "stub"},
                "args": ["-m", "/models/model.gguf", "--alias", "@MODEL@", "-np", "8", "--host", "0.0.0.0", "--port", "18080"]},
     "client": {"python": py, "python_version": pyv},
     "quiet": {"max_load_1m": 1000},
@@ -67,10 +75,10 @@ plan = {
               {"id": "u2", "model": "stub-model", "levels": [1], "min_seconds": 0}],
 }
 json.dump(plan, open(work + "/plan.json", "w"), indent=1)
-plan["server"]["binary_sha256"] = "f" * 64
-json.dump(plan, open(work + "/plan-badbin.json", "w"), indent=1)
-plan["server"].update(binary=work + "/bin/llama-server-exits", binary_sha256=xsum)
-json.dump(plan, open(work + "/plan-exits.json", "w"), indent=1)
+json.dump(dict(plan, server=dict(plan["server"], archive_sha256="f" * 64)), open(work + "/plan-badbin.json", "w"), indent=1)
+json.dump(dict(plan, server=dict(plan["server"], dir=work + "/damaged/stub-rel",
+                                 binary=work + "/damaged/stub-rel/llama-server")), open(work + "/plan-damaged.json", "w"), indent=1)
+json.dump(dict(plan, server=dict(plan["server"], binary=d + "/llama-server-exits")), open(work + "/plan-exits.json", "w"), indent=1)
 PY
 
 series() { MAC_SERIES_TEST="a Linux runner is not a Mac" MODELS_LOCK="$work/models.lock" python3 -I "$ROOT/mac/run_series.py" "$@"; }
@@ -125,16 +133,34 @@ else
   fail "a unit cut short was not set aside and redone: $(tail -2 "$work/run3.txt" | tr '\n' ' ')"
 fi
 
-# A binary that is not the pinned one is refused, and never run.
+# A release archive that is not the pinned one is refused, and nothing in it run.
 /bin/rm -f "$work/args.txt"
 if series "$work/plan-badbin.json" "$work/out-badbin" >"$work/run-badbin.txt" 2>&1; then
-  fail "a server binary that is not the pinned one ran"
-elif grep -q "the server binary is" "$work/run-badbin.txt" && [ -z "$(ls "$work/out-badbin/units")" ] && [ ! -e "$work/args.txt" ] \
+  fail "a server release archive that is not the pinned one ran"
+elif grep -q "release archive is" "$work/run-badbin.txt" && [ -z "$(ls "$work/out-badbin/units")" ] && [ ! -e "$work/args.txt" ] \
      && python3 -I -c 'import json, sys; sys.exit("version" in json.load(open(sys.argv[1]))["invocations"][0]["preflight"]["server"])' "$work/out-badbin/series.json"; then
-  pass "a server binary that is not the pinned one stops the series before any unit, unrun"
+  pass "a server release archive that is not the pinned one stops the series before any unit, unrun"
 else
-  fail "a binary that is not the pinned one was not refused cleanly: $(tail -2 "$work/run-badbin.txt" | tr '\n' ' ')"
+  fail "an archive that is not the pinned one was not refused cleanly: $(tail -2 "$work/run-badbin.txt" | tr '\n' ' ')"
 fi
+# An unpacked directory that is not its archive is refused, unrun: a library
+# changed, a link pointing elsewhere, a file the archive does not hold.
+for damage in changed relinked added; do
+  /bin/rm -rf "$work/damaged" "$work/out-$damage" "$work/args.txt"
+  mkdir -p "$work/damaged" && tar -xzf "$work/rel.tar.gz" -C "$work/damaged"
+  case "$damage" in
+    changed) printf x >>"$work/damaged/stub-rel/libstub.0.1.dylib" ;;
+    relinked) /bin/rm -f "$work/damaged/stub-rel/libstub.dylib"; ln -s llama-server "$work/damaged/stub-rel/libstub.dylib" ;;
+    added) printf x >"$work/damaged/stub-rel/libggml-extra.dylib" ;;
+  esac
+  if series "$work/plan-damaged.json" "$work/out-$damage" >"$work/run-$damage.txt" 2>&1; then
+    fail "a release directory with a library $damage ran"
+  elif grep -q "is not its release archive unpacked" "$work/run-$damage.txt" && [ -z "$(ls "$work/out-$damage/units")" ] && [ ! -e "$work/args.txt" ]; then
+    pass "a release directory with a library $damage stops the series before any unit, unrun"
+  else
+    fail "a release directory with a library $damage was not refused cleanly: $(tail -2 "$work/run-$damage.txt" | tr '\n' ' ')"
+  fi
+done
 
 # A server that exits ends its unit at once.
 t0=$(date +%s)
