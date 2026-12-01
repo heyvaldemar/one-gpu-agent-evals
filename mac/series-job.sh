@@ -43,8 +43,8 @@ if ! found="$("$REPO/mac/names_check.sh" "$dest" "$(id -un)" "$(hostname -s)" \
 fi
 # One author for every commit, never the account's own: git would otherwise
 # make one up from the user and the host name.
-commit() { TZ=UTC git -C "$RESULTS" -c user.name="Vladimir Mikhalev" \
-  -c user.email="10498744+heyvaldemar@users.noreply.github.com" commit -q "$@"; }
+commit() { TZ=UTC git -C "$RESULTS" -c user.name="m4pro-runner" \
+  -c user.email="m4pro-runner@users.noreply.invalid" commit -q "$@"; }
 git -C "$RESULTS" add "series/$plan"
 if git -C "$RESULTS" diff --cached --quiet; then
   say "nothing new to commit"
