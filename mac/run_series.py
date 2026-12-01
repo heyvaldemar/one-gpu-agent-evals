@@ -191,6 +191,20 @@ def quiet_refusal(plan, load, gpu_idle, procs):
     return None
 
 
+def wait_quiet(check, max_wait, step, sleep):
+    """check() until it says the Mac is quiet, or max_wait seconds have gone:
+    a refusal for load or a busy GPU may pass as the Mac settles, any other
+    (power, Low Power Mode, a virtual machine) is returned at once. Returns
+    (check's last answer, seconds waited)."""
+    waited = 0
+    answer = check()
+    while answer[1] and ("not quiet" in answer[1] or "GPU is busy" in answer[1]) and waited < max_wait:
+        sleep(step)
+        waited += step
+        answer = check()
+    return answer, waited
+
+
 def mac_state(plan, test):
     """The Mac's own checks: what it is, its power source, Low Power Mode, and
     whether it is quiet (quiet_refusal). Returns (record, why it may not run,
@@ -454,7 +468,12 @@ def main(argv):
             continue
         # The Mac is asked again before each unit: a unit is not measured on a
         # battery, in Low Power Mode or beside other work that began meanwhile.
-        st, why = mac_state(plan, os.environ.get("MAC_SERIES_TEST"))
+        # The one-minute load still holds the unit before it for a while, so a
+        # Mac that is only not quiet yet is given time to settle.
+        test = os.environ.get("MAC_SERIES_TEST")
+        (st, why), waited = wait_quiet(lambda: mac_state(plan, test),
+                                       0 if test else float(plan.get("quiet", {}).get("max_wait_s", 600)), 15, time.sleep)
+        st["waited_s"] = waited
         if why:
             inv["units"][uid] = "skipped: " + why
             continue

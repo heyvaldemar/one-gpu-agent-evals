@@ -14,7 +14,7 @@
 #     a file added), each stop the series before any unit, unrun;
 #   - a server that exits ends its unit at once, with its exit code;
 #   - a Mac that is not quiet (its load, its GPU busy with no server, a
-#     virtual machine beside it) stops a unit;
+#     virtual machine beside it) stops a unit, after a wait for it to settle;
 #   - the names check before the push fails closed, and a manifest names
 #     only allowlisted processes;
 #   - outside the test, a machine that is not a Mac with Apple silicon is
@@ -219,6 +219,29 @@ if [ "$ok" = 1 ]; then
   pass "the names check stops the push on a host or user name in any form, and not on a word that only contains one"
 else
   fail "the names check let a name through, or stopped a clean file"
+fi
+# A Mac that is only not quiet yet is waited for, up to the plan's limit; any
+# other refusal is returned at once.
+if python3 -I - "$ROOT/mac/run_series.py" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("mac_runner", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+def seq(*answers):
+    it = iter(answers)
+    return lambda: ({}, next(it))
+slept = []
+settles = m.wait_quiet(seq("the Mac is not quiet: load 4", "the GPU is busy with no server running", None), 600, 15, slept.append)
+never = m.wait_quiet(seq(*(["the Mac is not quiet: load 4"] * 100)), 60, 15, lambda s: None)
+battery = m.wait_quiet(seq("the Mac is not on mains power (battery)", None), 600, 15, lambda s: None)
+ok = (settles == (({}, None), 30) and slept == [15, 15] and never[1] == 60 and "not quiet" in never[0][1]
+      and battery == (({}, "the Mac is not on mains power (battery)"), 0))
+sys.exit(0 if ok else 1)
+PY
+then
+  pass "a Mac still settling after a unit is waited for up to the limit, and a battery is refused at once"
+else
+  fail "the wait for a quiet Mac does not wait, waits forever, or waits on a refusal it should not"
 fi
 # Only allowlisted process names reach a manifest.
 if python3 -I - "$ROOT/mac/run_series.py" <<'PY'

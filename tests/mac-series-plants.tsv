@@ -15,3 +15,5 @@
 "mac/names_check.sh"	"first() { grep -rliF \"$@\" -- \"$dir\" 2>/dev/null | head -n 1; }"	"first() { grep -rlF \"$@\" -- \"$dir\" 2>/dev/null | head -n 1; }"	"a host name in another case passes the names check"
 "mac/names_check.sh"	"hit=\"$(grep -rliwF -e \"$user\" -- \"$dir\" 2>/dev/null | head -n 1)\""	"hit=\"\""	"the user's name as a bare word passes the names check"
 "mac/run_series.py"	"(name if name in NAMED_PROCESSES else \"other\", c)"	"(name, c)"	"any process name reaches the manifest"
+"mac/run_series.py"	"    while answer[1] and (\"not quiet\" in answer[1] or \"GPU is busy\" in answer[1]) and waited < max_wait:\n"	"    while False:\n"	"a Mac still settling after a unit is skipped at once"
+"mac/run_series.py"	"    while answer[1] and (\"not quiet\" in answer[1] or \"GPU is busy\" in answer[1]) and waited < max_wait:\n"	"    while answer[1] and waited < max_wait:\n"	"a Mac on a battery is waited for as if it would settle"

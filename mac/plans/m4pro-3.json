@@ -48,7 +48,8 @@
   },
   "quiet": {
     "max_load_1m": 3,
-    "max_gpu_idle_pct": 10
+    "max_gpu_idle_pct": 10,
+    "max_wait_s": 600
   },
   "units": [
     {
