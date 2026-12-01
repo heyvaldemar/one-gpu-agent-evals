@@ -35,13 +35,27 @@ rsync -a --delete "$OUT/" "$dest/"
 if ! "$PY" -I "$REPO/scripts/private_check.py" "$dest"; then
   say "the private check found something in the series: not pushed"; exit 1
 fi
-names=$(printf '%s\n' "$(hostname -s)" "$(scutil --get LocalHostName 2>/dev/null)" "$(scutil --get ComputerName 2>/dev/null)" "$(id -un)" | awk 'length($0) >= 3' | sort -u)
+# The Mac's names as whole words (a host name, a computer name), and the
+# user's name only where it locates something: in a home path or before an @.
+# A short user name is a common word ("ops" is in llama.cpp's own logs), so
+# it is never matched bare.
+user="$(id -un)"
+hits=""
 while IFS= read -r n; do
   [ -n "$n" ] || continue
-  hit=$(grep -rlF -- "$n" "$dest" | head -n 1)
-  [ -z "$hit" ] || { say "a file names this Mac or its user (${hit#"$dest"/}): not pushed"; exit 1; }
-done <<<"$names"
+  hits="$hits$(grep -rlwF -- "$n" "$dest" | head -n 1)"
+done < <(printf '%s\n' "$(hostname -s)" "$(scutil --get LocalHostName 2>/dev/null)" "$(scutil --get ComputerName 2>/dev/null)" | awk 'length($0) >= 3' | sort -u)
+hits="$hits$(grep -rlF -e "/Users/$user/" -e "/Users/$user\"" -e "$user@" -- "$dest" | head -n 1)"
+[ -z "$hits" ] || { say "a file names this Mac or its user (${hits#"$dest"/}): not pushed"; exit 1; }
+# One author for every commit, never the account's own: git would otherwise
+# make one up from the user and the host name.
+commit() { TZ=UTC git -C "$RESULTS" -c user.name="Vladimir Mikhalev" \
+  -c user.email="10498744+heyvaldemar@users.noreply.github.com" commit -q "$@"; }
 git -C "$RESULTS" add "series/$plan"
-TZ=UTC git -C "$RESULTS" commit -q -m "$plan: runner exit $rc" || say "nothing new to commit"
+if git -C "$RESULTS" diff --cached --quiet; then
+  say "nothing new to commit"
+elif ! commit -m "$plan: runner exit $rc"; then
+  say "the commit failed: not pushed"; exit 1
+fi
 if git -C "$RESULTS" push -q; then say "pushed $(git -C "$RESULTS" rev-parse --short HEAD)"; else say "push failed"; exit 1; fi
 exit "$rc"

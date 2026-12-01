@@ -9,3 +9,6 @@
 "mac/run_series.py"	"        if name.endswith(\".partial\") and name[:-len(\".partial\")] in ids:\n"	"        if False:\n"	"a unit cut short is not set aside and redone"
 "mac/run_series.py"	"    if sys.platform != \"darwin\" or os.uname().machine != \"arm64\":\n"	"    if False:\n"	"a machine that is not a Mac with Apple silicon is measured as one"
 "mac/run_series.py"	"        if os.path.exists(os.path.join(final, \"done\")):\n            inv[\"units\"][uid] = \"done before\"\n"	"        if False:\n            inv[\"units\"][uid] = \"done before\"\n"	"a done unit is measured again"
+"mac/run_series.py"	"    if gpu_idle is None or gpu_idle > gpu_limit:\n"	"    if False:\n"	"a Mac whose GPU is busy with no server running is measured"
+"mac/run_series.py"	"    if vms:\n        return \"a virtual machine"	"    if False:\n        return \"a virtual machine"	"a series runs beside a virtual machine"
+"mac/run_series.py"	"    if load is None or load > limit:\n"	"    if False:\n"	"a Mac under load is measured"

@@ -35,8 +35,11 @@ What differs, and why (ADR 5):
     card's board power as the same thing. A reading the Mac does not give is
     left empty, and the manifest says which it gave.
   - A unit runs on mains power only, with Low Power Mode off and the machine
-    quiet (its one-minute load at or below the plan's max_load_1m): a series is
-    not measured on a battery, at a throttled clock or beside other work.
+    quiet: its one-minute load at or below the plan's max_load_1m, its GPU at
+    or below max_gpu_idle_pct with no server running, and no virtual machine
+    beside it. The busiest processes, by name only, go into the manifest. A
+    series is not measured on a battery, at a throttled clock or beside other
+    work.
 
 MAC_SERIES_TEST names why the Mac's own checks (the platform, the power
 source, Low Power Mode, the load) are skipped, for tests/mac_series.sh on a
@@ -131,9 +134,49 @@ def python_version(python):
     return out_of([python, "-I", "-c", "import sys; print('%d.%d.%d' % sys.version_info[:3])"]).strip() or None
 
 
+# Processes whose presence means a virtual machine is running beside the
+# series (colima, lima, Docker Desktop, UTM, Parallels): each holds memory and
+# cores the series would otherwise have.
+VM_PROCESSES = ("com.apple.Virtualization.VirtualMachine", "limactl", "colima", "qemu-system-aarch64",
+                "prl_vm_app", "UTM")
+
+
+def processes():
+    """Every process's name (basename only, never its arguments) with its CPU share."""
+    out = []
+    for line in out_of(["ps", "-axo", "pcpu=,comm="]).splitlines():
+        parts = line.strip().split(None, 1)
+        if len(parts) == 2:
+            try:
+                out.append((float(parts[0]), os.path.basename(parts[1].strip())))
+            except ValueError:
+                pass
+    return out
+
+
+def quiet_refusal(plan, load, gpu_idle, procs):
+    """Why the Mac is not quiet enough to measure on, or None. load is the
+    one-minute load, gpu_idle the GPU's utilization with no server running
+    (an open page that animates, a game, a video, another model all show
+    there), procs the (cpu share, name) of every process."""
+    quiet = plan.get("quiet", {})
+    limit = float(quiet.get("max_load_1m", 3))
+    if load is None or load > limit:
+        return "the Mac is not quiet: its one-minute load is %s, the plan allows %s" % (load, limit)
+    gpu_limit = float(quiet.get("max_gpu_idle_pct", 10))
+    if gpu_idle is None or gpu_idle > gpu_limit:
+        return ("the GPU is busy with no server running: %s%% in use, the plan allows %s%%; close what draws on it "
+                "(a browser page that animates, a video, another model)" % (gpu_idle, gpu_limit))
+    vms = sorted({name for _, name in procs if name in VM_PROCESSES})
+    if vms:
+        return "a virtual machine is running beside the series (%s): stop it first" % ", ".join(vms)
+    return None
+
+
 def mac_state(plan, test):
-    """The Mac's own checks: what it is, its power source, Low Power Mode and
-    its load. Returns (record, why it may not run, or None)."""
+    """The Mac's own checks: what it is, its power source, Low Power Mode, and
+    whether it is quiet (quiet_refusal). Returns (record, why it may not run,
+    or None)."""
     st = {"platform": sys.platform, "machine": os.uname().machine}
     if test:
         st["checked"] = "not checked: " + test
@@ -149,10 +192,15 @@ def mac_state(plan, test):
     if st["low_power_mode"] == "1":
         return st, "Low Power Mode is on: the clocks a series would measure are not the Mac's"
     st["load_1m"] = load_1m()
-    limit = float(plan.get("quiet", {}).get("max_load_1m", 3))
-    if st["load_1m"] is None or st["load_1m"] > limit:
-        return st, "the Mac is not quiet: its one-minute load is %s, the plan allows %s" % (st["load_1m"], limit)
-    return st, None
+    # The GPU read three times over a second and a half, the highest kept.
+    idle = []
+    for _ in range(3):
+        idle.append(readings()["gpu_utilization_pct"])
+        time.sleep(0.5)
+    st["gpu_idle_pct"] = None if None in idle else max(idle)
+    procs = processes()
+    st["busiest"] = ["%s %.0f%%" % (n, c) for c, n in sorted(procs, reverse=True)[:5]]
+    return st, quiet_refusal(plan, st["load_1m"], st["gpu_idle_pct"], procs)
 
 
 def release_differs(archive, root):

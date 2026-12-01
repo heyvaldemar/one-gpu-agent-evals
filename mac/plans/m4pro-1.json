@@ -1,5 +1,5 @@
 {
-  "_about": "Line 1 on a MacBook Pro with an M4 Pro (ADR 5): the flagship's Granite-4.0-1B and Granite-4.1-8B, and gpt-oss-20b, on llama.cpp's own macOS arm64 release of the flagship's llama.cpp tag (Metal), with the release's arguments (127.0.0.1 in place of 0.0.0.0) and its capacity.py, at concurrency 1, 2, 4 and 8. The same weights by sha256 as the station's line1 and probe-gptoss-1 series. Series 1, 2 and 3 are the same plan on three days. Everything lives under /Users/Shared/bench: the repository at this commit in repo/, the release as scripts/sources.sh verified it, the weights, the server and the Python. Not a closed environment; the Mac is on mains power and runs nothing else.",
+  "_about": "Line 1 on a MacBook Pro with an M4 Pro (ADR 5): the flagship's Granite-4.0-1B and Granite-4.1-8B, and gpt-oss-20b, on llama.cpp's own macOS arm64 release of the flagship's llama.cpp tag (Metal), with the release's arguments (127.0.0.1 in place of 0.0.0.0) and its capacity.py, at concurrency 1, 2, 4 and 8. The same weights by sha256 as the station's line1 and probe-gptoss-1 series. Series 1, 2 and 3 are the same plan on three days. Everything lives under /Users/Shared/bench: the repository at this commit in repo/, the release as scripts/sources.sh verified it, the weights, the server and the Python. Not a closed environment. Each unit starts only on mains power, with Low Power Mode off, a one-minute load of 3 or less, the GPU at 10% or less with no server running, and no virtual machine beside it.",
   "series": "m4pro-1",
   "accelerator": "GPU, Apple M4 Pro with a 20-core GPU (Metal), a MacBook Pro",
   "flagship": {
@@ -47,7 +47,8 @@
     "python_version": "3.13"
   },
   "quiet": {
-    "max_load_1m": 3
+    "max_load_1m": 3,
+    "max_gpu_idle_pct": 10
   },
   "units": [
     {

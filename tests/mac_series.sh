@@ -13,6 +13,8 @@
 #     that is not that archive (a library changed, a link pointing elsewhere,
 #     a file added), each stop the series before any unit, unrun;
 #   - a server that exits ends its unit at once, with its exit code;
+#   - a Mac that is not quiet (its load, its GPU busy with no server, a
+#     virtual machine beside it) stops a unit;
 #   - outside the test, a machine that is not a Mac with Apple silicon is
 #     refused.
 # The Mac's own checks (power source, Low Power Mode, load) are skipped and
@@ -170,6 +172,32 @@ if grep -q "exited with code 3" "$work/run-exits.txt" && [ $((t1 - t0)) -lt 30 ]
   pass "a server that exits ends its unit at once with its exit code ($((t1 - t0)) s)"
 else
   fail "a server that exited was waited for or not named: $((t1 - t0)) s, $(tail -2 "$work/run-exits.txt" | tr '\n' ' ')"
+fi
+
+# The Mac is quiet only when its load, its idle GPU and the absence of a
+# virtual machine all say so; each alone stops a unit.
+if python3 -I - "$ROOT/mac/run_series.py" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("mac_runner", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+plan = {"quiet": {"max_load_1m": 3, "max_gpu_idle_pct": 10}}
+calm = [(1.0, "WindowServer"), (0.5, "Finder")]
+cases = [
+    (m.quiet_refusal(plan, 1.5, 2, calm), None),
+    (m.quiet_refusal(plan, 4.2, 2, calm), "load"),
+    (m.quiet_refusal(plan, 1.5, 55, calm), "GPU is busy"),
+    (m.quiet_refusal(plan, 1.5, None, calm), "GPU is busy"),
+    (m.quiet_refusal(plan, 1.5, 2, calm + [(3.0, "com.apple.Virtualization.VirtualMachine")]), "virtual machine"),
+    (m.quiet_refusal(plan, 1.5, 2, calm + [(0.1, "limactl")]), "virtual machine"),
+]
+bad = [i for i, (got, want) in enumerate(cases) if (want is None) != (got is None) or (want and want not in got)]
+sys.exit(1 if bad else 0)
+PY
+then
+  pass "a quiet Mac passes, and a high load, a busy idle GPU or a virtual machine each stops a unit"
+else
+  fail "the quiet check let a busy Mac through, or stopped a quiet one"
 fi
 
 # Outside the test, a machine that is not a Mac with Apple silicon is refused.
