@@ -154,6 +154,24 @@ def processes():
     return out
 
 
+# The only process names a manifest may carry: the system's, the common
+# browsers, and the virtual machines above. Any other name is "other", since
+# a process's name can say what its owner runs.
+NAMED_PROCESSES = set(VM_PROCESSES) | {
+    "kernel_task", "WindowServer", "launchd", "mds", "mds_stores", "mdworker_shared", "softwareupdated",
+    "backupd", "photoanalysisd", "Spotlight", "Finder", "Dock", "coreaudiod", "bluetoothd", "airportd",
+    "Google Chrome", "Google Chrome Helper", "Google Chrome Helper (GPU)", "Google Chrome Helper (Renderer)",
+    "Safari", "com.apple.WebKit.WebContent", "com.apple.WebKit.GPU", "firefox", "plugin-container",
+    "llama-server", "python3", "python3.13"}
+
+
+def busiest(procs, n=5):
+    """The n busiest processes as "name share%", a name outside NAMED_PROCESSES
+    written as "other"."""
+    return ["%s %.0f%%" % (name if name in NAMED_PROCESSES else "other", c)
+            for c, name in sorted(procs, reverse=True)[:n]]
+
+
 def quiet_refusal(plan, load, gpu_idle, procs):
     """Why the Mac is not quiet enough to measure on, or None. load is the
     one-minute load, gpu_idle the GPU's utilization with no server running
@@ -199,7 +217,7 @@ def mac_state(plan, test):
         time.sleep(0.5)
     st["gpu_idle_pct"] = None if None in idle else max(idle)
     procs = processes()
-    st["busiest"] = ["%s %.0f%%" % (n, c) for c, n in sorted(procs, reverse=True)[:5]]
+    st["busiest"] = busiest(procs)
     return st, quiet_refusal(plan, st["load_1m"], st["gpu_idle_pct"], procs)
 
 

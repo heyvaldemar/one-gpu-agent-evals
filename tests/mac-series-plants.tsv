@@ -12,3 +12,6 @@
 "mac/run_series.py"	"    if gpu_idle is None or gpu_idle > gpu_limit:\n"	"    if False:\n"	"a Mac whose GPU is busy with no server running is measured"
 "mac/run_series.py"	"    if vms:\n        return \"a virtual machine"	"    if False:\n        return \"a virtual machine"	"a series runs beside a virtual machine"
 "mac/run_series.py"	"    if load is None or load > limit:\n"	"    if False:\n"	"a Mac under load is measured"
+"mac/names_check.sh"	"first() { grep -rliF \"$@\" -- \"$dir\" 2>/dev/null | head -n 1; }"	"first() { grep -rlF \"$@\" -- \"$dir\" 2>/dev/null | head -n 1; }"	"a host name in another case passes the names check"
+"mac/names_check.sh"	"hit=\"$(grep -rliwF -e \"$user\" -- \"$dir\" 2>/dev/null | head -n 1)\""	"hit=\"\""	"the user's name as a bare word passes the names check"
+"mac/run_series.py"	"(name if name in NAMED_PROCESSES else \"other\", c)"	"(name, c)"	"any process name reaches the manifest"

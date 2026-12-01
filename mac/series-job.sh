@@ -35,18 +35,12 @@ rsync -a --delete "$OUT/" "$dest/"
 if ! "$PY" -I "$REPO/scripts/private_check.py" "$dest"; then
   say "the private check found something in the series: not pushed"; exit 1
 fi
-# The Mac's names as whole words (a host name, a computer name), and the
-# user's name only where it locates something: in a home path or before an @.
-# A short user name is a common word ("ops" is in llama.cpp's own logs), so
-# it is never matched bare.
-user="$(id -un)"
-hits=""
-while IFS= read -r n; do
-  [ -n "$n" ] || continue
-  hits="$hits$(grep -rlwF -- "$n" "$dest" | head -n 1)"
-done < <(printf '%s\n' "$(hostname -s)" "$(scutil --get LocalHostName 2>/dev/null)" "$(scutil --get ComputerName 2>/dev/null)" | awk 'length($0) >= 3' | sort -u)
-hits="$hits$(grep -rlF -e "/Users/$user/" -e "/Users/$user\"" -e "$user@" -- "$dest" | head -n 1)"
-[ -z "$hits" ] || { say "a file names this Mac or its user (${hits#"$dest"/}): not pushed"; exit 1; }
+# The Mac's names and its user's, read here and never written down
+# (mac/names_check.sh, which fails closed).
+if ! found="$("$REPO/mac/names_check.sh" "$dest" "$(id -un)" "$(hostname -s)" \
+     "$(scutil --get LocalHostName 2>/dev/null)" "$(scutil --get ComputerName 2>/dev/null)")"; then
+  say "a file $found: not pushed, left for review"; exit 1
+fi
 # One author for every commit, never the account's own: git would otherwise
 # make one up from the user and the host name.
 commit() { TZ=UTC git -C "$RESULTS" -c user.name="Vladimir Mikhalev" \

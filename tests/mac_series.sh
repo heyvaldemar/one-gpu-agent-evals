@@ -15,6 +15,8 @@
 #   - a server that exits ends its unit at once, with its exit code;
 #   - a Mac that is not quiet (its load, its GPU busy with no server, a
 #     virtual machine beside it) stops a unit;
+#   - the names check before the push fails closed, and a manifest names
+#     only allowlisted processes;
 #   - outside the test, a machine that is not a Mac with Apple silicon is
 #     refused.
 # The Mac's own checks (power source, Low Power Mode, load) are skipped and
@@ -198,6 +200,38 @@ then
   pass "a quiet Mac passes, and a high load, a busy idle GPU or a virtual machine each stops a unit"
 else
   fail "the quiet check let a busy Mac through, or stopped a quiet one"
+fi
+
+# The names check fails closed: a host name in any case and inside another
+# word, the user's name as a word or in a path, all stop the push; words that
+# merely contain the user's name do not.
+nc() { mkdir -p "$work/nc" && printf '%s\n' "$1" >"$work/nc/f.txt" && "$ROOT/mac/names_check.sh" "$work/nc" qa lab-node-7 "Test Laptop" >/dev/null; }
+ok=1
+nc "loaded on LAB-NODE-7.local" && ok=0
+nc "built by test laptop at noon" && ok=0
+nc "model at /Users/QA/models" && ok=0
+nc "fuse 3 qa" && ok=0
+nc "author qa@example.org" && ok=0
+nc "Qatari aquaqa and equal" || ok=0
+nc "nothing here" || ok=0
+/bin/rm -rf "$work/nc"
+if [ "$ok" = 1 ]; then
+  pass "the names check stops the push on a host or user name in any form, and not on a word that only contains one"
+else
+  fail "the names check let a name through, or stopped a clean file"
+fi
+# Only allowlisted process names reach a manifest.
+if python3 -I - "$ROOT/mac/run_series.py" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("mac_runner", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+sys.exit(0 if m.busiest([(50.0, "PersonalApp"), (10.0, "WindowServer")]) == ["other 50%", "WindowServer 10%"] else 1)
+PY
+then
+  pass "a manifest names only allowlisted processes, any other as other"
+else
+  fail "a process name outside the allowlist reached the manifest"
 fi
 
 # Outside the test, a machine that is not a Mac with Apple silicon is refused.
