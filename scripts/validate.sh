@@ -179,6 +179,55 @@ PY
     fi
   done
   [ "$n" -gt 0 ] || fail "no plan under workstation/plans"
+  # A Mac's plans (ADR 5): the release's GPU server's arguments, a binary
+  # built from images.lock's tag at mac/build-llama.sh's commit and pinned by
+  # its sha256, the station client's Python, and models models.lock names.
+  for f in "$ROOT"/mac/plans/*.json; do
+    [ -e "$f" ] || continue
+    if python3 -I - "$FLAGSHIP/manifests/inference/llama-gpu.yaml" "$f" "$ROOT/images.lock" "$ROOT/mac/build-llama.sh" "$ROOT/models.lock" <<'PY'
+import json, re, sys
+m = re.search(r'args: \[(.*?)\]', open(sys.argv[1]).read(), re.S)
+theirs = re.findall(r'"([^"]*)"', m.group(1)) if m else []
+plan = json.load(open(sys.argv[2]))
+ours = list(plan["server"]["args"])
+for a in (theirs, ours):
+    for flag in ("-m", "--alias"):
+        if flag in a:
+            a[a.index(flag) + 1] = "*"
+cuda = re.search(r"^LLAMA_CUDA_IMAGE=.*:server-cuda-(b[0-9]+)@", open(sys.argv[3]).read(), re.M)
+commit = re.search(r"^COMMIT=([0-9a-f]{40})$", open(sys.argv[4]).read(), re.M)
+pyimg = re.search(r"^PYTHON_IMAGE=.*:python:([0-9]+\.[0-9]+)-", open(sys.argv[3]).read(), re.M)
+lock = {l.split()[0] for l in open(sys.argv[5]) if l.strip() and not l.lstrip().startswith("#")}
+build = plan["server"].get("build", {})
+bad = []
+if not theirs or ours != theirs:
+    bad.append("its server's arguments %s are not the release's GPU server's %s" % (ours, theirs))
+if any(u.get("server_extra_args") for u in plan["units"]):
+    bad.append("a unit adds server arguments: a Mac plan serves with the release's alone")
+if not cuda or build.get("tag") != cuda.group(1):
+    bad.append("its server is built from %s, not images.lock's tag" % build.get("tag"))
+if not commit or build.get("commit") != commit.group(1):
+    bad.append("its server's commit %s is not mac/build-llama.sh's" % build.get("commit"))
+if not re.fullmatch(r"[0-9a-f]{64}", str(plan["server"].get("binary_sha256"))):
+    bad.append("its server binary is not pinned by a sha256")
+if not pyimg or plan["client"].get("python_version") != pyimg.group(1):
+    bad.append("its client's Python %s is not the station client's" % plan["client"].get("python_version"))
+if not all(p.startswith("/Users/Shared/bench/") for p in (plan["server"]["binary"], plan["client"]["python"],
+                                                       plan["models_dir"], plan["flagship"]["dir"], plan["flagship"]["archive"])):
+    bad.append("a path is outside /Users/Shared/bench")
+for u in plan["units"]:
+    if u["model"] not in lock:
+        bad.append("unit %s serves %s, which models.lock does not name" % (u["id"], u["model"]))
+for b in bad:
+    print("FAIL  plan: mac/%s: %s" % (sys.argv[2].rsplit("/", 1)[-1], b))
+sys.exit(1 if bad else 0)
+PY
+    then
+      pass "mac/$(basename "$f"): the release's GPU server's arguments, built from its tag, pinned"
+    else
+      failed=1
+    fi
+  done
 }
 
 check_private() {

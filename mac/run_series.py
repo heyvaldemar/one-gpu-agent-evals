@@ -1,0 +1,385 @@
+#!/usr/bin/env python3
+"""mac/run_series.py PLAN.json OUT - one series of line 1 on a Mac with Apple
+silicon (ADR 5), unit by unit, resumable, with the station's rules wherever a
+Mac can keep them.
+
+The same as workstation/run_series.py: the flagship's release archive by its
+sha256 and unpacked file for file, the models by the sha256 models.lock pins,
+the release's server arguments, the flagship's capacity.py through
+loadgen/calls.py, the recomputation of every level from its call records, a
+unit either done whole (its SHA256SUMS and a `done` marker) or measured again
+whole, a unit cut short or no longer what it was set aside under a name of its
+own and redone, nothing deleted, and a series that does not go on once the
+conditions it began under have changed.
+
+What differs, and why (ADR 5):
+  - The server is llama.cpp's llama-server built with Metal from the tag the
+    flagship's CUDA image was built from, a binary whose sha256 the plan pins
+    and whose own --version the manifest keeps. There is no Metal image, and a
+    container on macOS cannot reach the GPU.
+  - It listens on 127.0.0.1, not on the release's 0.0.0.0: a Mac on a home
+    network is not a closed environment, so the server is not offered to it.
+    That one value is replaced, and the manifest says so; every other argument
+    is the release's.
+  - The client is the plan's Python, natively, with an environment of its
+    own: the flagship's capacity.py, unchanged, as on the station.
+  - No isolation check: the Mac is not the closed environment of ADR 3, and
+    the manifest says that instead.
+  - The power is read without root from ioreg every 500 ms: the system's
+    input at the adapter (AppleSmartBattery's PowerTelemetryData SystemPowerIn,
+    in mW), the GPU's utilization and its memory in use (AGXAccelerator's
+    PerformanceStatistics), and the server's resident memory. The system's
+    input is the whole machine's draw, not the GPU's: it is never set beside a
+    card's board power as the same thing. A reading the Mac does not give is
+    left empty, and the manifest says which it gave.
+  - A unit runs on mains power only, with Low Power Mode off and the machine
+    quiet (its one-minute load at or below the plan's max_load_1m): a series is
+    not measured on a battery, at a throttled clock or beside other work.
+
+MAC_SERIES_TEST names why the Mac's own checks (the platform, the power
+source, Low Power Mode, the load) are skipped, for tests/mac_series.sh on a
+Linux runner; the manifest records it, and such a series is never published.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "workstation"))
+import run_series as rs  # noqa: E402  the station's helpers, one copy of each
+
+SAMPLE_HEADER = "t,system_power_in_mw,gpu_utilization_pct,gpu_memory_in_use_bytes,server_rss_kib,load_1m\n"
+READINGS = {
+    "system_power_in_mw": (["ioreg", "-r", "-w", "0", "-c", "AppleSmartBattery"], r'"SystemPowerIn"=([0-9]+)'),
+    "gpu_utilization_pct": (["ioreg", "-r", "-d", "1", "-w", "0", "-c", "AGXAccelerator"], r'"Device Utilization %"=([0-9]+)'),
+    "gpu_memory_in_use_bytes": (["ioreg", "-r", "-d", "1", "-w", "0", "-c", "AGXAccelerator"], r'"In use system memory"=([0-9]+)'),
+}
+
+
+def out_of(cmd):
+    if not shutil.which(cmd[0]):
+        return ""
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def readings():
+    """One sample of every reading, None where the Mac does not give it."""
+    cache, got = {}, {}
+    for name, (cmd, pattern) in READINGS.items():
+        key = tuple(cmd)
+        if key not in cache:
+            cache[key] = out_of(cmd)
+        m = re.search(pattern, cache[key])
+        got[name] = int(m.group(1)) if m else None
+    return got
+
+
+def load_1m():
+    try:
+        return round(os.getloadavg()[0], 2)
+    except OSError:
+        return None
+
+
+def sysctl(name):
+    return out_of(["sysctl", "-n", name]).strip() or None
+
+
+class Sampler(threading.Thread):
+    """The readings every 500 ms into gpu-samples.csv, from before the server
+    starts to after it is gone."""
+
+    def __init__(self, path):
+        super().__init__(daemon=True)
+        self.path, self.pid, self.stop, self.seen = path, None, threading.Event(), set()
+
+    def run(self):
+        with open(self.path, "w", encoding="utf-8") as f:
+            f.write(SAMPLE_HEADER)
+            while not self.stop.is_set():
+                t0 = time.time()
+                r = readings()
+                self.seen.update(k for k, v in r.items() if v is not None)
+                rss = None
+                if self.pid:
+                    v = out_of(["ps", "-o", "rss=", "-p", str(self.pid)]).strip()
+                    rss = int(v) if v.isdigit() else None
+                    if rss is not None:
+                        self.seen.add("server_rss_kib")
+                row = [rs.utc(), r["system_power_in_mw"], r["gpu_utilization_pct"], r["gpu_memory_in_use_bytes"],
+                       rss, load_1m()]
+                f.write(",".join("" if v is None else str(v) for v in row) + "\n")
+                f.flush()
+                self.stop.wait(max(0.0, 0.5 - (time.time() - t0)))
+
+
+def python_version(python):
+    return out_of([python, "-I", "-c", "import sys; print('%d.%d.%d' % sys.version_info[:3])"]).strip() or None
+
+
+def mac_state(plan, test):
+    """The Mac's own checks: what it is, its power source, Low Power Mode and
+    its load. Returns (record, why it may not run, or None)."""
+    st = {"platform": sys.platform, "machine": os.uname().machine}
+    if test:
+        st["checked"] = "not checked: " + test
+        return st, None
+    if sys.platform != "darwin" or os.uname().machine != "arm64":
+        return st, "this runner measures a Mac with Apple silicon; this is %s on %s" % (sys.platform, os.uname().machine)
+    batt = out_of(["pmset", "-g", "batt"])
+    st["power_source"] = "AC" if "AC Power" in batt else "battery" if "Battery Power" in batt else "unknown"
+    if st["power_source"] != "AC":
+        return st, "the Mac is not on mains power (%s): a series is not measured on a battery" % st["power_source"]
+    lpm = re.search(r"lowpowermode\s+([01])", out_of(["pmset", "-g"]))
+    st["low_power_mode"] = lpm.group(1) if lpm else "unknown"
+    if st["low_power_mode"] == "1":
+        return st, "Low Power Mode is on: the clocks a series would measure are not the Mac's"
+    st["load_1m"] = load_1m()
+    limit = float(plan.get("quiet", {}).get("max_load_1m", 3))
+    if st["load_1m"] is None or st["load_1m"] > limit:
+        return st, "the Mac is not quiet: its one-minute load is %s, the plan allows %s" % (st["load_1m"], limit)
+    return st, None
+
+
+def preflight(plan, test):
+    pre = {"at": rs.utc(), "isolation": {"state": "not a closed environment",
+                                         "why": "a Mac on a home network (ADR 5); the server listens on 127.0.0.1 only"}}
+    st, why = mac_state(plan, test)
+    pre["mac"] = st
+    if why:
+        return pre, why
+    server = plan["server"]
+    binary = server["binary"]
+    got = rs.sha256(binary) if os.path.isfile(binary) else None
+    pre["server"] = {"binary_sha256": got, "build": server.get("build")}
+    if got != server["binary_sha256"]:
+        return pre, "the server binary is %s, the plan pins %s" % (got, server["binary_sha256"])
+    # Its own word on what it is, asked only once its bytes are the pinned ones.
+    version = rs.run([binary, "--version"], timeout=30)
+    pre["server"]["version"] = (version.stdout + version.stderr).strip()[-400:]
+    py = plan["client"]["python"]
+    pre["client"] = {"python": python_version(py)}
+    if not (pre["client"]["python"] or "").startswith(plan["client"]["python_version"] + "."):
+        return pre, "the client's Python is %s, the plan wants %s" % (pre["client"]["python"], plan["client"]["python_version"])
+    archive = plan["flagship"]["archive"]
+    got = rs.sha256(archive) if os.path.isfile(archive) else None
+    pre["flagship"] = {"tag": plan["flagship"]["tag"], "archive_sha256": got}
+    if got != plan["flagship"]["sha256"]:
+        return pre, "the flagship's archive is %s, the plan pins %s" % (got, plan["flagship"]["sha256"])
+    count, missing, changed, extra = rs.not_unpacked(archive, plan["flagship"]["dir"])
+    pre["flagship"]["unpacked"] = {"files": count, "missing": len(missing), "changed": len(changed), "extra": len(extra)}
+    if missing or changed or extra:
+        return pre, ("the flagship's release at %s is not its archive unpacked: %d missing, %d changed, %d not in it"
+                     % (plan["flagship"]["dir"], len(missing), len(changed), len(extra)))
+    lock, seen = rs.models_lock(), {}
+    for unit in plan["units"]:
+        name = unit["model"]
+        if name in seen:
+            continue
+        if name not in lock:
+            return pre, "models.lock has no line for %s" % name
+        path = os.path.join(plan["models_dir"], name + ".gguf")
+        got = rs.sha256(path) if os.path.isfile(path) else None
+        seen[name] = {"sha256": got, "pinned": lock[name]["sha256"], "license": lock[name]["license"]}
+        if got != lock[name]["sha256"]:
+            pre["models"] = seen
+            return pre, "%s is %s, models.lock pins %s" % (name, got, lock[name]["sha256"])
+    pre["models"] = seen
+    product = out_of(["sw_vers", "-productVersion"]).strip()
+    # What a series' numbers depend on and the Mac can see. The operating
+    # system by its major and minor version only, never its build (AGENTS.md).
+    pre["conditions"] = {"chip": sysctl("machdep.cpu.brand_string"), "memory_bytes": sysctl("hw.memsize"),
+                         "cpus": sysctl("hw.ncpu"), "macos": ".".join(product.split(".")[:2]) or None,
+                         "server_binary_sha256": server["binary_sha256"], "client_python": pre["client"]["python"]}
+    return pre, None
+
+
+def local_args(plan, unit):
+    """The release's arguments, the model's alias, the unit's allowed
+    additions, and 127.0.0.1 in place of the release's 0.0.0.0."""
+    args = [a.replace("@MODEL@", unit["model"]) for a in plan["server"]["args"]]
+    args[args.index("-m") + 1] = os.path.join(plan["models_dir"], unit["model"] + ".gguf")
+    if "--host" in args:
+        args[args.index("--host") + 1] = "127.0.0.1"
+    return args + unit.get("server_extra_args", [])
+
+
+def unit_run(plan, unit, udir):
+    m = {"unit": unit, "started": rs.utc(), "server_build": plan["server"].get("build"),
+         "host": "127.0.0.1 in place of the release's 0.0.0.0 (ADR 5)"}
+    args = local_args(plan, unit)
+    port = args[args.index("--port") + 1] if "--port" in args else "8080"
+    base = "http://127.0.0.1:%s" % port
+    home = tempfile.mkdtemp(prefix="mac-series-")
+    sampler = Sampler(os.path.join(udir, "gpu-samples.csv"))
+    sampler.start()
+    log = open(os.path.join(udir, "server.log"), "w")
+    proc = None
+    try:
+        t0 = time.time()
+        try:
+            proc = subprocess.Popen([plan["server"]["binary"]] + args, stdout=log, stderr=subprocess.STDOUT,
+                                    cwd=home, env={"PATH": "/usr/bin:/bin", "HOME": home, "TMPDIR": home})
+        except OSError as e:
+            m["failed"] = "the server did not start: %s" % e
+            return m
+        sampler.pid = proc.pid
+        m["server_args"] = args
+        wait, ready = int(plan["server"].get("ready_timeout_s", 900)), False
+        while time.time() - t0 < wait and proc.poll() is None:
+            try:
+                urllib.request.urlopen(base + "/health", timeout=2)
+                ready = True
+                break
+            except Exception:
+                time.sleep(0.5)
+        m["time_to_ready_s"] = round(time.time() - t0, 1)
+        if not ready:
+            m["failed"] = ("the server exited with code %s before it was ready" % proc.returncode
+                           if proc.poll() is not None else "the server was not ready in %d s" % wait)
+            return m
+        env = {"PATH": "/usr/bin:/bin", "HOME": home, "TMPDIR": home, "FLAGSHIP": plan["flagship"]["dir"],
+               "MODEL": unit["model"], "SLOTS": str(unit.get("slots", 8)), "THREADS": str(unit.get("threads", 0)),
+               "ACCELERATOR": plan["accelerator"], "MIN_SECONDS": str(unit.get("min_seconds", 30))}
+        r = rs.run([plan["client"]["python"], "-I", os.path.join(ROOT, "loadgen", "calls.py"), "run", base,
+                    os.path.join(udir, "capacity.json"), ",".join(map(str, unit["levels"])),
+                    os.path.join(udir, "calls.jsonl")], env=env, cwd=home)
+        m["client_exit"] = r.returncode
+        with open(os.path.join(udir, "client.log"), "w") as f:
+            f.write(r.stdout + r.stderr)
+        if r.returncode != 0:
+            m["failed"] = "the load generator did not finish"
+            return m
+        rc = rs.run([sys.executable, "-I", os.path.join(ROOT, "scripts", "recompute.py"), "check",
+                     os.path.join(udir, "capacity.json"), os.path.join(udir, "calls.jsonl")],
+                    env=dict(os.environ, FLAGSHIP=plan["flagship"]["dir"]))
+        with open(os.path.join(udir, "recompute.txt"), "w") as f:
+            f.write(rc.stdout + rc.stderr)
+        if rc.returncode != 0:
+            m["failed"] = "the levels do not follow from their call records"
+            return m
+        start = json.loads(open(os.path.join(udir, "calls.jsonl")).readline())
+        m["requests"], m["requests_sha256"] = start.get("requests"), start.get("requests_sha256")
+        m["ended"] = rs.utc()
+        return m
+    finally:
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(30)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+        log.close()
+        sampler.stop.set()
+        sampler.join(5)
+        m["readings_given"] = sorted(sampler.seen)
+        if proc is not None:
+            m["server_exit"] = proc.returncode
+        shutil.rmtree(home, ignore_errors=True)
+
+
+def main(argv):
+    if len(argv) < 2:
+        sys.exit(__doc__)
+    plan_path, out = argv[0], argv[1]
+    plan = json.load(open(plan_path, encoding="utf-8"))
+    os.makedirs(os.path.join(out, "units"), exist_ok=True)
+    spath = os.path.join(out, "series.json")
+    series = json.load(open(spath)) if os.path.exists(spath) else {"plan_sha256": rs.sha256(plan_path), "invocations": []}
+    if series["plan_sha256"] != rs.sha256(plan_path):
+        sys.exit("OUT holds a series of another plan: start a new OUT")
+    inv = {"started": rs.utc(), "interrupted_units": [], "units": {}}
+    series["invocations"].append(inv)
+    why, pre = rs.extra_args_refused(plan), {}
+    if not why:
+        test = os.environ.get("MAC_SERIES_TEST")
+        pre, why = preflight(plan, test)
+        if test:
+            pre["test"] = test
+    inv["preflight"] = pre
+    first = next((i["preflight"]["conditions"] for i in series["invocations"][:-1]
+                  if i.get("preflight", {}).get("conditions")), None)
+    if not why and first is not None and first != pre["conditions"]:
+        why = ("the series' conditions changed since it began (%s): its units would not be one series; start a new OUT"
+               % ", ".join(k for k in sorted(first) if first[k] != pre["conditions"].get(k)))
+    if why:
+        inv["refused"] = why
+        rs.write_json(spath, series)
+        print("REFUSED  " + why)
+        return 1
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    done_sums = series.setdefault("done_sums", {})
+    ids = {u["id"] for u in plan["units"]}
+    for name in sorted(os.listdir(os.path.join(out, "units"))):
+        full = os.path.join(out, "units", name)
+        if name.endswith(".partial") and name[:-len(".partial")] in ids:
+            uid = name[:-len(".partial")]
+            inv["interrupted_units"].append(uid)
+            os.replace(full, os.path.join(out, "units", "%s.interrupted-%s" % (uid, stamp)))
+        elif name in ids and os.path.exists(os.path.join(full, "done")) and not rs.holds(full, done_sums.get(name)):
+            inv.setdefault("damaged_units", []).append(name)
+            os.replace(full, os.path.join(out, "units", "%s.damaged-%s" % (name, stamp)))
+            done_sums.pop(name, None)
+    failed = 0
+    for unit in plan["units"]:
+        uid = unit["id"]
+        final = os.path.join(out, "units", uid)
+        if os.path.exists(os.path.join(final, "done")):
+            inv["units"][uid] = "done before"
+            continue
+        # The Mac is asked again before each unit: a unit is not measured on a
+        # battery, in Low Power Mode or beside other work that began meanwhile.
+        st, why = mac_state(plan, os.environ.get("MAC_SERIES_TEST"))
+        if why:
+            inv["units"][uid] = "skipped: " + why
+            continue
+        partial = final + ".partial"
+        os.makedirs(partial)
+        rs.write_json(spath, series)
+        m = unit_run(plan, unit, partial)
+        m["preflight_at"], m["mac"] = pre["at"], st
+        rs.write_json(os.path.join(partial, "manifest.json"), m)
+        names = sorted(n for n in os.listdir(partial) if n != "SHA256SUMS")
+        strays = [n for n in names if n not in rs.UNIT_FILES or not rs.SAFE_NAME.fullmatch(n)
+                  or os.path.islink(os.path.join(partial, n)) or not os.path.isfile(os.path.join(partial, n))]
+        if not m.get("failed") and strays:
+            m["failed"] = "the unit holds %d file(s) it does not make" % len(strays)
+        if m.get("failed"):
+            failed += 1
+            inv["units"][uid] = "failed: " + m["failed"]
+            os.replace(partial, final + ".failed-" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()))
+            continue
+        with open(os.path.join(partial, "SHA256SUMS"), "w") as f:
+            f.write("".join("%s  %s\n" % (rs.sha256(os.path.join(partial, n)), n) for n in names))
+            f.flush()
+            os.fsync(f.fileno())
+        rs.fsync_tree(partial)
+        os.replace(partial, final)
+        with open(os.path.join(final, "done"), "w") as f:
+            os.fsync(f.fileno())
+        rs.fsync_tree(final)
+        rs.fsync_tree(os.path.dirname(final))
+        done_sums[uid] = rs.sha256(os.path.join(final, "SHA256SUMS"))
+        inv["units"][uid] = "done"
+        rs.write_json(spath, series)
+    inv["ended"] = rs.utc()
+    rs.write_json(spath, series)
+    for uid, state in inv["units"].items():
+        print("%s  %s: %s" % ("PASS" if state.startswith("done") else "FAIL" if state.startswith("failed") else "SKIP",
+                              uid, state))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

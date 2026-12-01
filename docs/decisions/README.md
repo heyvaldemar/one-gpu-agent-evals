@@ -8,3 +8,4 @@ Each record states the context, the decision, what it costs, what was considered
 | 2 | [The flagship's load, server and weights, as released](0002-the-flagships-load-server-and-weights-as-released.md) | accepted |
 | 3 | [The host lends the GPU, and the environment holds nothing](0003-the-host-lends-the-gpu-the-environment-holds-nothing.md) | accepted |
 | 4 | [Fine-tuned on data the tests never saw](0004-fine-tuned-on-data-the-tests-never-saw.md) | accepted |
+| 5 | [A Mac, measured with the release's server built for Metal](0005-a-mac-measured-with-the-releases-server-built-for-metal.md) | accepted |

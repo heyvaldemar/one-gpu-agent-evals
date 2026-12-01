@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# mac_series.sh - mac/run_series.py on a plan whose server binary is a wrapper
+# around tests/stub_server.py, so every step of a unit runs with no Mac, no
+# GPU and no model: the pinned binary, the server's time to ready on
+# 127.0.0.1, the flagship's capacity.py through loadgen/calls.py from the
+# plan's Python, the recomputation, the manifest, the unit's SHA256SUMS. Then:
+#   - the server is given the release's arguments with 127.0.0.1 in place of
+#     0.0.0.0 and the model's own path, and the manifest says so;
+#   - a unit done before is not run again, and one cut short is set aside and
+#     redone;
+#   - a server binary that is not the pinned one stops the series before any
+#     unit, and is never run;
+#   - a server that exits ends its unit at once, with its exit code;
+#   - outside the test, a machine that is not a Mac with Apple silicon is
+#     refused.
+# The Mac's own checks (power source, Low Power Mode, load) are skipped and
+# recorded as skipped (MAC_SERIES_TEST): a Linux runner has none of them.
+# tests/mac-series-plants.tsv breaks the runner in turn; this test must notice.
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+FLAGSHIP="${FLAGSHIP:-$("$ROOT/scripts/sources.sh" path flagship)}"
+ARCHIVE="$(dirname "$FLAGSHIP")/release/kubernetes-air-gapped-ai-agent-v1.9.0.tar.gz"
+SHA="$(awk '$1 == "flagship" {print $4}' "$ROOT/sources.lock")"
+mkdir -p "$ROOT/.cache"
+work="$(mktemp -d "$ROOT/.cache/mac-series-test.XXXXXX")"
+mkdir -p "$work/models" "$work/bin"
+trap 'pkill -f "$work/bin/" >/dev/null 2>&1; /bin/rm -rf "$work"' EXIT
+failed=0
+pass() { printf 'PASS  %s\n' "$*"; }
+fail() { printf 'FAIL  %s\n' "$*"; failed=1; }
+PY="$(command -v python3)"
+PYV="$("$PY" -I -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+
+head -c 4096 /dev/urandom >"$work/models/stub-model.gguf"
+sum() { python3 -I -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$1"; }
+printf 'stub-model https://huggingface.co/example/stub/resolve/%040d/stub.gguf %s Apache-2.0 unpinned\n' 0 "$(sum "$work/models/stub-model.gguf")" >"$work/models.lock"
+# The stub stands in for llama-server: it answers --version, records the
+# arguments it was given, and serves on the port they name.
+cat >"$work/bin/llama-server" <<EOF
+#!/bin/sh
+[ "\$1" = "--version" ] && { echo "version: 0 (stub)"; exit 0; }
+printf '%s\n' "\$@" >"$work/args.txt"
+port=8080; prev=""
+for a in "\$@"; do [ "\$prev" = "--port" ] && port="\$a"; prev="\$a"; done
+exec "$PY" -I "$ROOT/tests/stub_server.py" "\$port" 127.0.0.1
+EOF
+printf '#!/bin/sh\n[ "$1" = "--version" ] && { echo stub; exit 0; }\nsleep 1; exit 3\n' >"$work/bin/llama-server-exits"
+chmod +x "$work/bin/llama-server" "$work/bin/llama-server-exits"
+
+python3 -I - "$work" "$FLAGSHIP" "$ARCHIVE" "$SHA" "$PY" "$PYV" "$(sum "$work/bin/llama-server")" "$(sum "$work/bin/llama-server-exits")" <<'PY'
+import json, sys
+work, flagship, archive, sha, py, pyv, bsum, xsum = sys.argv[1:]
+plan = {
+    "series": "test", "accelerator": "stub, tests/mac_series.sh",
+    "flagship": {"tag": "v1.9.0", "sha256": sha, "archive": archive, "dir": flagship},
+    "models_dir": work + "/models",
+    "server": {"binary": work + "/bin/llama-server", "binary_sha256": bsum, "ready_timeout_s": 60,
+               "build": {"repo": "stub", "tag": "stub", "commit": "0" * 40},
+               "args": ["-m", "/models/model.gguf", "--alias", "@MODEL@", "-np", "8", "--host", "0.0.0.0", "--port", "18080"]},
+    "client": {"python": py, "python_version": pyv},
+    "quiet": {"max_load_1m": 1000},
+    "units": [{"id": "u1", "model": "stub-model", "levels": [1, 2], "min_seconds": 0},
+              {"id": "u2", "model": "stub-model", "levels": [1], "min_seconds": 0}],
+}
+json.dump(plan, open(work + "/plan.json", "w"), indent=1)
+plan["server"]["binary_sha256"] = "f" * 64
+json.dump(plan, open(work + "/plan-badbin.json", "w"), indent=1)
+plan["server"].update(binary=work + "/bin/llama-server-exits", binary_sha256=xsum)
+json.dump(plan, open(work + "/plan-exits.json", "w"), indent=1)
+PY
+
+series() { MAC_SERIES_TEST="a Linux runner is not a Mac" MODELS_LOCK="$work/models.lock" python3 -I "$ROOT/mac/run_series.py" "$@"; }
+last() { python3 -I -c 'import json, sys; s = json.load(open(sys.argv[1])); print(json.dumps(s["invocations"][-1]))' "$1/series.json"; }
+
+# A whole series.
+if series "$work/plan.json" "$work/out" >"$work/run1.txt" 2>&1; then
+  pass "a whole series ran: $(grep -c '^PASS' "$work/run1.txt") units done"
+else
+  fail "the series did not finish: $(tail -3 "$work/run1.txt" | tr '\n' ' ')"
+fi
+for u in u1 u2; do
+  d="$work/out/units/$u"
+  if [ -f "$d/done" ] && (cd "$d" && sha256sum -c --quiet SHA256SUMS) && [ -s "$d/calls.jsonl" ] && grep -q '^PASS' "$d/recompute.txt"; then
+    pass "unit $u: done, its SHA256SUMS hold, its levels recomputed from its calls"
+  else
+    fail "unit $u is not a done unit with its sums, calls and recomputation"
+  fi
+done
+if python3 -I - "$work" <<'PY'
+import json, sys
+work = sys.argv[1]
+m = json.load(open(work + "/out/units/u1/manifest.json"))
+a = m["server_args"]
+given = open(work + "/args.txt").read().split()
+ok = (a[a.index("--host") + 1] == "127.0.0.1" and "0.0.0.0" not in a and a == given
+      and a[a.index("-m") + 1] == work + "/models/stub-model.gguf" and a[a.index("--alias") + 1] == "stub-model"
+      and "127.0.0.1" in m["host"] and "readings_given" in m and m["server_exit"] is not None)
+s = json.load(open(work + "/out/series.json"))
+ok = ok and s["invocations"][0]["preflight"]["test"] and s["invocations"][0]["preflight"]["server"]["version"]
+sys.exit(0 if ok else 1)
+PY
+then
+  pass "the server got the release's arguments on 127.0.0.1 with the model's path, and the manifest says so"
+else
+  fail "the server's arguments or the manifest are not what the plan and ADR 5 say"
+fi
+
+# Run again: nothing to do. Then a unit cut short is set aside and redone.
+series "$work/plan.json" "$work/out" >"$work/run2.txt" 2>&1
+if [ "$(last "$work/out" | python3 -I -c 'import json, sys; print(sorted(set(json.load(sys.stdin)["units"].values())))')" = "['done before']" ]; then
+  pass "a series run again measures no done unit again"
+else
+  fail "a done unit was measured again: $(tail -2 "$work/run2.txt" | tr '\n' ' ')"
+fi
+mv "$work/out/units/u2" "$work/out/units/u2.partial" && /bin/rm -f "$work/out/units/u2.partial/done"
+series "$work/plan.json" "$work/out" >"$work/run3.txt" 2>&1
+if [ -f "$work/out/units/u2/done" ] && ls -d "$work"/out/units/u2.interrupted-* >/dev/null 2>&1 \
+   && last "$work/out" | grep -q '"interrupted_units": \["u2"\]'; then
+  pass "a unit cut short is set aside under a name of its own and measured again"
+else
+  fail "a unit cut short was not set aside and redone: $(tail -2 "$work/run3.txt" | tr '\n' ' ')"
+fi
+
+# A binary that is not the pinned one is refused, and never run.
+/bin/rm -f "$work/args.txt"
+if series "$work/plan-badbin.json" "$work/out-badbin" >"$work/run-badbin.txt" 2>&1; then
+  fail "a server binary that is not the pinned one ran"
+elif grep -q "the server binary is" "$work/run-badbin.txt" && [ -z "$(ls "$work/out-badbin/units")" ] && [ ! -e "$work/args.txt" ] \
+     && python3 -I -c 'import json, sys; sys.exit("version" in json.load(open(sys.argv[1]))["invocations"][0]["preflight"]["server"])' "$work/out-badbin/series.json"; then
+  pass "a server binary that is not the pinned one stops the series before any unit, unrun"
+else
+  fail "a binary that is not the pinned one was not refused cleanly: $(tail -2 "$work/run-badbin.txt" | tr '\n' ' ')"
+fi
+
+# A server that exits ends its unit at once.
+t0=$(date +%s)
+series "$work/plan-exits.json" "$work/out-exits" >"$work/run-exits.txt" 2>&1
+t1=$(date +%s)
+if grep -q "exited with code 3" "$work/run-exits.txt" && [ $((t1 - t0)) -lt 30 ] && ls -d "$work"/out-exits/units/u1.failed-* >/dev/null 2>&1; then
+  pass "a server that exits ends its unit at once with its exit code ($((t1 - t0)) s)"
+else
+  fail "a server that exited was waited for or not named: $((t1 - t0)) s, $(tail -2 "$work/run-exits.txt" | tr '\n' ' ')"
+fi
+
+# Outside the test, a machine that is not a Mac with Apple silicon is refused.
+if [ "$(uname -s)" != Darwin ]; then
+  if MODELS_LOCK="$work/models.lock" python3 -I "$ROOT/mac/run_series.py" "$work/plan.json" "$work/out-linux" >"$work/run-linux.txt" 2>&1; then
+    fail "the Mac runner ran on $(uname -s)"
+  elif grep -q "a Mac with Apple silicon" "$work/run-linux.txt" && [ -z "$(ls "$work/out-linux/units")" ]; then
+    pass "outside the test, a machine that is not a Mac is refused before any unit"
+  else
+    fail "a machine that is not a Mac was not refused cleanly: $(tail -2 "$work/run-linux.txt" | tr '\n' ' ')"
+  fi
+fi
+
+exit "$failed"

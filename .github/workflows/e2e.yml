@@ -64,7 +64,7 @@ jobs:
           shellcheck scripts/*.sh tests/*.sh
 
       - name: The Python compiles
-        run: python3 -I -m py_compile loadgen/calls.py scripts/recompute.py workstation/isolation_check.py workstation/run_series.py workstation/memory_probe.py train/release.py train/generate.py train/check_data.py tests/stub_server.py tests/plant-violations.py
+        run: python3 -I -m py_compile loadgen/calls.py scripts/recompute.py workstation/isolation_check.py workstation/run_series.py workstation/memory_probe.py mac/run_series.py train/release.py train/generate.py train/check_data.py tests/stub_server.py tests/plant-violations.py
 
       # The workstation's isolation check (ADR 3), shown a closed container
       # and each way of opening it, and broken in turn: it is trusted on the
@@ -126,6 +126,11 @@ jobs:
         run: |
           ./tests/series.sh | tee -a "$GITHUB_STEP_SUMMARY"
           PLANTS=tests/series-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/series.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: The Mac's series runner (ADR 5), and the breaks it exists for
+        run: |
+          ./tests/mac_series.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/mac-series-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/mac_series.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The workstation's two probes, never published: the memory probe on a spec
   # whose server is the stub in a container, and the kind probe with --test,
