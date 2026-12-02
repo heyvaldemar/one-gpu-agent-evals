@@ -24,10 +24,16 @@ say() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 say "series $plan: repository $(git -C "$REPO" rev-parse HEAD), $(git -C "$REPO" status --porcelain | wc -l | tr -d ' ') local changes"
 [ -z "$(git -C "$REPO" status --porcelain)" ] || { say "the repository has local changes: not running"; exit 1; }
 [ -f "$REPO/mac/plans/$plan.json" ] || { say "no plan mac/plans/$plan.json at this commit"; exit 1; }
+# The results clone is asked first, so a missing one is named as such: the
+# series is still measured into $OUT, and nothing is pushed.
+clone=1
+[ "$(git -C "$RESULTS" rev-parse --show-toplevel 2>/dev/null)" = "$RESULTS" ] || {
+  clone=0; say "$RESULTS is not a clone of the results repository: the series stays in $OUT, nothing is pushed"; }
 # The machine stays awake and on its clocks for the whole series.
 caffeinate -i -s "$PY" -I "$REPO/mac/run_series.py" "$REPO/mac/plans/$plan.json" "$OUT"
 rc=$?
 say "runner exit $rc"
+[ "$clone" = 1 ] || { say "no results clone: not pushed"; exit 1; }
 
 dest="$RESULTS/series/$plan"
 mkdir -p "$dest"
@@ -45,7 +51,7 @@ fi
 # make one up from the user and the host name.
 commit() { TZ=UTC git -C "$RESULTS" -c user.name="m4pro-runner" \
   -c user.email="m4pro-runner@users.noreply.invalid" commit -q "$@"; }
-git -C "$RESULTS" add "series/$plan"
+git -C "$RESULTS" add "series/$plan" || { say "git add failed: not pushed"; exit 1; }
 if git -C "$RESULTS" diff --cached --quiet; then
   say "nothing new to commit"
 elif ! commit -m "$plan: runner exit $rc"; then
