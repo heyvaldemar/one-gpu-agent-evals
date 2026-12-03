@@ -37,8 +37,9 @@ What differs, and why (ADR 5):
   - The battery is read with the input: its charge, its current and its
     power. An adapter too small for the load holds the input at its own
     limit and the battery gives the rest (a 65 W adapter held m4pro-2 at
-    63 W). The manifest says whether a unit drew on the battery, and such a
-    unit's input is not the machine's draw, never a cost per token.
+    63 W), and a battery that charges takes some of the input. The manifest
+    says whether the battery gave or took power during a unit; such a unit's
+    input is not the machine's draw, and never a cost per token.
   - A unit runs on mains power only, with Low Power Mode off and the machine
     quiet: its one-minute load at or below the plan's max_load_1m, its GPU at
     or below max_gpu_idle_pct with no server running, and no virtual machine
@@ -81,6 +82,9 @@ READINGS = {
     "battery_instant_ma": (BATTERY, r'"InstantAmperage" = ([0-9]+)'),
     "battery_power_mw": (BATTERY, r'"BatteryPower"=([0-9]+)'),
 }
+# The registers that can go below zero. Every other reading is taken as it is
+# printed, so a GPU's utilization can never wrap round into an idle one.
+SIGNED = {"battery_instant_ma", "battery_power_mw"}
 
 
 def signed(v):
@@ -90,18 +94,26 @@ def signed(v):
 
 def battery_summary(rows):
     """A unit's battery, from its samples' (charge in percent, current in mA):
-    the charge at its first and last sample, the lowest current, and whether
-    the unit drew on the battery, which it did when the current went below
-    zero or the charge changed at all. The adapter then gave less than the
-    machine drew, so the input power is not the machine's draw, and such a unit
-    is never taken for a cost per token. None when the Mac gave neither."""
+    the charge at its first and last sample, the lowest and highest current,
+    whether the battery gave power (a current below zero, or a charge that
+    fell) and whether it took some (a current above zero, or a charge that
+    rose). Either way the input at the adapter is not the machine's draw:
+    input_is_machine_draw is then false, and such a unit is never taken for a
+    cost per token. It is true only when the current was read and neither
+    happened; with no current read it is None, unknown, which is not true
+    either. The unit itself is still measured: its calls do not depend on
+    where its power came from."""
     pcts = [p for p, _ in rows if p is not None]
     amps = [a for _, a in rows if a is not None]
     if not pcts and not amps:
-        return {"drew_on_battery": None, "why": "the Mac gave no battery reading"}
+        return {"input_is_machine_draw": None, "why": "the Mac gave no battery reading"}
+    steps = [b - a for a, b in zip(pcts, pcts[1:])]
+    gave = bool(amps and min(amps) < 0) or any(d < 0 for d in steps)
+    took = bool(amps and max(amps) > 0) or any(d > 0 for d in steps)
     return {"pct_start": pcts[0] if pcts else None, "pct_end": pcts[-1] if pcts else None,
-            "min_instant_ma": min(amps) if amps else None,
-            "drew_on_battery": bool(amps and min(amps) < 0) or len(set(pcts)) > 1}
+            "min_instant_ma": min(amps) if amps else None, "max_instant_ma": max(amps) if amps else None,
+            "battery_gave": gave, "battery_took": took,
+            "input_is_machine_draw": False if gave or took else True if amps else None}
 
 
 def out_of(cmd):
@@ -123,7 +135,8 @@ def readings(read=None):
         if key not in cache:
             cache[key] = read(cmd)
         m = re.search(pattern, cache[key])
-        got[name] = signed(int(m.group(1))) if m else None
+        v = int(m.group(1)) if m else None
+        got[name] = signed(v) if v is not None and name in SIGNED else v
     return got
 
 

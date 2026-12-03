@@ -111,7 +111,7 @@ given = open(work + "/args.txt").read().split()
 ok = (a[a.index("--host") + 1] == "127.0.0.1" and "0.0.0.0" not in a and a == given
       and a[a.index("-m") + 1] == work + "/models/stub-model.gguf" and a[a.index("--alias") + 1] == "stub-model"
       and "127.0.0.1" in m["host"] and "readings_given" in m and m["server_exit"] is not None
-      and "drew_on_battery" in m["battery"])
+      and "input_is_machine_draw" in m["battery"])
 s = json.load(open(work + "/out/series.json"))
 ok = ok and s["invocations"][0]["preflight"]["test"] and s["invocations"][0]["preflight"]["server"]["version"]
 sys.exit(0 if ok else 1)
@@ -246,7 +246,10 @@ else
 fi
 # The battery is read from the same output as the input power: its charge,
 # never the raw capacity in mAh beside it, and its current below zero as
-# below zero. A unit that drew on it, by its current or its charge, says so.
+# below zero, and nothing else wrapped round (a GPU's utilization stays as
+# printed, never an idle one). A unit whose battery gave or took power, by its current or its
+# charge, says its input is not the machine's draw, and one whose current
+# was not read does not say it is.
 if python3 -I - "$ROOT/mac/run_series.py" <<'PY'
 import importlib.util, sys
 spec = importlib.util.spec_from_file_location("mac_runner", sys.argv[1])
@@ -255,22 +258,31 @@ spec.loader.exec_module(m)
 text = ('  "AppleRawCurrentCapacity" = 6509\n  "CurrentCapacity" = 77\n'
         '  "InstantAmperage" = 18446744073709550616\n'
         '  "PowerTelemetryData" = {"SystemPowerIn"=62500,"BatteryPower"=5000}\n')
-r = m.readings(lambda cmd: text if "AppleSmartBattery" in cmd else "")
+r = m.readings(lambda cmd: text if "AppleSmartBattery" in cmd else '"Device Utilization %"=18446744073709551615')
 steady = m.battery_summary([(77, 0), (77, 0), (77, 0)])
-fell = m.battery_summary([(77, 0), (76, 0)])
+fell = m.battery_summary([(77, 0), (76, 0), (76, 0)])
 gave = m.battery_summary([(77, 0), (77, -1000), (77, 0)])
+rose = m.battery_summary([(77, 0), (78, 0)])
+took = m.battery_summary([(77, 0), (77, 500)])
+dipped = m.battery_summary([(77, 0), (76, 0), (77, 0)])
 none = m.battery_summary([(None, None)])
+no_current = m.battery_summary([(77, None), (77, None)])
 ok = (r["battery_pct"] == 77 and r["battery_instant_ma"] == -1000 and r["battery_power_mw"] == 5000
-      and r["system_power_in_mw"] == 62500
-      and steady == {"pct_start": 77, "pct_end": 77, "min_instant_ma": 0, "drew_on_battery": False}
-      and fell["drew_on_battery"] is True and gave["drew_on_battery"] is True and gave["min_instant_ma"] == -1000
-      and none["drew_on_battery"] is None)
+      and r["system_power_in_mw"] == 62500 and r["gpu_utilization_pct"] == 18446744073709551615
+      and steady == {"pct_start": 77, "pct_end": 77, "min_instant_ma": 0, "max_instant_ma": 0,
+                     "battery_gave": False, "battery_took": False, "input_is_machine_draw": True}
+      and (fell["battery_gave"], fell["battery_took"], fell["input_is_machine_draw"]) == (True, False, False)
+      and (gave["battery_gave"], gave["battery_took"], gave["min_instant_ma"]) == (True, False, -1000)
+      and (rose["battery_gave"], rose["battery_took"], rose["input_is_machine_draw"]) == (False, True, False)
+      and (took["battery_took"], took["max_instant_ma"], took["input_is_machine_draw"]) == (True, 500, False)
+      and (dipped["battery_gave"], dipped["battery_took"]) == (True, True)
+      and none["input_is_machine_draw"] is None and no_current["input_is_machine_draw"] is None)
 sys.exit(0 if ok else 1)
 PY
 then
-  pass "the battery's charge and current are read as they are, and a unit that drew on it says so"
+  pass "the battery's charge and current are read as they are, and a unit whose battery gave or took power says so"
 else
-  fail "the battery is misread, or a unit that drew on it does not say so"
+  fail "the battery is misread, or a unit whose battery gave or took power does not say so"
 fi
 
 # A series' start waits for a Mac still settling, like a unit does: its GPU
