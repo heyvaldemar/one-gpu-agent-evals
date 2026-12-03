@@ -34,6 +34,11 @@ What differs, and why (ADR 5):
     input is the whole machine's draw, not the GPU's: it is never set beside a
     card's board power as the same thing. A reading the Mac does not give is
     left empty, and the manifest says which it gave.
+  - The battery is read with the input: its charge, its current and its
+    power. An adapter too small for the load holds the input at its own
+    limit and the battery gives the rest (a 65 W adapter held m4pro-2 at
+    63 W). The manifest says whether a unit drew on the battery, and such a
+    unit's input is not the machine's draw, never a cost per token.
   - A unit runs on mains power only, with Low Power Mode off and the machine
     quiet: its one-minute load at or below the plan's max_load_1m, its GPU at
     or below max_gpu_idle_pct with no server running, and no virtual machine
@@ -62,12 +67,41 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "workstation"))
 import run_series as rs  # noqa: E402  the station's helpers, one copy of each
 
-SAMPLE_HEADER = "t,system_power_in_mw,gpu_utilization_pct,gpu_memory_in_use_bytes,server_rss_kib,load_1m\n"
+SAMPLE_HEADER = ("t,system_power_in_mw,gpu_utilization_pct,gpu_memory_in_use_bytes,server_rss_kib,load_1m,"
+                 "battery_pct,battery_instant_ma,battery_power_mw\n")
+BATTERY = ["ioreg", "-r", "-w", "0", "-c", "AppleSmartBattery"]
 READINGS = {
-    "system_power_in_mw": (["ioreg", "-r", "-w", "0", "-c", "AppleSmartBattery"], r'"SystemPowerIn"=([0-9]+)'),
+    "system_power_in_mw": (BATTERY, r'"SystemPowerIn"=([0-9]+)'),
     "gpu_utilization_pct": (["ioreg", "-r", "-d", "1", "-w", "0", "-c", "AGXAccelerator"], r'"Device Utilization %"=([0-9]+)'),
     "gpu_memory_in_use_bytes": (["ioreg", "-r", "-d", "1", "-w", "0", "-c", "AGXAccelerator"], r'"In use system memory"=([0-9]+)'),
+    # The battery, from the same read as the input: its charge in percent, the
+    # current through it (below zero while it gives power) and its power. Only
+    # these keys are taken from the output, never its serial numbers.
+    "battery_pct": (BATTERY, r'"CurrentCapacity" = ([0-9]+)'),
+    "battery_instant_ma": (BATTERY, r'"InstantAmperage" = ([0-9]+)'),
+    "battery_power_mw": (BATTERY, r'"BatteryPower"=([0-9]+)'),
 }
+
+
+def signed(v):
+    """ioreg prints a register below zero as its unsigned 64-bit value."""
+    return v - (1 << 64) if v >= (1 << 63) else v
+
+
+def battery_summary(rows):
+    """A unit's battery, from its samples' (charge in percent, current in mA):
+    the charge at its first and last sample, the lowest current, and whether
+    the unit drew on the battery, which it did when the current went below
+    zero or the charge changed at all. The adapter then gave less than the
+    machine drew, so the input power is not the machine's draw, and such a unit
+    is never taken for a cost per token. None when the Mac gave neither."""
+    pcts = [p for p, _ in rows if p is not None]
+    amps = [a for _, a in rows if a is not None]
+    if not pcts and not amps:
+        return {"drew_on_battery": None, "why": "the Mac gave no battery reading"}
+    return {"pct_start": pcts[0] if pcts else None, "pct_end": pcts[-1] if pcts else None,
+            "min_instant_ma": min(amps) if amps else None,
+            "drew_on_battery": bool(amps and min(amps) < 0) or len(set(pcts)) > 1}
 
 
 def out_of(cmd):
@@ -79,15 +113,17 @@ def out_of(cmd):
         return ""
 
 
-def readings():
-    """One sample of every reading, None where the Mac does not give it."""
+def readings(read=None):
+    """One sample of every reading, None where the Mac does not give it; each
+    command is run once per sample."""
+    read = read or out_of
     cache, got = {}, {}
     for name, (cmd, pattern) in READINGS.items():
         key = tuple(cmd)
         if key not in cache:
-            cache[key] = out_of(cmd)
+            cache[key] = read(cmd)
         m = re.search(pattern, cache[key])
-        got[name] = int(m.group(1)) if m else None
+        got[name] = signed(int(m.group(1))) if m else None
     return got
 
 
@@ -109,6 +145,7 @@ class Sampler(threading.Thread):
     def __init__(self, path):
         super().__init__(daemon=True)
         self.path, self.pid, self.stop, self.seen = path, None, threading.Event(), set()
+        self.battery = []
 
     def run(self):
         with open(self.path, "w", encoding="utf-8") as f:
@@ -123,8 +160,9 @@ class Sampler(threading.Thread):
                     rss = int(v) if v.isdigit() else None
                     if rss is not None:
                         self.seen.add("server_rss_kib")
+                self.battery.append((r["battery_pct"], r["battery_instant_ma"]))
                 row = [rs.utc(), r["system_power_in_mw"], r["gpu_utilization_pct"], r["gpu_memory_in_use_bytes"],
-                       rss, load_1m()]
+                       rss, load_1m(), r["battery_pct"], r["battery_instant_ma"], r["battery_power_mw"]]
                 f.write(",".join("" if v is None else str(v) for v in row) + "\n")
                 f.flush()
                 self.stop.wait(max(0.0, 0.5 - (time.time() - t0)))
@@ -205,6 +243,12 @@ def wait_quiet(check, max_wait, step, sleep):
     return answer, waited
 
 
+def max_wait(plan, test):
+    """How long a Mac that is only not quiet yet is waited for: the plan's
+    max_wait_s, and no wait in a test, whose checks are skipped."""
+    return 0 if test else float(plan.get("quiet", {}).get("max_wait_s", 600))
+
+
 def mac_state(plan, test):
     """The Mac's own checks: what it is, its power source, Low Power Mode, and
     whether it is quiet (quiet_refusal). Returns (record, why it may not run,
@@ -276,7 +320,10 @@ def release_differs(archive, root):
 def preflight(plan, test):
     pre = {"at": rs.utc(), "isolation": {"state": "not a closed environment",
                                          "why": "a Mac on a home network (ADR 5); the server listens on 127.0.0.1 only"}}
-    st, why = mac_state(plan, test)
+    # Waited for like a unit: a Mac whose GPU is still drawing a page it just
+    # closed is given time to settle, not refused (3 December).
+    (st, why), waited = wait_quiet(lambda: mac_state(plan, test), max_wait(plan, test), 15, time.sleep)
+    st["waited_s"] = waited
     pre["mac"] = st
     if why:
         return pre, why
@@ -412,6 +459,7 @@ def unit_run(plan, unit, udir):
         sampler.stop.set()
         sampler.join(5)
         m["readings_given"] = sorted(sampler.seen)
+        m["battery"] = battery_summary(sampler.battery)
         if proc is not None:
             m["server_exit"] = proc.returncode
         shutil.rmtree(home, ignore_errors=True)
@@ -471,8 +519,7 @@ def main(argv):
         # The one-minute load still holds the unit before it for a while, so a
         # Mac that is only not quiet yet is given time to settle.
         test = os.environ.get("MAC_SERIES_TEST")
-        (st, why), waited = wait_quiet(lambda: mac_state(plan, test),
-                                       0 if test else float(plan.get("quiet", {}).get("max_wait_s", 600)), 15, time.sleep)
+        (st, why), waited = wait_quiet(lambda: mac_state(plan, test), max_wait(plan, test), 15, time.sleep)
         st["waited_s"] = waited
         if why:
             inv["units"][uid] = "skipped: " + why

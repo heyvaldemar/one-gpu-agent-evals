@@ -110,7 +110,8 @@ a = m["server_args"]
 given = open(work + "/args.txt").read().split()
 ok = (a[a.index("--host") + 1] == "127.0.0.1" and "0.0.0.0" not in a and a == given
       and a[a.index("-m") + 1] == work + "/models/stub-model.gguf" and a[a.index("--alias") + 1] == "stub-model"
-      and "127.0.0.1" in m["host"] and "readings_given" in m and m["server_exit"] is not None)
+      and "127.0.0.1" in m["host"] and "readings_given" in m and m["server_exit"] is not None
+      and "drew_on_battery" in m["battery"])
 s = json.load(open(work + "/out/series.json"))
 ok = ok and s["invocations"][0]["preflight"]["test"] and s["invocations"][0]["preflight"]["server"]["version"]
 sys.exit(0 if ok else 1)
@@ -243,6 +244,62 @@ then
 else
   fail "the wait for a quiet Mac does not wait, waits forever, or waits on a refusal it should not"
 fi
+# The battery is read from the same output as the input power: its charge,
+# never the raw capacity in mAh beside it, and its current below zero as
+# below zero. A unit that drew on it, by its current or its charge, says so.
+if python3 -I - "$ROOT/mac/run_series.py" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("mac_runner", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+text = ('  "AppleRawCurrentCapacity" = 6509\n  "CurrentCapacity" = 77\n'
+        '  "InstantAmperage" = 18446744073709550616\n'
+        '  "PowerTelemetryData" = {"SystemPowerIn"=62500,"BatteryPower"=5000}\n')
+r = m.readings(lambda cmd: text if "AppleSmartBattery" in cmd else "")
+steady = m.battery_summary([(77, 0), (77, 0), (77, 0)])
+fell = m.battery_summary([(77, 0), (76, 0)])
+gave = m.battery_summary([(77, 0), (77, -1000), (77, 0)])
+none = m.battery_summary([(None, None)])
+ok = (r["battery_pct"] == 77 and r["battery_instant_ma"] == -1000 and r["battery_power_mw"] == 5000
+      and r["system_power_in_mw"] == 62500
+      and steady == {"pct_start": 77, "pct_end": 77, "min_instant_ma": 0, "drew_on_battery": False}
+      and fell["drew_on_battery"] is True and gave["drew_on_battery"] is True and gave["min_instant_ma"] == -1000
+      and none["drew_on_battery"] is None)
+sys.exit(0 if ok else 1)
+PY
+then
+  pass "the battery's charge and current are read as they are, and a unit that drew on it says so"
+else
+  fail "the battery is misread, or a unit that drew on it does not say so"
+fi
+
+# A series' start waits for a Mac still settling, like a unit does: its GPU
+# still drawing a page just closed is not a refusal (3 December).
+if python3 -I - "$ROOT/mac/run_series.py" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("mac_runner", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+def seq(*answers):
+    it = iter(answers)
+    return lambda plan, test: ({}, next(it))
+m.time.sleep = lambda s: None
+plan = {"quiet": {"max_wait_s": 600},
+        "server": {"binary": "/nonexistent/llama-server", "archive": "/nonexistent.zip", "archive_sha256": "0" * 64}}
+m.mac_state = seq("the GPU is busy with no server running: 26% in use", "the Mac is not quiet: load 4", None)
+pre, why = m.preflight(plan, None)
+settled = pre["mac"]["waited_s"] == 30 and "release archive" in why
+m.mac_state = seq(*(["the GPU is busy with no server running: 26% in use"] * 100))
+pre, why = m.preflight(plan, None)
+never = pre["mac"]["waited_s"] == 600 and "GPU is busy" in why
+sys.exit(0 if settled and never else 1)
+PY
+then
+  pass "a series' start waits for a Mac still settling, up to the plan's limit"
+else
+  fail "a series' start refuses a Mac still settling, or waits past the limit"
+fi
+
 # Only allowlisted process names reach a manifest.
 if python3 -I - "$ROOT/mac/run_series.py" <<'PY'
 import importlib.util, sys
