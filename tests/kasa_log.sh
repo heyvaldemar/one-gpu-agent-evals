@@ -211,6 +211,23 @@ ok = (m.load_pin(good) == klap and refused(pin_file("open.json", klap, 0o666))
 sys.exit(0 if ok else 1)
 PY
 
+check "an error --pin prints has the account's name and password cut out, in any case" \
+      "an error --pin prints can show the account's name or password" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("kasa_log", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+user, password = "someone@example.invalid", "Planted-Pass.1"
+text = "login as SOMEONE@example.invalid with planted-pass.1 refused; " + "x" * 400
+out = m.redacted(text, user, password)
+ok = ("someone" not in out.lower() and "planted-pass" not in out.lower() and out.count("<redacted>") == 2
+      and len(out) == 300 and m.redacted("handshake1 got 404", user, "") == "handshake1 got 404")
+line = m.pin_failure(m.KLAP_TYPES[0], RuntimeError("Planted-Pass.1 for someone@example.invalid: 404"), user, password)
+ok = ok and line.startswith("not SMART.KASAPLUG 2 (RuntimeError: ") and "404" in line and "planted" not in line.lower() \
+     and "someone" not in line
+sys.exit(0 if ok else 1)
+PY
+
 check "OUT is this user's own directory that only it writes, and no file is written through a link" \
       "OUT may be a link or open to others, or a file is written through a link" <<'PY'
 import importlib.util, os, sys
