@@ -11,6 +11,8 @@
 #   - the credentials file is read, and a missing line is named, never a value.
 #   - the plug is an IPv4 address, pinned to KLAP and to its device id;
 #   - OUT is this user's own directory, and nothing is written through a link.
+#   - the pin is read back only from a file no one else can write, and held
+#     again to KLAP and an id; only KLAP types are ever tried.
 # tests/kasa-log-plants.tsv breaks the logger in turn; this test must notice.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -146,6 +148,7 @@ import importlib.util, sys
 spec = importlib.util.spec_from_file_location("kasa_log", sys.argv[1])
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
+src = open(sys.argv[1]).read()
 def refused(f, *a):
     try:
         f(*a)
@@ -164,12 +167,47 @@ class Plug:
     def __init__(self, enc, ident):
         self.config, self.device_id = Config(enc), ident
 pin = m.pin_of(Plug("KLAP", "planted-id-1"))
-ok = (m.checked_host("192.0.2.17") == "192.0.2.17"
-      and all(refused(m.checked_host, h) for h in ("plug.example", "192.0.2", "192.0.2.256", " 192.0.2.17", "", "1.2.3.4.5"))
+ok = (m.checked_host("10.0.0.17") == "10.0.0.17"
+      and all(refused(m.checked_host, h) for h in ("plug.example", "10.0.0", "10.0.0.256", " 10.0.0.17", "", "1.2.3.4.5",
+                                                   "10.0.0.017", "8.8.8.8", "127.0.0.1", "0.0.0.0", "169.254.1.1",
+                                                   "224.0.0.1", "::1", "fd00::1"))
+      and all(k["encryption_type"] == "KLAP" for k in m.KLAP_TYPES) and len(m.KLAP_TYPES) >= 1
+      and "try_connect_all" not in src and "Discover" not in src
       and pin == {"connection_type": Plug("KLAP", "x").config.connection_type.to_dict(), "device_id": "planted-id-1"}
       and refused(m.pin_of, Plug("AES", "planted-id-1")) and refused(m.pin_of, Plug("KLAP", ""))
       and m.same_plug(Plug("KLAP", "planted-id-1"), pin) is None
       and refused(m.same_plug, Plug("KLAP", "planted-id-2"), pin))
+sys.exit(0 if ok else 1)
+PY
+
+check "the pin file is read only when no one else can write it, not through a link, and held again to KLAP and an id" \
+      "a pin file others can write, a link, or a pin that is not KLAP is used" <<'PY'
+import importlib.util, json, os, sys
+spec = importlib.util.spec_from_file_location("kasa_log", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+base = os.path.join(sys.argv[2], "pins")
+os.makedirs(base)
+def pin_file(name, pin, mode):
+    path = os.path.join(base, name)
+    with open(path, "w") as f:
+        json.dump(pin, f)
+    os.chmod(path, mode)
+    return path
+def refused(path):
+    try:
+        m.load_pin(path)
+        return False
+    except (SystemExit, OSError):
+        return True
+klap = {"connection_type": {"device_family": "SMART.KASAPLUG", "encryption_type": "KLAP", "login_version": 2}, "device_id": "planted-id-1"}
+aes = {"connection_type": {"device_family": "SMART.KASAPLUG", "encryption_type": "AES"}, "device_id": "planted-id-1"}
+good = pin_file("good.json", klap, 0o640)
+os.symlink(good, os.path.join(base, "link.json"))
+ok = (m.load_pin(good) == klap and refused(pin_file("open.json", klap, 0o666))
+      and refused(pin_file("group.json", klap, 0o660)) and refused(os.path.join(base, "link.json"))
+      and refused(pin_file("aes.json", aes, 0o640))
+      and refused(pin_file("noid.json", dict(klap, device_id=""), 0o640)))
 sys.exit(0 if ok else 1)
 PY
 

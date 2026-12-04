@@ -16,13 +16,14 @@ readings integrated from its manifest's started to its ended time.
                       TP-Link account the plug is bound to; by default
                       $CREDENTIALS_DIRECTORY/kasa (systemd LoadCredential)
 
-The plug is reached through python-kasa over the local network. --pin is run
-once, by hand, on an address the operator has checked: it tries every
-connection type over TCP, and keeps the answer only when it is KLAP, where
-the plug proves it knows the account before the logger proves anything, so
-whatever else answers at that address learns nothing of the account. Every
-later connection uses that one type, and a plug whose device id is not the
-pinned one is not read.
+The plug is reached through python-kasa over the local network, over KLAP
+only: the plug proves it knows the account before the logger proves
+anything, so whatever else answers at that address learns nothing of the
+account. --pin is run once, by hand: it tries the KLAP connection types in
+turn and writes down the one that answered, with the plug's device id. The
+pin file is read back only from a file no one else can write, and held
+again to KLAP and an id. Every later connection uses that one type, and a
+plug whose device id is not the pinned one is not read.
 
 What it writes:
   - OUT/LABEL-YYYY-MM-DD.csv, the date in UTC, one row a reading:
@@ -45,6 +46,7 @@ logged by its class name only, never its text, which could carry the
 account. The connection is then made again, after 5 s, doubling to 60 s.
 """
 import asyncio
+import ipaddress
 import json
 import os
 import re
@@ -55,6 +57,11 @@ import time
 HEADER = "t,power_w,voltage_v,current_a,energy_total_kwh,read_ms\n"
 ENERGY = "Energy"  # python-kasa's Module.Energy
 NOFOLLOW = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW
+# The connection types --pin tries, every one KLAP: the plug proves it knows
+# the account before the logger proves anything, so nothing else that answers
+# at the address learns the account. No other type is ever tried.
+KLAP_TYPES = [{"device_family": family, "encryption_type": "KLAP", "login_version": version, "https": False}
+              for family in ("SMART.KASAPLUG", "SMART.TAPOPLUG") for version in (2, 1)]
 
 
 def credentials(path):
@@ -72,9 +79,15 @@ def credentials(path):
 
 
 def checked_host(host):
-    """An IPv4 address, or nothing: never a name a resolver could answer."""
-    if not re.fullmatch(r"[0-9]{1,3}(\.[0-9]{1,3}){3}", host) or any(int(p) > 255 for p in host.split(".")):
-        raise SystemExit("KASA_HOST must be the plug's IPv4 address")
+    """A private IPv4 address written plainly (ipaddress refuses leading
+    zeros), never a name a resolver could answer, a loopback, a link-local or
+    an unspecified one (a multicast one is not private)."""
+    try:
+        a = ipaddress.ip_address(host)
+    except ValueError:
+        a = None
+    if a is None or a.version != 4 or not a.is_private or a.is_loopback or a.is_unspecified or a.is_link_local:
+        raise SystemExit("KASA_HOST must be the plug's private IPv4 address")
     return host
 
 
@@ -88,15 +101,33 @@ def checked_out(out):
     return out
 
 
+def checked_pin(pin):
+    """A pin is a KLAP connection type and a device id, whether it was just
+    made or read back from its file."""
+    kind = pin.get("connection_type") if isinstance(pin, dict) else None
+    if not isinstance(kind, dict) or str(kind.get("encryption_type", "")).upper() != "KLAP":
+        raise SystemExit("the pin's connection type is not KLAP")
+    if not isinstance(pin.get("device_id"), str) or not pin["device_id"]:
+        raise SystemExit("the pin has no device id")
+    return pin
+
+
 def pin_of(dev):
-    """What --pin writes: the connection type, only if it is KLAP, and the
-    plug's device id."""
-    kind = dev.config.connection_type.to_dict()
-    if not str(kind.get("encryption_type", "")).upper().endswith("KLAP"):
-        raise SystemExit("the plug answered with %s, not KLAP: not pinned" % kind.get("encryption_type"))
-    if not dev.device_id:
-        raise SystemExit("the plug gave no device id: not pinned")
-    return {"connection_type": kind, "device_id": dev.device_id}
+    """What --pin writes: the connection type it reached the plug with, and
+    the plug's device id."""
+    return checked_pin({"connection_type": dev.config.connection_type.to_dict(), "device_id": dev.device_id})
+
+
+def load_pin(path):
+    """The pin file, not through a link, owned by root or this user, with
+    no write for anyone else, and held again to what a pin is."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    st = os.fstat(fd)
+    if not stat.S_ISREG(st.st_mode) or st.st_uid not in (0, os.geteuid()) or st.st_mode & 0o022:
+        os.close(fd)
+        raise SystemExit("%s must be a file of root or this user that no one else can write" % path)
+    with os.fdopen(fd, encoding="utf-8") as f:
+        return checked_pin(json.load(f))
 
 
 def same_plug(dev, pin):
@@ -179,18 +210,27 @@ def main(argv):
     host = checked_host(os.environ.get("KASA_HOST", ""))
     path = os.environ.get("KASA_CREDENTIALS") or os.path.join(os.environ.get("CREDENTIALS_DIRECTORY", ""), "kasa")
     user, password = credentials(path)
-    from kasa import Credentials, Device, DeviceConfig, DeviceConnectionParameters, Discover  # the logger's host only
+    from kasa import Credentials, Device, DeviceConfig, DeviceConnectionParameters  # the logger's host only
+
+    def config(kind):
+        return DeviceConfig(host=host, credentials=Credentials(user, password),
+                            connection_type=DeviceConnectionParameters.from_dict(kind))
 
     if pinning:
         async def first():
-            dev = await Discover.try_connect_all(host, credentials=Credentials(user, password))
-            if dev is None:
-                raise SystemExit("no connection type answered at %s" % host)
-            try:
-                await dev.update()
-                return pin_of(dev)
-            finally:
-                await dev.disconnect()
+            for kind in KLAP_TYPES:
+                checked_pin({"connection_type": kind, "device_id": "-"})
+                try:
+                    dev = await Device.connect(config=config(kind))
+                except Exception as e:
+                    log("not %s %s (%s)" % (kind["device_family"], kind["login_version"], type(e).__name__))
+                    continue
+                try:
+                    await dev.update()
+                    return pin_of(dev)
+                finally:
+                    await dev.disconnect()
+            raise SystemExit("no KLAP connection type answered: not pinned")
         pin = asyncio.run(first())
         with os.fdopen(os.open(argv[1], NOFOLLOW | os.O_EXCL, 0o640), "w", encoding="utf-8") as f:
             json.dump(pin, f, indent=2)
@@ -200,13 +240,11 @@ def main(argv):
     label = os.environ.get("KASA_LABEL", "")
     if not re.fullmatch(r"[a-z0-9-]{1,32}", label):
         sys.exit("KASA_LABEL must be lowercase letters, digits and -")
-    pin = json.load(open(os.environ.get("KASA_PIN", ""), encoding="utf-8"))
+    pin = load_pin(os.environ.get("KASA_PIN", ""))
     out = checked_out(argv[0])
 
     async def connect():
-        config = DeviceConfig(host=host, credentials=Credentials(user, password),
-                              connection_type=DeviceConnectionParameters.from_dict(pin["connection_type"]))
-        dev = await Device.connect(config=config)
+        dev = await Device.connect(config=config(pin["connection_type"]))
         await dev.update()
         same_plug(dev, pin)
         if ENERGY not in dev.modules:
