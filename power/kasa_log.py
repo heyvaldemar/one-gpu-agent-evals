@@ -43,8 +43,8 @@ tests/kasa_log.sh holds this file to that.
 
 A failed reading writes no row and leaves last-ok as it was; the error is
 logged by its class name only, never its text, which could carry the
-account. Only --pin, run by hand, prints a failed connection's text, with
-the account's name and password cut out. The connection is then made again, after 5 s, doubling to 60 s.
+account. Only --pin, run by hand, adds a failed connection's HTTP status
+and the handshake step that got it, read out of the text, never the text. The connection is then made again, after 5 s, doubling to 60 s.
 """
 import asyncio
 import ipaddress
@@ -131,20 +131,14 @@ def load_pin(path):
         return checked_pin(json.load(f))
 
 
-def redacted(text, *secrets):
-    """text with every secret, and anything that holds one in any case, cut
-    out: what --pin prints of an error, run by hand. The logger itself logs
-    the class only."""
-    for secret in sorted((x for x in secrets if x), key=len, reverse=True):
-        text = re.sub(re.escape(secret), "<redacted>", text, flags=re.IGNORECASE)
-    return text[:300]
-
-
-def pin_failure(kind, e, user, password):
-    """The line --pin prints for a type that did not answer: by hand, once,
-    so the reason is shown, with the account cut out."""
-    return "not %s %s (%s: %s)" % (kind["device_family"], kind["login_version"], type(e).__name__,
-                                   redacted(str(e), user, password))
+def pin_failure(kind, e):
+    """The line --pin prints for a type that did not answer, by hand, once:
+    the error's class and, when its text has one, the HTTP status and the
+    step that got it, and nothing else of its text, which could carry the
+    account in some form."""
+    m = re.search(r"responded with ([0-9]{3}) to (handshake[12])", str(e))
+    return "not %s %s (%s%s)" % (kind["device_family"], kind["login_version"], type(e).__name__,
+                                 ": HTTP %s to %s" % m.groups() if m else "")
 
 
 def same_plug(dev, pin):
@@ -240,7 +234,7 @@ def main(argv):
                 try:
                     dev = await Device.connect(config=config(kind))
                 except Exception as e:
-                    log(pin_failure(kind, e, user, password))
+                    log(pin_failure(kind, e))
                     continue
                 try:
                     await dev.update()
