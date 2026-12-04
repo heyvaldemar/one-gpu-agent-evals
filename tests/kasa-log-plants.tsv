@@ -1,0 +1,11 @@
+# file	old	new	what tests/kasa_log.sh must notice
+"power/kasa_log.py"	"    await dev.update()\n"	"    await dev.update()\n    await dev.turn_off()\n"	"the logger switches the plug off"
+"power/kasa_log.py"	"    await dev.update()\n"	"    await dev.update()\n    await dev.protocol.query({\"get_device_info\": None})\n"	"the logger sends the plug a raw query"
+"power/kasa_log.py"	"    await dev.update()\n"	"    await getattr(dev, \"turn_\" + \"off\")()\n    await dev.update()\n"	"the logger reaches a call on the plug by its name"
+"power/kasa_log.py"	"time.strftime(\"%Y-%m-%d\", time.gmtime(t))"	"time.strftime(\"%Y-%m-%d\", time.localtime(t))"	"the day's file follows the machine's time zone, not UTC"
+"power/kasa_log.py"	"        new = not os.path.exists(path)\n"	"        new = True\n"	"every row writes the header again"
+"power/kasa_log.py"	"            writer.row(t, values, ms)\n            writer.ok(t)\n"	"            writer.row(t, values, ms)\n"	"last-ok never moves"
+"power/kasa_log.py"	"log(\"reading failed (%s); connecting again in %d s\" % (type(e).__name__, backoff))"	"log(\"reading failed (%s); connecting again in %d s\" % (e, backoff))"	"a failure is logged with its text"
+"power/kasa_log.py"	"                dev = None\n"	""	"a plug that failed is read again on the same connection"
+"power/kasa_log.py"	"    if not user or not password:\n"	"    if not user:\n"	"a credentials file with no password passes"
+"power/kasa_log.py"	"\"%s has no KASA_USERNAME line or no KASA_PASSWORD line\" % path"	"\"%s has no KASA_PASSWORD for %s\" % (path, user)"	"a missing line names the account"

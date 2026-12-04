@@ -132,6 +132,11 @@ jobs:
           ./tests/mac_series.sh | tee -a "$GITHUB_STEP_SUMMARY"
           PLANTS=tests/mac-series-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/mac_series.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: The wall-power logger, read only, and the breaks it exists for
+        run: |
+          ./tests/kasa_log.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/kasa-log-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/kasa_log.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
   # The workstation's two probes, never published: the memory probe on a spec
   # whose server is the stub in a container, and the kind probe with --test,
   # which brings up one kind node with the GPU node's labels and records every
