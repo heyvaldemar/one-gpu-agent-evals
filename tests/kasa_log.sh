@@ -9,6 +9,8 @@
 #   - last-ok moves on a good reading only, and a failed reading writes no row;
 #   - a failure is logged by its class name only, never its text;
 #   - the credentials file is read, and a missing line is named, never a value.
+#   - the plug is an IPv4 address, pinned to KLAP and to its device id;
+#   - OUT is this user's own directory, and nothing is written through a link.
 # tests/kasa-log-plants.tsv breaks the logger in turn; this test must notice.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -36,7 +38,7 @@ on_dev = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)
           and isinstance(n.value, ast.Name) and n.value.id == "dev"}
 on_energy = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)
              and isinstance(n.value, ast.Name) and n.value.id == "e"}
-ok = (not bad and on_dev <= {"update", "modules", "disconnect"}
+ok = (not bad and on_dev <= {"update", "modules", "disconnect", "config", "device_id"}
       and on_energy <= {"current_consumption", "voltage", "current", "consumption_total"})
 sys.exit(0 if ok else 1)
 PY
@@ -135,6 +137,68 @@ try:
     ok = False
 except SystemExit as e:
     ok = ok and "KASA_PASSWORD" in str(e) and "someone" not in str(e)
+sys.exit(0 if ok else 1)
+PY
+
+check "the plug is an IPv4 address, pinned only to KLAP, and a plug with another device id is not read" \
+      "a name or a bad address passes, a pin takes a type that is not KLAP or no id, or another plug is read" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("kasa_log", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+def refused(f, *a):
+    try:
+        f(*a)
+        return False
+    except (SystemExit, LookupError):
+        return True
+class Kind:
+    def __init__(self, enc):
+        self.enc = enc
+    def to_dict(self):
+        return {"device_family": "SMART.KASAPLUG", "encryption_type": self.enc, "login_version": 2}
+class Config:
+    def __init__(self, enc):
+        self.connection_type = Kind(enc)
+class Plug:
+    def __init__(self, enc, ident):
+        self.config, self.device_id = Config(enc), ident
+pin = m.pin_of(Plug("KLAP", "planted-id-1"))
+ok = (m.checked_host("192.0.2.17") == "192.0.2.17"
+      and all(refused(m.checked_host, h) for h in ("plug.example", "192.0.2", "192.0.2.256", " 192.0.2.17", "", "1.2.3.4.5"))
+      and pin == {"connection_type": Plug("KLAP", "x").config.connection_type.to_dict(), "device_id": "planted-id-1"}
+      and refused(m.pin_of, Plug("AES", "planted-id-1")) and refused(m.pin_of, Plug("KLAP", ""))
+      and m.same_plug(Plug("KLAP", "planted-id-1"), pin) is None
+      and refused(m.same_plug, Plug("KLAP", "planted-id-2"), pin))
+sys.exit(0 if ok else 1)
+PY
+
+check "OUT is this user's own directory that only it writes, and no file is written through a link" \
+      "OUT may be a link or open to others, or a file is written through a link" <<'PY'
+import importlib.util, os, sys
+spec = importlib.util.spec_from_file_location("kasa_log", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+base = sys.argv[2]
+def refused(f, *a):
+    try:
+        f(*a)
+        return False
+    except (SystemExit, OSError):
+        return True
+out = m.checked_out(os.path.join(base, "own"))
+open_dir = os.path.join(base, "open")
+os.makedirs(open_dir)
+os.chmod(open_dir, 0o777)
+os.symlink(out, os.path.join(base, "link"))
+target = os.path.join(base, "target")
+open(target, "w").write("kept\n")
+os.symlink(target, os.path.join(out, "station-2025-12-12.csv"))
+os.symlink(target, os.path.join(out, "station.last-ok.tmp"))
+w = m.Writer(out, "station")
+ok = (refused(m.checked_out, open_dir) and refused(m.checked_out, os.path.join(base, "link"))
+      and refused(w.row, 1765540800.0, [1, 2, 3, 4], 5) and refused(w.ok, 1765540800.0)
+      and open(target).read() == "kept\n")
 sys.exit(0 if ok else 1)
 PY
 
