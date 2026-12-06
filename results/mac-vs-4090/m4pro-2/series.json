@@ -1,0 +1,94 @@
+{
+  "done_sums": {
+    "gpt-oss-20b-metal": "0d63b035615c5fed48c0888e34e4635bc5ad8b36e8142f6241bb931d83c661f9",
+    "granite-4.0-1b-metal": "d2677f93e44e50ed02e3bddaa1586e2a3930479787b7f74218835faafc152ff4",
+    "granite-4.1-8b-metal": "8a74a032ceb027de9ae35ae82d63fb7b4c90fa9441357f6786abba367e9b0514"
+  },
+  "invocations": [
+    {
+      "ended": "2026-12-03T03:11:58Z",
+      "interrupted_units": [],
+      "preflight": {
+        "at": "2026-12-03T03:04:11Z",
+        "client": {
+          "python": "3.13.18"
+        },
+        "conditions": {
+          "chip": "Apple M4 Pro",
+          "client_python": "3.13.18",
+          "cpus": "14",
+          "macos": "27.2",
+          "memory_bytes": "51539607552",
+          "server_archive_sha256": "740288ec6887be94280a5dfa25b5e23a78285cab104519e6c7e218904ee82459"
+        },
+        "flagship": {
+          "archive_sha256": "623da314d0e2c13a29bc85ef60cdf5ab975f542f3342448721e898fc6e29cb4d",
+          "tag": "v1.9.0",
+          "unpacked": {
+            "changed": 0,
+            "extra": 0,
+            "files": 223,
+            "missing": 0
+          }
+        },
+        "isolation": {
+          "state": "not a closed environment",
+          "why": "a Mac on a home network (ADR 5); the server listens on 127.0.0.1 only"
+        },
+        "mac": {
+          "busiest": [
+            "mdworker_shared 1%",
+            "mdworker_shared 1%",
+            "mds_stores 0%",
+            "mds 0%",
+            "python3 0%"
+          ],
+          "gpu_idle_pct": 5,
+          "load_1m": 0.97,
+          "low_power_mode": "unknown",
+          "machine": "arm64",
+          "platform": "darwin",
+          "power_source": "AC"
+        },
+        "models": {
+          "gpt-oss-20b": {
+            "license": "Apache-2.0",
+            "pinned": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901",
+            "sha256": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901"
+          },
+          "granite-4.0-1b": {
+            "license": "Apache-2.0",
+            "pinned": "22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1",
+            "sha256": "22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1"
+          },
+          "granite-4.1-8b": {
+            "license": "Apache-2.0",
+            "pinned": "ed902ac9eb6adce5a90c6a08c8ea201b50e23fdc5976d1cd0362006afac5309e",
+            "sha256": "ed902ac9eb6adce5a90c6a08c8ea201b50e23fdc5976d1cd0362006afac5309e"
+          }
+        },
+        "server": {
+          "archive_sha256": "740288ec6887be94280a5dfa25b5e23a78285cab104519e6c7e218904ee82459",
+          "build": {
+            "tag": "b11429",
+            "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11429/llama-b11429-bin-macos-arm64.tar.gz"
+          },
+          "unpacked": {
+            "changed": 0,
+            "extra": 0,
+            "files": 60,
+            "missing": 0
+          },
+          "version": "version: 0.6.0-dev (build 11429, commit d81235049)\nbuilt with AppleClang 21.0.0.21000101 for Darwin arm64"
+        }
+      },
+      "started": "2026-12-03T03:04:11Z",
+      "units": {
+        "gpt-oss-20b-metal": "done",
+        "granite-4.0-1b-metal": "done",
+        "granite-4.1-8b-metal": "done"
+      }
+    }
+  ],
+  "plan_sha256": "7ed46f667664e24cf6844ed4827b51bfaa964d1711589c6f1cdc2657ecfdbbbc"
+}

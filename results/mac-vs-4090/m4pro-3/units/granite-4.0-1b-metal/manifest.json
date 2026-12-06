@@ -1,0 +1,82 @@
+{
+  "battery": {
+    "battery_gave": true,
+    "battery_took": false,
+    "input_is_machine_draw": false,
+    "max_instant_ma": 0,
+    "min_instant_ma": -1264,
+    "pct_end": 76,
+    "pct_start": 77
+  },
+  "client_exit": 0,
+  "ended": "2026-12-04T03:05:33Z",
+  "host": "127.0.0.1 in place of the release's 0.0.0.0 (ADR 5)",
+  "mac": {
+    "busiest": [
+      "WindowServer 1%",
+      "python3 1%",
+      "mdworker_shared 0%",
+      "bluetoothd 0%",
+      "other 0%"
+    ],
+    "gpu_idle_pct": 1,
+    "load_1m": 1.13,
+    "low_power_mode": "unknown",
+    "machine": "arm64",
+    "platform": "darwin",
+    "power_source": "AC",
+    "waited_s": 0
+  },
+  "preflight_at": "2026-12-04T03:02:34Z",
+  "readings_given": [
+    "battery_instant_ma",
+    "battery_pct",
+    "battery_power_mw",
+    "gpu_memory_in_use_bytes",
+    "gpu_utilization_pct",
+    "server_rss_kib",
+    "system_power_in_mw"
+  ],
+  "requests": 28,
+  "requests_sha256": "603153b0dc5fd6abc0109c2ab5b9ee069603239e43509771f1884ee64be7aa95",
+  "server_args": [
+    "-m",
+    "/Users/Shared/bench/models/granite-4.0-1b.gguf",
+    "--alias",
+    "granite-4.0-1b",
+    "--jinja",
+    "-c",
+    "65536",
+    "-np",
+    "8",
+    "-ngl",
+    "99",
+    "--metrics",
+    "--cache-ram",
+    "512",
+    "--reasoning",
+    "off",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "8080"
+  ],
+  "server_build": {
+    "tag": "b11429",
+    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11429/llama-b11429-bin-macos-arm64.tar.gz"
+  },
+  "server_exit": 0,
+  "started": "2026-12-04T03:03:01Z",
+  "time_to_ready_s": 1.0,
+  "unit": {
+    "id": "granite-4.0-1b-metal",
+    "levels": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "min_seconds": 30,
+    "model": "granite-4.0-1b"
+  }
+}

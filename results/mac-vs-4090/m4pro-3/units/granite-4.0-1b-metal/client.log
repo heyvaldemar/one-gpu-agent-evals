@@ -1,0 +1,4 @@
+concurrency 1: 21.8 calls/min, p50 2.75s, p95 2.76s, 145.2 output tokens/s, 0 of 11 failed
+concurrency 2: 30.6 calls/min, p50 3.91s, p95 3.93s, 204.3 output tokens/s, 0 of 16 failed
+concurrency 4: 49.3 calls/min, p50 4.87s, p95 4.9s, 328.5 output tokens/s, 0 of 28 failed
+concurrency 8: 82.8 calls/min, p50 5.8s, p95 5.83s, 551.8 output tokens/s, 0 of 48 failed

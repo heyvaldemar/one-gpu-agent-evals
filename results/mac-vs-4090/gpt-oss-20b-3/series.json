@@ -1,0 +1,66 @@
+{
+  "done_sums": {
+    "gpt-oss-20b-450w-all-cpus": "d988a1fa9558fc88e339158c90e6badfe714445344c796c5fbf9ad80f7e29eac"
+  },
+  "invocations": [
+    {
+      "ended": "2026-12-04T17:06:09Z",
+      "interrupted_units": [],
+      "only": null,
+      "power_limit_w": "450",
+      "preflight": {
+        "at": "2026-12-04T17:02:01Z",
+        "carry_in": {
+          "list": "SHA256SUMS",
+          "list_sha256": "38552af312ef990d116da3869619c02b5cff6b3e1ff62712e70ae425d83eebd1",
+          "state": "verified"
+        },
+        "conditions": {
+          "driver_version": "621.24",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "guest_memory_kib": 10184624,
+          "kernel": "6.18.33.2-microsoft-standard-WSL2",
+          "pcie_link_width": "8"
+        },
+        "docker": "29.9.3",
+        "flagship": {
+          "archive_sha256": "623da314d0e2c13a29bc85ef60cdf5ab975f542f3342448721e898fc6e29cb4d",
+          "tag": "v1.9.0",
+          "unpacked": {
+            "changed": 0,
+            "extra": 0,
+            "files": 223,
+            "missing": 0
+          }
+        },
+        "gpu": {
+          "driver_version": "621.24",
+          "memory.total": "24564",
+          "memory.used": "2056",
+          "name": "NVIDIA GeForce RTX 4090",
+          "pcie.link.width.current": "8",
+          "power.limit": "450.00",
+          "utilization.gpu": "0"
+        },
+        "isolation": {
+          "check_sha256": "d5f4c2c997947aecdae10808a3cf5e0e30fbc039ed7f1b8da8391d799b54769b",
+          "record": "isolation-20261204T170201Z.json",
+          "state": "passed"
+        },
+        "kernel": "6.18.33.2-microsoft-standard-WSL2",
+        "models": {
+          "gpt-oss-20b": {
+            "license": "Apache-2.0",
+            "pinned": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901",
+            "sha256": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901"
+          }
+        }
+      },
+      "started": "2026-12-04T17:02:01Z",
+      "units": {
+        "gpt-oss-20b-450w-all-cpus": "done"
+      }
+    }
+  ],
+  "plan_sha256": "7bafe708df82b52173be469f0d0fd50c5789d55e8735e0aabada007b23d42a1a"
+}

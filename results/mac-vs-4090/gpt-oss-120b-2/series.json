@@ -1,0 +1,66 @@
+{
+  "done_sums": {
+    "gpt-oss-120b-450w-all-cpus": "744c3cc6a063441e6720bd323abe1ce033e8fe7530eadfe3dc3912956100f3f9"
+  },
+  "invocations": [
+    {
+      "ended": "2026-12-02T04:16:43Z",
+      "interrupted_units": [],
+      "only": null,
+      "power_limit_w": "450",
+      "preflight": {
+        "at": "2026-12-02T04:06:41Z",
+        "carry_in": {
+          "list": "SHA256SUMS",
+          "list_sha256": "38552af312ef990d116da3869619c02b5cff6b3e1ff62712e70ae425d83eebd1",
+          "state": "verified"
+        },
+        "conditions": {
+          "driver_version": "621.24",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "guest_memory_kib": 65947236,
+          "kernel": "6.18.33.2-microsoft-standard-WSL2",
+          "pcie_link_width": "8"
+        },
+        "docker": "29.9.3",
+        "flagship": {
+          "archive_sha256": "623da314d0e2c13a29bc85ef60cdf5ab975f542f3342448721e898fc6e29cb4d",
+          "tag": "v1.9.0",
+          "unpacked": {
+            "changed": 0,
+            "extra": 0,
+            "files": 223,
+            "missing": 0
+          }
+        },
+        "gpu": {
+          "driver_version": "621.24",
+          "memory.total": "24564",
+          "memory.used": "1485",
+          "name": "NVIDIA GeForce RTX 4090",
+          "pcie.link.width.current": "8",
+          "power.limit": "450.00",
+          "utilization.gpu": "0"
+        },
+        "isolation": {
+          "check_sha256": "d5f4c2c997947aecdae10808a3cf5e0e30fbc039ed7f1b8da8391d799b54769b",
+          "record": "isolation-20261202T040641Z.json",
+          "state": "passed"
+        },
+        "kernel": "6.18.33.2-microsoft-standard-WSL2",
+        "models": {
+          "gpt-oss-120b": {
+            "license": "Apache-2.0",
+            "pinned": "582bd40f6886200101f4c4ed9f25f3fe80cc14c86e9e2b37746cd8904a0c622d",
+            "sha256": "582bd40f6886200101f4c4ed9f25f3fe80cc14c86e9e2b37746cd8904a0c622d"
+          }
+        }
+      },
+      "started": "2026-12-02T04:06:41Z",
+      "units": {
+        "gpt-oss-120b-450w-all-cpus": "done"
+      }
+    }
+  ],
+  "plan_sha256": "d5abbcda7bc8fa5c9e167f03294512bd14c3c8994242d67083e7ed39c22bfeb8"
+}

@@ -93,31 +93,44 @@ fi
 # series.json records is the sha256 of workstation/plans/<series>.json.
 if out="$(python3 -I - "$ROOT" <<'PY'
 import hashlib, json, os, re, sys
-root = sys.argv[1]; bad = []; seen = 0
-top = os.path.join(root, "results/line1")
-for s in sorted(os.listdir(top)):
-    if not os.path.isdir(os.path.join(top, s)):
-        continue
-    seen += 1
-    sj = os.path.join(top, s, "series.json")
-    if not os.path.isfile(sj):
-        bad.append("%s: no series.json" % s); continue
-    want = json.load(open(sj)).get("plan_sha256")
-    if not isinstance(want, str) or not re.fullmatch(r"[0-9a-f]{64}", want):
-        bad.append("%s: series.json records no plan sha256" % s); continue
-    plan = os.path.join(root, "workstation/plans", s + ".json")
-    if not os.path.isfile(plan):
-        bad.append("%s: no plan of its name" % s); continue
-    if hashlib.sha256(open(plan, "rb").read()).hexdigest() != want:
-        bad.append("%s: plan is not the one its series.json records" % s)
-if seen != 3:
-    bad.append("%d series under results/line1, not 3" % seen)
+root = sys.argv[1]; bad = []
+# A Mac series' plan is in mac/plans, the station's in workstation/plans.
+for where, count in (("results/line1", 3), ("results/mac-vs-4090", 9)):
+    top = os.path.join(root, where); seen = 0
+    for s in sorted(os.listdir(top)):
+        if not os.path.isdir(os.path.join(top, s)):
+            continue
+        seen += 1
+        sj = os.path.join(top, s, "series.json")
+        if not os.path.isfile(sj):
+            bad.append("%s: no series.json" % s); continue
+        want = json.load(open(sj)).get("plan_sha256")
+        if not isinstance(want, str) or not re.fullmatch(r"[0-9a-f]{64}", want):
+            bad.append("%s: series.json records no plan sha256" % s); continue
+        plan = os.path.join(root, "mac/plans" if s.startswith("m4pro-") else "workstation/plans", s + ".json")
+        if not os.path.isfile(plan):
+            bad.append("%s: no plan of its name" % s); continue
+        if hashlib.sha256(open(plan, "rb").read()).hexdigest() != want:
+            bad.append("%s: plan is not the one its series.json records" % s)
+    if seen != count:
+        bad.append("%d series under %s, not %d" % (seen, where, count))
 print("; ".join(bad)); sys.exit(1 if bad else 0)
 PY
 )"; then
-  pass "every series of line 1 ran from the plan of its name in workstation/plans, by sha256"
+  pass "every published series ran from the plan of its name in workstation/plans or mac/plans, by sha256"
 else
-  fail "a series of line 1 has no plan here that its series.json records: $out"
+  fail "a published series has no plan here that its series.json records: $out"
+fi
+# The Mac against the station: results/mac-vs-4090/TABLE.md is what
+# recompute.py compare gives from its nine series, each unit whole and
+# recomputed from its calls.
+cmp_series=()
+for d in "$ROOT"/results/mac-vs-4090/*/; do cmp_series+=("${d%/}"); done
+if python3 -I "$ROOT/scripts/recompute.py" compare "${cmp_series[@]}" 2>"$work/cmp.err" >"$work/cmp.md" \
+    && cmp -s "$work/cmp.md" "$ROOT/results/mac-vs-4090/TABLE.md"; then
+  pass "results/mac-vs-4090/TABLE.md is the table recompute.py compare computes from its ${#cmp_series[@]} series"
+else
+  fail "results/mac-vs-4090/TABLE.md is not the table its series give: $(tail -1 "$work/cmp.err")$(diff "$work/cmp.md" "$ROOT/results/mac-vs-4090/TABLE.md" | head -4)"
 fi
 # Every figure the README gives for line 1 is computed here from TABLE.md,
 # and must be in the README as written.

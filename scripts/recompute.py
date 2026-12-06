@@ -317,6 +317,9 @@ def compare(series_dirs):
             return fmt % xs[0]
         return (fmt + " (" + fmt + "-" + fmt + ")") % (statistics.median(xs), min(xs), max(xs))
 
+    print("Series %s, each unit whole and recomputed from its call records; speeds are the median of the series "
+          "with the lowest and highest in brackets." % ", ".join(os.path.basename(s.rstrip("/")) for s in series_dirs))
+    print()
     print("| Machine | Model | Series | Output tokens/s, one call | Output tokens/s at the top concurrency "
           "| Calls a minute there | p95 there | Prompt tokens/s (server) | Peak memory | Power there | Power read "
           "| Wh per 1M output tokens | Failed |")

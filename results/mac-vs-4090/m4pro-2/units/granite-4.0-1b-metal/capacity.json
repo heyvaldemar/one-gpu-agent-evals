@@ -1,0 +1,58 @@
+{
+ "levels": [
+  {
+   "calls": 12,
+   "calls_per_min": 22.1,
+   "concurrency": 1,
+   "failed": 0,
+   "out_tokens_per_s": 147.1,
+   "p50_s": 2.72,
+   "p95_s": 2.73,
+   "prompt_tokens_mean": 635.0,
+   "wall_s": 32.6
+  },
+  {
+   "calls": 16,
+   "calls_per_min": 30.8,
+   "concurrency": 2,
+   "failed": 0,
+   "out_tokens_per_s": 205.0,
+   "p50_s": 3.9,
+   "p95_s": 3.91,
+   "prompt_tokens_mean": 636.0,
+   "wall_s": 31.2
+  },
+  {
+   "calls": 28,
+   "calls_per_min": 49.5,
+   "concurrency": 4,
+   "failed": 0,
+   "out_tokens_per_s": 330.0,
+   "p50_s": 4.84,
+   "p95_s": 4.87,
+   "prompt_tokens_mean": 636.0,
+   "wall_s": 33.9
+  },
+  {
+   "calls": 48,
+   "calls_per_min": 83.5,
+   "concurrency": 8,
+   "failed": 0,
+   "out_tokens_per_s": 556.6,
+   "p50_s": 5.75,
+   "p95_s": 5.79,
+   "prompt_tokens_mean": 636.0,
+   "wall_s": 34.5
+  }
+ ],
+ "min_seconds": 30.0,
+ "requests": 28,
+ "server": {
+  "ACCELERATOR": "GPU, Apple M4 Pro with a 20-core GPU (Metal), a MacBook Pro",
+  "CONTEXT": null,
+  "MODEL": "granite-4.0-1b",
+  "RUNNER_CPUS": null,
+  "SLOTS": "8",
+  "THREADS": "0"
+ }
+}

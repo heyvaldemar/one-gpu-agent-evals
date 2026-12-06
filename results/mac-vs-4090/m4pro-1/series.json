@@ -1,0 +1,150 @@
+{
+  "done_sums": {
+    "gpt-oss-20b-metal": "325bec66de633d0879aabd741ec38ea5ce8096e3dad451550ac1f9225db81872",
+    "granite-4.0-1b-metal": "4ecffff565c7088f044f8ebec4ef626fecd3887cc48783fdc11bd550aeced5b8",
+    "granite-4.1-8b-metal": "a9361f30ec8bed742667482eaa978015ef1f08c5d651007a24526d6f250b86eb"
+  },
+  "invocations": [
+    {
+      "interrupted_units": [],
+      "preflight": {
+        "at": "2026-12-02T06:00:02Z",
+        "isolation": {
+          "state": "not a closed environment",
+          "why": "a Mac on a home network (ADR 5); the server listens on 127.0.0.1 only"
+        },
+        "mac": {
+          "busiest": [
+            "mdworker_shared 6%",
+            "mdworker_shared 6%",
+            "other 2%",
+            "python3 1%",
+            "other 1%"
+          ],
+          "gpu_idle_pct": 22,
+          "load_1m": 1.0,
+          "low_power_mode": "unknown",
+          "machine": "arm64",
+          "platform": "darwin",
+          "power_source": "AC"
+        }
+      },
+      "refused": "the GPU is busy with no server running: 22% in use, the plan allows 10.0%; close what draws on it (a browser page that animates, a video, another model)",
+      "started": "2026-12-02T06:00:02Z",
+      "units": {}
+    },
+    {
+      "ended": "2026-12-02T06:08:07Z",
+      "interrupted_units": [],
+      "preflight": {
+        "at": "2026-12-02T06:00:04Z",
+        "client": {
+          "python": "3.13.18"
+        },
+        "conditions": {
+          "chip": "Apple M4 Pro",
+          "client_python": "3.13.18",
+          "cpus": "14",
+          "macos": "27.2",
+          "memory_bytes": "51539607552",
+          "server_archive_sha256": "740288ec6887be94280a5dfa25b5e23a78285cab104519e6c7e218904ee82459"
+        },
+        "flagship": {
+          "archive_sha256": "623da314d0e2c13a29bc85ef60cdf5ab975f542f3342448721e898fc6e29cb4d",
+          "tag": "v1.9.0",
+          "unpacked": {
+            "changed": 0,
+            "extra": 0,
+            "files": 223,
+            "missing": 0
+          }
+        },
+        "isolation": {
+          "state": "not a closed environment",
+          "why": "a Mac on a home network (ADR 5); the server listens on 127.0.0.1 only"
+        },
+        "mac": {
+          "busiest": [
+            "other 3%",
+            "other 1%",
+            "python3 1%",
+            "other 0%",
+            "other 0%"
+          ],
+          "gpu_idle_pct": 0,
+          "load_1m": 1.08,
+          "low_power_mode": "unknown",
+          "machine": "arm64",
+          "platform": "darwin",
+          "power_source": "AC"
+        },
+        "models": {
+          "gpt-oss-20b": {
+            "license": "Apache-2.0",
+            "pinned": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901",
+            "sha256": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901"
+          },
+          "granite-4.0-1b": {
+            "license": "Apache-2.0",
+            "pinned": "22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1",
+            "sha256": "22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1"
+          },
+          "granite-4.1-8b": {
+            "license": "Apache-2.0",
+            "pinned": "ed902ac9eb6adce5a90c6a08c8ea201b50e23fdc5976d1cd0362006afac5309e",
+            "sha256": "ed902ac9eb6adce5a90c6a08c8ea201b50e23fdc5976d1cd0362006afac5309e"
+          }
+        },
+        "server": {
+          "archive_sha256": "740288ec6887be94280a5dfa25b5e23a78285cab104519e6c7e218904ee82459",
+          "build": {
+            "tag": "b11429",
+            "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11429/llama-b11429-bin-macos-arm64.tar.gz"
+          },
+          "unpacked": {
+            "changed": 0,
+            "extra": 0,
+            "files": 60,
+            "missing": 0
+          },
+          "version": "version: 0.6.0-dev (build 11429, commit d81235049)\nbuilt with AppleClang 21.0.0.21000101 for Darwin arm64"
+        }
+      },
+      "started": "2026-12-02T06:00:04Z",
+      "units": {
+        "gpt-oss-20b-metal": "done",
+        "granite-4.0-1b-metal": "done",
+        "granite-4.1-8b-metal": "done"
+      }
+    },
+    {
+      "interrupted_units": [],
+      "preflight": {
+        "at": "2026-12-03T02:53:48Z",
+        "isolation": {
+          "state": "not a closed environment",
+          "why": "a Mac on a home network (ADR 5); the server listens on 127.0.0.1 only"
+        },
+        "mac": {
+          "busiest": [
+            "mdworker_shared 1%",
+            "mdworker_shared 1%",
+            "mdworker_shared 1%",
+            "python3 0%",
+            "other 0%"
+          ],
+          "gpu_idle_pct": 26,
+          "load_1m": 0.78,
+          "low_power_mode": "unknown",
+          "machine": "arm64",
+          "platform": "darwin",
+          "power_source": "AC"
+        }
+      },
+      "refused": "the GPU is busy with no server running: 26% in use, the plan allows 10.0%; close what draws on it (a browser page that animates, a video, another model)",
+      "started": "2026-12-03T02:53:48Z",
+      "units": {}
+    }
+  ],
+  "plan_sha256": "a057de4bd4569aaddffe6db63197f23a202b0079229442f2f9e18a3a821c5640"
+}

@@ -1,0 +1,58 @@
+{
+ "levels": [
+  {
+   "calls": 20,
+   "calls_per_min": 40.0,
+   "concurrency": 1,
+   "failed": 0,
+   "out_tokens_per_s": 67.6,
+   "p50_s": 0.9,
+   "p95_s": 4.56,
+   "prompt_tokens_mean": 360.0,
+   "wall_s": 30.0
+  },
+  {
+   "calls": 32,
+   "calls_per_min": 60.7,
+   "concurrency": 2,
+   "failed": 0,
+   "out_tokens_per_s": 83.2,
+   "p50_s": 1.65,
+   "p95_s": 3.65,
+   "prompt_tokens_mean": 361.0,
+   "wall_s": 31.6
+  },
+  {
+   "calls": 41,
+   "calls_per_min": 72.4,
+   "concurrency": 4,
+   "failed": 0,
+   "out_tokens_per_s": 96.1,
+   "p50_s": 2.77,
+   "p95_s": 5.63,
+   "prompt_tokens_mean": 360.0,
+   "wall_s": 34.0
+  },
+  {
+   "calls": 48,
+   "calls_per_min": 79.6,
+   "concurrency": 8,
+   "failed": 0,
+   "out_tokens_per_s": 109.4,
+   "p50_s": 4.42,
+   "p95_s": 12.14,
+   "prompt_tokens_mean": 360.0,
+   "wall_s": 36.2
+  }
+ ],
+ "min_seconds": 30.0,
+ "requests": 28,
+ "server": {
+  "ACCELERATOR": "GPU, Apple M4 Pro with a 20-core GPU (Metal), a MacBook Pro",
+  "CONTEXT": null,
+  "MODEL": "gpt-oss-20b",
+  "RUNNER_CPUS": null,
+  "SLOTS": "8",
+  "THREADS": "0"
+ }
+}
