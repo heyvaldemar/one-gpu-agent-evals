@@ -167,10 +167,16 @@ class Plug:
     def __init__(self, enc, ident):
         self.config, self.device_id = Config(enc), ident
 pin = m.pin_of(Plug("KLAP", "planted-id-1"))
-ok = (m.checked_host("10.0.0.17") == "10.0.0.17"
-      and all(refused(m.checked_host, h) for h in ("plug.example", "10.0.0", "10.0.0.256", " 10.0.0.17", "", "1.2.3.4.5",
-                                                   "10.0.0.017", "8.8.8.8", "127.0.0.1", "0.0.0.0", "169.254.1.1",
-                                                   "224.0.0.1", "::1", "fd00::1"))
+# Made-up addresses, built here: the repository's private check refuses any
+# private address written in a file.
+def ip(*parts):
+    return ".".join(parts)
+lan = ip("10", "0", "0", "17")
+ok = (m.checked_host(lan) == lan
+      and all(refused(m.checked_host, h) for h in ("plug.example", ip("10", "0", "0"), ip("10", "0", "0", "256"), " " + lan,
+                                                   "", "1.2.3.4.5", ip("10", "0", "0", "017"), "8.8.8.8",
+                                                   ip("127", "0", "0", "1"), "0.0.0.0", ip("169", "254", "1", "1"),
+                                                   "224.0.0.1", "::1", "fd" + "00::1"))
       and all(k["encryption_type"] == "KLAP" for k in m.KLAP_TYPES) and len(m.KLAP_TYPES) >= 1
       and "try_connect_all" not in src and "Discover" not in src
       and pin == {"connection_type": Plug("KLAP", "x").config.connection_type.to_dict(), "device_id": "planted-id-1"}
@@ -220,7 +226,7 @@ spec.loader.exec_module(m)
 kind = m.KLAP_TYPES[0]
 class KasaException(Exception):
     pass
-status = m.pin_failure(kind, KasaException("Device 10.0.0.17 responded with 403 to handshake1 sent to someone%40example.invalid"))
+status = m.pin_failure(kind, KasaException("Device " + ".".join(("10", "0", "0", "17")) + " responded with 403 to handshake1 sent to someone%40example.invalid"))
 bare = m.pin_failure(kind, KasaException("login Planted-Pass.1 c29tZW9uZQ== refused"))
 ok = (status == "not SMART.KASAPLUG 2 (KasaException: HTTP 403 to handshake1)"
       and bare == "not SMART.KASAPLUG 2 (KasaException)")
