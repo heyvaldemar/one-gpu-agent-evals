@@ -5,6 +5,7 @@ each call.
     recompute.py check OUT.json CALLS.jsonl   OUT.json must follow from CALLS.jsonl
     recompute.py table DIR                    one table from every series under DIR
     recompute.py set DIR                      line 1's table from a set of series under DIR
+    recompute.py compare SERIES...            machines side by side, from the series named
 
 A series measured on a workstation is not signed by CI. What CI can do is
 take the record of every call (loadgen/calls.py) and compute each level's
@@ -19,13 +20,16 @@ p50, p95, output tokens a second and the mean prompt; and that the records
 are whole: a start, one level record per level in the order asked for, the
 calls that level counted and no others, an end.
 """
+import calendar
 import contextlib
 import glob
 import hashlib
 import json
 import os
+import re
 import statistics
 import sys
+import time
 
 # The percentile is capacity.py's own, from the release FLAGSHIP names: the
 # nearest rank by Python's round(), which rounds halves to even. A library's
@@ -191,7 +195,155 @@ def series_set(directory):
             model, w, cpus, c, med, lo, hi, p95, failed, calls))
 
 
+# Server arguments that keep part of the model on the CPU: the card's board
+# power then leaves out the CPU's share, and no energy per token follows.
+CPU_LAYERS = {"--n-cpu-moe", "--cpu-moe", "-ot", "--override-tensor"}
+TIMING = re.compile(r"prompt eval time =\s*([0-9.]+) ms /\s*([0-9]+) tokens")
+STATION_TIME = "%Y/%m/%d %H:%M:%S"
+
+
+def prompt_rate(server_log, min_tokens=100):
+    """The median prompt tokens a second the server timed, from its own
+    print_timing lines, over prompts of min_tokens or more: a prompt the cache
+    already holds is evaluated in a token or two and says nothing of the rate."""
+    with open(server_log, encoding="utf-8", errors="replace") as f:
+        rates = [int(n) / (float(ms) / 1000) for ms, n in TIMING.findall(f.read())
+                 if int(n) >= min_tokens and float(ms) > 0]
+    return round(statistics.median(rates), 1) if rates else None
+
+
+def utc_seconds(stamp):
+    """A sample's time, as either runner writes it, in seconds since 1970 UTC:
+    the Mac's 2026-12-04T03:08:11Z, the station's nvidia-smi 2026/12/02
+    17:05:08.573 (its guest keeps UTC)."""
+    stamp = stamp.strip()
+    if stamp.endswith("Z"):
+        return calendar.timegm(time.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ"))
+    whole, _, frac = stamp.partition(".")
+    return calendar.timegm(time.strptime(whole, STATION_TIME)) + (float("0." + frac) if frac else 0.0)
+
+
+def samples(path):
+    """[(seconds, {power_w, input_w, battery_w, memory_bytes})] from a unit's
+    gpu-samples.csv. On the station power_w is the card's board power from
+    nvidia-smi and memory its memory in use. On a Mac input_w is the whole
+    machine at the adapter, battery_w the battery's power (below zero while
+    it gives power), power_w their difference, the machine's draw, only where
+    the battery was read, and memory the GPU's memory in use."""
+    out = []
+    with open(path, encoding="utf-8") as f:
+        head = [h.strip() for h in f.readline().split(",")]
+        for line in f:
+            cells = [c.strip() for c in line.split(",")]
+            if len(cells) != len(head):
+                continue
+            row = dict(zip(head, cells))
+            num = lambda k: float(row[k]) if row.get(k) not in (None, "", "[N/A]") else None  # noqa: E731
+            if "power.draw [W]" in row:
+                mem = num("memory.used [MiB]")
+                v = {"power_w": num("power.draw [W]"), "input_w": None, "battery_w": None,
+                     "memory_bytes": mem * 1048576 if mem is not None else None}
+                t = row["timestamp"]
+            else:
+                inp, bat = num("system_power_in_mw"), num("battery_power_mw")
+                v = {"input_w": inp / 1000 if inp is not None else None,
+                     "battery_w": bat / 1000 if bat is not None else None,
+                     "memory_bytes": num("gpu_memory_in_use_bytes")}
+                v["power_w"] = v["input_w"] - v["battery_w"] if inp is not None and bat is not None else None
+                t = row["t"]
+            out.append((utc_seconds(t), v))
+    return out
+
+
+def median_of(values):
+    values = [v for v in values if v is not None]
+    return statistics.median(values) if values else None
+
+
+def unit_figures(unit):
+    """One unit's figures for the comparison, every one from its records:
+    output tokens a second one call at a time and at its highest concurrency,
+    calls a minute and p95 there, the server's prompt rate, the peak memory,
+    and the median power while its highest concurrency ran, with the energy
+    per million output tokens that follows."""
+    bad = whole(unit)
+    if bad:
+        sys.exit("%s: %s" % (unit, bad))
+    levels = levels_from(os.path.join(unit, "calls.jsonl"))
+    agg = {c: aggregate(c, wall, done) for c, wall, done in levels}
+    top = max(agg)
+    done = next(d for c, _, d in levels if c == top)
+    lo, hi = min(d["start_unix"] for d in done), max(d["start_unix"] + d["s"] for d in done)
+    rows = samples(os.path.join(unit, "gpu-samples.csv"))
+    inside = [v for t, v in rows if lo <= t <= hi]
+    power = median_of(v["power_w"] for v in inside)
+    out = agg[top]["out_tokens_per_s"]
+    args = json.load(open(os.path.join(unit, "manifest.json"), encoding="utf-8")).get("server_args") or []
+    on_cpu = any(a in CPU_LAYERS for a in args)
+    return {"one_out": agg[min(agg)]["out_tokens_per_s"], "top": top, "top_out": out,
+            "top_cpm": agg[top]["calls_per_min"], "top_p95": agg[top]["p95_s"],
+            "failed": sum(a["failed"] for a in agg.values()), "calls": sum(a["calls"] for a in agg.values()),
+            "prompt": prompt_rate(os.path.join(unit, "server.log")),
+            "memory": max((v["memory_bytes"] for _, v in rows if v["memory_bytes"] is not None), default=None),
+            "power": power, "input": median_of(v["input_w"] for v in inside),
+            "on_cpu": on_cpu, "samples": len(inside),
+            "wh_per_m": power / out * 1e6 / 3600 if power and out and not on_cpu else None}
+
+
+def compare(series_dirs):
+    """Machines side by side: every unit of every series named, grouped by
+    machine and model, with the median of the series and its lowest and
+    highest for the speeds. The power column says which power it is: a card's
+    board power is not a machine at the wall, and a Mac's adapter input plus
+    its battery is an estimate of the machine, not a reading at the wall."""
+    groups = {}
+    for s in series_dirs:
+        for u in sorted(os.listdir(os.path.join(s, "units"))):
+            d = os.path.join(s, "units", u)
+            if not os.path.isfile(os.path.join(d, "done")):
+                continue
+            with contextlib.redirect_stdout(sys.stderr):
+                if check(os.path.join(d, "capacity.json"), os.path.join(d, "calls.jsonl")) != 0:
+                    sys.exit("%s does not follow from its call records" % d)
+            server = json.load(open(os.path.join(d, "capacity.json"), encoding="utf-8"))["server"]
+            groups.setdefault((server.get("ACCELERATOR") or "CPU", server["MODEL"]), []).append(
+                (os.path.basename(s), unit_figures(d)))
+
+    def spread(xs, fmt):
+        xs = [x for x in xs if x is not None]
+        if not xs:
+            return "not measured"
+        if len(xs) == 1:
+            return fmt % xs[0]
+        return (fmt + " (" + fmt + "-" + fmt + ")") % (statistics.median(xs), min(xs), max(xs))
+
+    print("| Machine | Model | Series | Output tokens/s, one call | Output tokens/s at the top concurrency "
+          "| Calls a minute there | p95 there | Prompt tokens/s (server) | Peak memory | Power there | Power read "
+          "| Wh per 1M output tokens | Failed |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for (machine, model), runs in sorted(groups.items()):
+        f = [x for _, x in runs]
+        mac = any(x["input"] is not None for x in f)
+        powered = [x for x in f if x["power"] is not None]
+        kind = ("Mac adapter input + battery, an estimate (%d of %d series read the battery)" % (len(powered), len(f))
+                if mac else "the card's board power (nvidia-smi), not the wall")
+        mem = max((x["memory"] for x in f if x["memory"] is not None), default=None)
+        print("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %d of %d |" % (
+            machine, model, ", ".join(n for n, _ in runs), spread([x["one_out"] for x in f], "%.1f"),
+            spread([x["top_out"] for x in f], "%.1f") + " at %d" % f[0]["top"],
+            spread([x["top_cpm"] for x in f], "%.1f"), spread([x["top_p95"] for x in f], "%.2f s"),
+            spread([x["prompt"] for x in f], "%.0f"),
+            "%.1f GB" % (mem / 1e9) if mem else "not measured",
+            spread([x["power"] for x in powered], "%.0f W"), kind,
+            "not shown: part of the model runs on the CPU, which the board power leaves out"
+            if any(x["on_cpu"] for x in f) else spread([x["wh_per_m"] for x in powered], "%.0f"),
+            sum(x["failed"] for x in f), sum(x["calls"] for x in f)))
+
+
 if __name__ == "__main__":
+    if len(sys.argv) >= 3 and sys.argv[1] == "compare":
+        compare(sys.argv[2:])
+        sys.exit(0)
     if len(sys.argv) == 4 and sys.argv[1] == "check":
         sys.exit(check(sys.argv[2], sys.argv[3]))
     if len(sys.argv) == 3 and sys.argv[1] == "table":

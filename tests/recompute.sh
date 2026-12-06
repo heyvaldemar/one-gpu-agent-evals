@@ -182,4 +182,92 @@ if python3 -I "$ROOT/scripts/recompute.py" set "$work/set-changed" >/dev/null 2>
 else
   pass "a unit changed after it was hashed stops the table: $(tail -1 "$work/set-changed.err")"
 fi
+# Machines side by side (recompute.py compare): a station unit, a Mac unit
+# with the battery read, a Mac unit without it, and a station unit with part
+# of the model on the CPU, made here with every number known. The power is
+# the median inside the top concurrency's window only; a Mac's draw is its
+# input less the battery's power; the prompt rate leaves out cached prompts;
+# no energy per token follows from a board power that leaves the CPU out.
+if python3 -I - "$ROOT/scripts/recompute.py" "$work/cmp" <<'PY'
+import contextlib, hashlib, importlib.util, io, json, os, sys
+spec = importlib.util.spec_from_file_location("recompute", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+base = sys.argv[2]
+T0 = 1796230000.0  # 2026-12-02T15:46:40Z
+
+def unit(series, uid, accel, model, kind, args=(), battery=True):
+    d = os.path.join(base, series, "units", uid)
+    os.makedirs(d)
+    recs = [{"type": "start", "levels": [1, 8], "min_seconds": 0, "requests": 1}]
+    t = T0
+    for c, n, comp in ((1, 4, 10), (8, 8, 20)):
+        for i in range(n):
+            recs.append({"type": "call", "level": c, "ok": True, "s": 2.0, "start_unix": t + i,
+                         "completion": comp, "prompt": 300, "i": i, "seed": 0, "error": None})
+        recs.append({"type": "level", "concurrency": c, "calls": n, "wall_s": 10.0, "min_seconds": 0})
+        t += 100
+    recs.append({"type": "end"})
+    with open(os.path.join(d, "calls.jsonl"), "w") as f:
+        f.write("".join(json.dumps(r) + "\n" for r in recs))
+    lv = [m.aggregate(c, w, done) for c, w, done in m.levels_from(os.path.join(d, "calls.jsonl"))]
+    json.dump({"levels": lv, "server": {"ACCELERATOR": accel, "MODEL": model, "SLOTS": "8", "THREADS": "0"}},
+              open(os.path.join(d, "capacity.json"), "w"))
+    json.dump({"unit": {"id": uid, "model": model}, "server_args": list(args)}, open(os.path.join(d, "manifest.json"), "w"))
+    with open(os.path.join(d, "server.log"), "w") as f:
+        f.write("slot print_timing: prompt eval time =     500.00 ms /   300 tokens (x)\n"
+                "slot print_timing: prompt eval time =     250.00 ms /   300 tokens (x)\n"
+                "slot print_timing: prompt eval time =      10.00 ms /     1 tokens (x)\n")
+    # Samples every second from T0-5 to T0+120: power 100 W outside the top
+    # level's window (T0+100 .. T0+109), 300 W inside it.
+    with open(os.path.join(d, "gpu-samples.csv"), "w") as f:
+        if kind == "station":
+            import time as tm
+            f.write("timestamp, power.draw [W], utilization.gpu [%], memory.used [MiB]\n")
+            for s in range(-5, 121):
+                w = 300.0 if 100 <= s <= 109 else 100.0
+                f.write("%s.000, %.2f, 50, %d\n" % (tm.strftime("%Y/%m/%d %H:%M:%S", tm.gmtime(T0 + s)), w, 1000 + s))
+        else:
+            import time as tm
+            f.write("t,system_power_in_mw,gpu_utilization_pct,gpu_memory_in_use_bytes,server_rss_kib,load_1m"
+                    + (",battery_pct,battery_instant_ma,battery_power_mw\n" if battery else "\n"))
+            for s in range(-5, 121):
+                inside = 100 <= s <= 109
+                row = "%s,%d,50,%d,1,1.0" % (tm.strftime("%Y-%m-%dT%H:%M:%SZ", tm.gmtime(T0 + s)),
+                                              63000 if inside else 20000, 5000000000 + s)
+                if battery:
+                    row += ",75,%d,%d" % (-1400 if inside else 0, -17000 if inside else 0)
+                f.write(row + "\n")
+    names = sorted(os.listdir(d))
+    with open(os.path.join(d, "SHA256SUMS"), "w") as f:
+        f.write("".join("%s  %s\n" % (hashlib.sha256(open(os.path.join(d, n), "rb").read()).hexdigest(), n) for n in names))
+    open(os.path.join(d, "done"), "w").close()
+    return d
+
+st = m.unit_figures(unit("st-1", "u", "GPU, station", "m-a", "station"))
+mac = m.unit_figures(unit("mac-1", "u", "GPU, Mac", "m-a", "mac"))
+old = m.unit_figures(unit("mac-0", "u", "GPU, Mac", "m-a", "mac", battery=False))
+cpu = unit("st-2", "u", "GPU, station", "m-b", "station", args=["-ngl", "99", "--n-cpu-moe", "26"])
+out = io.StringIO()
+with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+    m.compare([os.path.join(base, s) for s in ("st-1", "st-2", "mac-0", "mac-1")])
+table = out.getvalue()
+ok = (st["power"] == 300.0 and st["one_out"] == 4.0 and st["top_out"] == 16.0 and st["top"] == 8
+      and st["prompt"] == 900.0 and st["memory"] == (1000 + 120) * 1048576
+      and abs(st["wh_per_m"] - 300.0 / 16.0 * 1e6 / 3600) < 1e-6
+      and mac["power"] == 63.0 + 17.0 and mac["input"] == 63.0 and mac["memory"] == 5000000120
+      and old["power"] is None and old["wh_per_m"] is None and old["input"] == 63.0
+      and m.unit_figures(cpu)["wh_per_m"] is None and m.unit_figures(cpu)["power"] == 300.0
+      and "not shown: part of the model runs on the CPU" in table
+      and "an estimate (1 of 2 series read the battery)" in table
+      and "| GPU, station | m-a | st-1 |" in table and "| 5208 |" in table)
+if not ok:
+    print(st, mac, old, table, file=sys.stderr)
+sys.exit(0 if ok else 1)
+PY
+then
+  pass "machines side by side: power in the top level's window, a Mac's input plus its battery, no energy per token from a board power that leaves the CPU out"
+else
+  fail "the comparison takes power outside its window, misreads a Mac's battery or memory, or prints energy it cannot know"
+fi
 exit "$failed"

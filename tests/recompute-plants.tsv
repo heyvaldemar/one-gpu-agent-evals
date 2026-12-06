@@ -14,3 +14,8 @@
 "README.md"	"the lower limit costs 0.7% there"	"the lower limit costs 0.1% there"	"the README gives a cost of the lower power limit the table does not"
 "workstation/plans/line1-4.json"	"\"series\": \"line1-4\""	"\"series\": \"line1-4\" "	"a series of line 1 whose plan here is not the one it ran from"
 "results/line1/line1-2/series.json"	"\"plan_sha256\": \"f98e70b963bf0c5a150118ea1928d8f4b1a98681061944c6a81995f4105e163d\""	"\"plan_sha256\": \"missing\""	"a series whose series.json records no plan sha256"
+"scripts/recompute.py"	"    inside = [v for t, v in rows if lo <= t <= hi]\n"	"    inside = [v for t, v in rows]\n"	"the comparison takes power from the whole unit, not the top level's window"
+"scripts/recompute.py"	"                v[\"power_w\"] = v[\"input_w\"] - v[\"battery_w\"] if inp is not None and bat is not None else None\n"	"                v[\"power_w\"] = v[\"input_w\"]\n"	"a Mac's power is its adapter input alone, without the battery"
+"scripts/recompute.py"	"                 if int(n) >= min_tokens and float(ms) > 0]\n"	"                 if float(ms) > 0]\n"	"the prompt rate counts prompts the cache already held"
+"scripts/recompute.py"	"            \"wh_per_m\": power / out * 1e6 / 3600 if power and out and not on_cpu else None}\n"	"            \"wh_per_m\": power / out * 1e6 / 3600 if power and out else None}\n"	"an energy per token is printed from a board power that leaves the CPU out"
+"scripts/recompute.py"	"                     \"memory_bytes\": mem * 1048576 if mem is not None else None}\n"	"                     \"memory_bytes\": mem * 1000000 if mem is not None else None}\n"	"the station's memory in MiB is read as megabytes"
