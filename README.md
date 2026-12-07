@@ -80,6 +80,23 @@ It deletes the kind cluster. The verified release and the weights stay in `.cach
 - A recomputed number follows from its records; that does not prove the records are true. What stands behind them is in ADR 1.
 - A number from the workstation is never put in a row with a cloud card's, and never called weekly or daily.
 
+## Verify what you run
+
+Every release carries three files made on GitHub's runner with a short-lived identity and no stored key: `one-gpu-agent-evals-<tag>.tar.gz`, a `git archive` of exactly the tree the tag points at; `one-gpu-agent-evals-<tag>.tar.gz.sigstore.json`, a keyless [Sigstore](https://www.sigstore.dev/) signature over it; and `one-gpu-agent-evals-<tag>.intoto.jsonl`, [SLSA](https://slsa.dev/) build provenance. To check them with nothing from this repository trusted:
+
+```bash
+cosign verify-blob one-gpu-agent-evals-<tag>.tar.gz \
+  --bundle one-gpu-agent-evals-<tag>.tar.gz.sigstore.json \
+  --certificate-identity https://github.com/heyvaldemar/one-gpu-agent-evals/.github/workflows/release-assets.yml@refs/tags/<tag> \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+slsa-verifier verify-artifact one-gpu-agent-evals-<tag>.tar.gz \
+  --provenance-path one-gpu-agent-evals-<tag>.intoto.jsonl \
+  --source-uri github.com/heyvaldemar/one-gpu-agent-evals --source-tag <tag>
+```
+
+The identity is exact: this repository's [`release-assets.yml`](.github/workflows/release-assets.yml), on the tag you run. A signature from any other workflow, or from this one on another ref, fails the check.
+
 ## How this is built
 
 One maintainer and an AI agent. The agent writes most of the code; the decisions are mine, and so is the verification. Nothing merges on the agent's report that it works: it merges on the checks above, and each of them has been shown the failure it exists to catch. The rules the agent works under are in [AGENTS.md](AGENTS.md).
