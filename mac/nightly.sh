@@ -63,7 +63,18 @@ case "$action" in
     "$SERIES_JOB" "$name"
     rc=$?
     say "series-job $name exit $rc"
-    [ "$rc" != 0 ] || echo "$today" >"$window" ;;
+    # Exit 0 is not a whole series: a unit the runner skipped because the
+    # Mac never grew quiet is not a failure to it. The window closes only
+    # when the queue no longer offers this plan, so the next hour tries the
+    # units still missing.
+    if [ "$rc" = 0 ]; then
+      read -r again aname _ <<<"$("$PY" -I "$REPO/mac/nightly.py" pick "$REPO/mac/plans" "$RESULTS/series" "$today")"
+      if [ "$again" = run ] && [ "$aname" = "$name" ]; then
+        action=incomplete; say "$name is not whole after exit 0: the next hour of the window tries again"
+      else
+        echo "$today" >"$window"
+      fi
+    fi ;;
   wait) say "next plan $name is not due before $extra: nothing in this window"; echo "$today" >"$window" ;;
   empty) say "every plan is done: nothing in this window, the queue needs a plan"; echo "$today" >"$window" ;;
   *) say "cannot pick a plan ($action $name): nothing in this window"; action=bad; echo "$today" >"$window" ;;

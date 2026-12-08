@@ -12,8 +12,9 @@
 #   - outside the window (Wednesday, starts 06:00 to 09:59 UTC) an hourly
 #     start runs nothing, pushes nothing and writes nothing;
 #   - inside it one series runs, then status/nightly.json is pushed under the
-#     runner's author, in UTC; a failed series is tried again the next hour
-#     of the window, and once one is done the window does nothing more;
+#     runner's author, in UTC; a failed series, or one that exits 0 with a
+#     unit not done, is tried again the next hour of the window, and once
+#     one is whole the window does nothing more;
 #   - a start already running, or a series already running, stops a second;
 #   - the job never moves the bench's repository;
 #   - the LaunchAgent starts it every hour, by no local hour, at its normal
@@ -98,6 +99,8 @@ cat >"$bench/stub/series-job.sh" <<EOF
 #!/bin/bash
 echo "\$1" >>"$work/calls"
 rc="\$(cat "$work/stub-rc" 2>/dev/null || echo 0)"
+# skip: exit 0 with the unit not done, as a unit skipped for a busy Mac
+[ "\$rc" = skip ] && exit 0
 [ "\$rc" != 0 ] || { mkdir -p "$bench/results/series/\$1/units/a" && touch "$bench/results/series/\$1/units/a/done"; }
 exit "\$rc"
 EOF
@@ -137,10 +140,17 @@ if [ "$rc1" = 1 ] && [ "$(calls)" = 1 ] && [ "$(field series_job_exit)" = 1 ]; t
 else
   fail "a failed series is not reported as such (exit $rc1)"
 fi
-echo 0 >"$work/stub-rc"
+echo skip >"$work/stub-rc"
 at 2026-12-09T07:05; rc=$?
+if [ "$rc" = 0 ] && [ "$(calls)" = 2 ] && [ "$(field action)" = incomplete ] && [ ! -e "$bench/state/window-done" ]; then
+  pass "exit 0 with a unit not done leaves the window open and says the series is incomplete"
+else
+  fail "a series with a unit not done closed the window, or its status calls it whole (exit $rc)"
+fi
+echo 0 >"$work/stub-rc"
+at 2026-12-09T08:05; rc=$?
 author="$(git -C "$work/remote.git" log -1 --format='%an <%ae>' 2>/dev/null)"
-if [ "$rc" = 0 ] && [ "$(calls)" = 2 ] && [ ! -e "$bench/state/nightly.lock" ] \
+if [ "$rc" = 0 ] && [ "$(calls)" = 3 ] && [ ! -e "$bench/state/nightly.lock" ] \
    && [ "$(field action)" = run ] && [ "$(field plan)" = m4pro-1 ] && [ "$(field series_job_exit)" = 0 ] \
    && python3 -I -c 'import calendar,json,sys,re,time; d=json.loads(sys.argv[1]); sys.exit(0 if re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", d["at"]) and abs(calendar.timegm(time.strptime(d["at"], "%Y-%m-%dT%H:%M:%SZ")) - time.time()) < 600 else 1)' "$(pushed)" \
    && [ "$author" = "m4pro-runner <m4pro-runner@users.noreply.invalid>" ]; then
@@ -149,15 +159,15 @@ else
   fail "a failed series is not tried again within its window, or the status, its time or its author is wrong (exit $rc)"
 fi
 before="$(git -C "$work/remote.git" rev-parse HEAD)"
-at 2026-12-09T08:05; at 2026-12-09T09:05
-if [ "$(calls)" = 2 ] && [ "$(git -C "$work/remote.git" rev-parse HEAD)" = "$before" ]; then
+at 2026-12-09T09:05; at 2026-12-09T09:59
+if [ "$(calls)" = 3 ] && [ "$(git -C "$work/remote.git" rev-parse HEAD)" = "$before" ]; then
   pass "one series a window: the later hours do nothing once it is done"
 else
   fail "the window ran more than one series, or pushed again after its series"
 fi
 
 at 2026-12-16T06:05
-if [ "$(calls)" = 2 ] && [ "$(field action)" = wait ] && [ "$(field plan)" = m4pro-2 ] && [ "$(field detail)" = 2999-01-01 ]; then
+if [ "$(calls)" = 3 ] && [ "$(field action)" = wait ] && [ "$(field plan)" = m4pro-2 ] && [ "$(field detail)" = 2999-01-01 ]; then
   pass "a plan not yet due waits, and the status says until when"
 else
   fail "a plan ran before its not_before, or the status does not say it waits"
