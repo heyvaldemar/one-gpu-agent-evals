@@ -196,9 +196,10 @@ else
   pass "a unit changed after it was hashed stops the table: $(tail -1 "$work/set-changed.err")"
 fi
 # Machines side by side (recompute.py compare): a station unit, a Mac unit
-# with the battery read, a Mac unit without it, and a station unit with part
-# of the model on the CPU, made here with every number known. The power is
-# the median inside the top concurrency's window only; a Mac's draw is its
+# with the battery read, a Mac unit without it, a Mac unit with one reading
+# in its window, and a station unit with part of the model on the CPU, made
+# here with every number known. The power is the median of the readings taken
+# inside the top concurrency's window only, three at least; a Mac's draw is its
 # input less the battery's power; the prompt rate leaves out cached prompts;
 # no energy per token follows from a board power that leaves the CPU out.
 if python3 -I - "$ROOT/scripts/recompute.py" "$work/cmp" <<'PY'
@@ -209,7 +210,7 @@ spec.loader.exec_module(m)
 base = sys.argv[2]
 T0 = 1796230000.0  # 2026-12-02T15:46:40Z
 
-def unit(series, uid, accel, model, kind, args=(), battery=True):
+def unit(series, uid, accel, model, kind, args=(), battery=True, cadence="fast"):
     d = os.path.join(base, series, "units", uid)
     os.makedirs(d)
     recs = [{"type": "start", "levels": [1, 8], "min_seconds": 0, "requests": 1}]
@@ -244,10 +245,21 @@ def unit(series, uid, accel, model, kind, args=(), battery=True):
             import time as tm
             f.write("t,system_power_in_mw,gpu_utilization_pct,gpu_memory_in_use_bytes,server_rss_kib,load_1m"
                     + (",battery_pct,battery_instant_ma,battery_power_mw\n" if battery else "\n"))
+            # A Mac's readings change only now and then, as its own do once a
+            # minute: 18 W until 50 s, 20 W from the level before the window,
+            # then inside the window (100 .. 109) four fresh readings of 63,
+            # 62, 64 and 63 W ("fast"), or one of 63 W held throughout ("slow",
+            # as a 30-second level reads a Mac).
+            fast = {100: 63000, 103: 62000, 106: 64000, 109: 63000}
+            held = 18000
             for s in range(-5, 121):
                 inside = 100 <= s <= 109
+                if s == 50 or s == 110:
+                    held = 20000
+                elif inside and (cadence == "slow" and s == 100 or cadence == "fast" and s in fast):
+                    held = 63000 if cadence == "slow" else fast[s]
                 row = "%s,%d,50,%d,1,1.0" % (tm.strftime("%Y-%m-%dT%H:%M:%SZ", tm.gmtime(T0 + s)),
-                                              63000 if inside else 20000, 5000000000 + s)
+                                              held, 5000000000 + s)
                 if battery:
                     row += ",75,%d,%d" % (-1400 if inside else 0, -17000 if inside else 0)
                 f.write(row + "\n")
@@ -260,26 +272,29 @@ def unit(series, uid, accel, model, kind, args=(), battery=True):
 st = m.unit_figures(unit("st-1", "u", "GPU, station", "m-a", "station"))
 mac = m.unit_figures(unit("mac-1", "u", "GPU, Mac", "m-a", "mac"))
 old = m.unit_figures(unit("mac-0", "u", "GPU, Mac", "m-a", "mac", battery=False))
+slow = m.unit_figures(unit("mac-2", "u", "GPU, Mac", "m-c", "mac", cadence="slow"))
 cpu = unit("st-2", "u", "GPU, station", "m-b", "station", args=["-ngl", "99", "--n-cpu-moe", "26"])
 out = io.StringIO()
 with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-    m.compare([os.path.join(base, s) for s in ("st-1", "st-2", "mac-0", "mac-1")])
+    m.compare([os.path.join(base, s) for s in ("st-1", "st-2", "mac-0", "mac-1", "mac-2")])
 table = out.getvalue()
 ok = (st["power"] == 300.0 and st["one_out"] == 4.0 and st["top_out"] == 16.0 and st["top"] == 8
       and st["prompt"] == 900.0 and st["memory"] == (1000 + 120) * 1048576
       and abs(st["wh_per_m"] - 300.0 / 16.0 * 1e6 / 3600) < 1e-6
       and mac["power"] == 63.0 + 17.0 and mac["input"] == 63.0 and mac["memory"] == 5000000120
       and old["power"] is None and old["wh_per_m"] is None and old["input"] == 63.0
+      and slow["power"] is None and slow["input"] is None and slow["wh_per_m"] is None
+      and "| GPU, Mac | m-c | mac-2 |" in table and table.count("not shown: fewer than 3 readings inside the window") == 2
       and m.unit_figures(cpu)["wh_per_m"] is None and m.unit_figures(cpu)["power"] == 300.0
       and "not shown: part of the model runs on the CPU" in table
-      and "an estimate (1 of 2 series read the battery)" in table
+      and "an estimate (1 of 2 series give 3 readings or more of both inside the window" in table
       and "| GPU, station | m-a | st-1 |" in table and "| 5208 |" in table)
 if not ok:
-    print(st, mac, old, table, file=sys.stderr)
+    print(st, mac, old, slow, table, file=sys.stderr)
 sys.exit(0 if ok else 1)
 PY
 then
-  pass "machines side by side: power in the top level's window, a Mac's input plus its battery, no energy per token from a board power that leaves the CPU out"
+  pass "machines side by side: power from three readings or more taken in the top level's window, a Mac's input plus its battery, no energy per token from a board power that leaves the CPU out"
 else
   fail "the comparison takes power outside its window, misreads a Mac's battery or memory, or prints energy it cannot know"
 fi

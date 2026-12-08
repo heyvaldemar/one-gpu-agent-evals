@@ -198,6 +198,10 @@ def series_set(directory):
 # Server arguments that keep part of the model on the CPU: the card's board
 # power then leaves out the CPU's share, and no energy per token follows.
 CPU_LAYERS = {"--n-cpu-moe", "--cpu-moe", "-ot", "--override-tensor"}
+# A power figure needs this many readings inside its window. A Mac's reading
+# changes once a minute, so a 30-second level holds one at most: its figure
+# would be the level before's.
+MIN_READINGS = 3
 TIMING = re.compile(r"prompt eval time =\s*([0-9.]+) ms /\s*([0-9]+) tokens")
 STATION_TIME = "%Y/%m/%d %H:%M:%S"
 
@@ -229,8 +233,15 @@ def samples(path):
     nvidia-smi and memory its memory in use. On a Mac input_w is the whole
     machine at the adapter, battery_w the battery's power (below zero while
     it gives power), power_w their difference, the machine's draw, only where
-    the battery was read, and memory the GPU's memory in use."""
-    out = []
+    the battery was read, and memory the GPU's memory in use.
+
+    "fresh" says whether the sample carries a new reading. nvidia-smi reads
+    the card every sample. A Mac's input and battery readings change once a
+    minute while the runner samples twice a second, so a Mac's sample is
+    fresh only where its input or battery reading differs from the sample
+    before; the first sample of a unit is not, since it may have been read
+    before the unit began."""
+    out, prev = [], None
     with open(path, encoding="utf-8") as f:
         head = [h.strip() for h in f.readline().split(",")]
         for line in f:
@@ -242,7 +253,7 @@ def samples(path):
             if "power.draw [W]" in row:
                 mem = num("memory.used [MiB]")
                 v = {"power_w": num("power.draw [W]"), "input_w": None, "battery_w": None,
-                     "memory_bytes": mem * 1048576 if mem is not None else None}
+                     "memory_bytes": mem * 1048576 if mem is not None else None, "fresh": True}
                 t = row["timestamp"]
             else:
                 inp, bat = num("system_power_in_mw"), num("battery_power_mw")
@@ -250,6 +261,8 @@ def samples(path):
                      "battery_w": bat / 1000 if bat is not None else None,
                      "memory_bytes": num("gpu_memory_in_use_bytes")}
                 v["power_w"] = v["input_w"] - v["battery_w"] if inp is not None and bat is not None else None
+                v["fresh"] = prev is not None and (inp, bat) != prev
+                prev = (inp, bat)
                 t = row["t"]
             out.append((utc_seconds(t), v))
     return out
@@ -275,7 +288,11 @@ def unit_figures(unit):
     done = next(d for c, _, d in levels if c == top)
     lo, hi = min(d["start_unix"] for d in done), max(d["start_unix"] + d["s"] for d in done)
     rows = samples(os.path.join(unit, "gpu-samples.csv"))
-    inside = [v for t, v in rows if lo <= t <= hi]
+    # Only readings taken inside the window, and enough of them: a Mac's
+    # reading that changed before the window belongs to the level before.
+    inside = [v for t, v in rows if lo <= t <= hi and v["fresh"]]
+    if len(inside) < MIN_READINGS:
+        inside = []
     power = median_of(v["power_w"] for v in inside)
     out = agg[top]["out_tokens_per_s"]
     args = json.load(open(os.path.join(unit, "manifest.json"), encoding="utf-8")).get("server_args") or []
@@ -286,6 +303,7 @@ def unit_figures(unit):
             "prompt": prompt_rate(os.path.join(unit, "server.log")),
             "memory": max((v["memory_bytes"] for _, v in rows if v["memory_bytes"] is not None), default=None),
             "power": power, "input": median_of(v["input_w"] for v in inside),
+            "mac": any(v["input_w"] is not None for _, v in rows),
             "on_cpu": on_cpu, "samples": len(inside),
             "wh_per_m": power / out * 1e6 / 3600 if power and out and not on_cpu else None}
 
@@ -326,10 +344,12 @@ def compare(series_dirs):
     print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for (machine, model), runs in sorted(groups.items()):
         f = [x for _, x in runs]
-        mac = any(x["input"] is not None for x in f)
+        mac = any(x["mac"] for x in f)
         powered = [x for x in f if x["power"] is not None]
-        kind = ("Mac adapter input + battery, an estimate (%d of %d series read the battery)" % (len(powered), len(f))
+        kind = ("Mac adapter input + battery, an estimate (%d of %d series give %d readings or more of both "
+                "inside the window; a Mac's reading changes once a minute)" % (len(powered), len(f), MIN_READINGS)
                 if mac else "the card's board power (nvidia-smi), not the wall")
+        unread = "not shown: fewer than %d readings inside the window" % MIN_READINGS
         mem = max((x["memory"] for x in f if x["memory"] is not None), default=None)
         print("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %d of %d |" % (
             machine, model, ", ".join(n for n, _ in runs), spread([x["one_out"] for x in f], "%.1f"),
@@ -337,9 +357,9 @@ def compare(series_dirs):
             spread([x["top_cpm"] for x in f], "%.1f"), spread([x["top_p95"] for x in f], "%.2f s"),
             spread([x["prompt"] for x in f], "%.0f"),
             "%.1f GB" % (mem / 1e9) if mem else "not measured",
-            spread([x["power"] for x in powered], "%.0f W"), kind,
+            spread([x["power"] for x in powered], "%.0f W") if powered else unread, kind,
             "not shown: part of the model runs on the CPU, which the board power leaves out"
-            if any(x["on_cpu"] for x in f) else spread([x["wh_per_m"] for x in powered], "%.0f"),
+            if any(x["on_cpu"] for x in f) else spread([x["wh_per_m"] for x in powered], "%.0f") if powered else unread,
             sum(x["failed"] for x in f), sum(x["calls"] for x in f)))
 
 

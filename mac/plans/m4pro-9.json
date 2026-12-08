@@ -1,5 +1,5 @@
 {
-  "_about": "Line 1 on a MacBook Pro with an M4 Pro (ADR 5): the flagship's Granite-4.0-1B and Granite-4.1-8B, and gpt-oss-20b, on llama.cpp's own macOS arm64 release of the flagship's llama.cpp tag (Metal), with the release's arguments (127.0.0.1 in place of 0.0.0.0) and its capacity.py, at concurrency 1, 2, 4 and 8. The same weights by sha256 as the station's line1 and probe-gptoss-1 series. Series 1, 2 and 3 are the same plan on three days. Everything lives under /Users/Shared/bench: the repository at this commit in repo/, the release as scripts/sources.sh verified it, the weights, the server and the Python. Not a closed environment. Each unit starts only on mains power, with Low Power Mode off, a one-minute load of 3 or less, the GPU at 10% or less with no server running, and no virtual machine beside it.",
+  "_about": "Line 1 on a MacBook Pro with an M4 Pro (ADR 5): the flagship's Granite-4.0-1B and Granite-4.1-8B, and gpt-oss-20b, on llama.cpp's own macOS arm64 release of the flagship's llama.cpp tag (Metal), with the release's arguments (127.0.0.1 in place of 0.0.0.0) and its capacity.py, at concurrency 1, 2, 4 and 8. The same weights by sha256 as the station's line1 and probe-gptoss-1 series. Series 1, 2 and 3 are the same plan on three days. Everything lives under /Users/Shared/bench: the repository at this commit in repo/, the release as scripts/sources.sh verified it, the weights, the server and the Python. Not a closed environment. Each unit starts only on mains power, with Low Power Mode off, a one-minute load of 3 or less, the GPU at 10% or less with no server running, and no virtual machine beside it. From m4pro-7 every level runs 240 seconds, not 30: a Mac's input and battery readings change once a minute, so a 30-second level holds one reading at most and its power figure would be the level before's. 240 seconds gives the top level four, where the comparison needs three.",
   "series": "m4pro-9",
   "not_before": "2026-12-28",
   "accelerator": "GPU, Apple M4 Pro with a 20-core GPU (Metal), a MacBook Pro",
@@ -62,7 +62,7 @@
         4,
         8
       ],
-      "min_seconds": 30
+      "min_seconds": 240
     },
     {
       "id": "granite-4.1-8b-metal",
@@ -73,7 +73,7 @@
         4,
         8
       ],
-      "min_seconds": 30
+      "min_seconds": 240
     },
     {
       "id": "gpt-oss-20b-metal",
@@ -84,7 +84,7 @@
         4,
         8
       ],
-      "min_seconds": 30
+      "min_seconds": 240
     }
   ]
 }
