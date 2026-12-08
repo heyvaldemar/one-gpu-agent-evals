@@ -7,7 +7,7 @@
 "mac/nightly.py"	"time.strftime(\"%Y-%m-%dT%H:%M:%SZ\", time.gmtime())"	"time.strftime(\"%Y-%m-%dT%H:%M:%SZ\", time.localtime())"	"the status's time follows the Mac's zone, not UTC"
 "mac/nightly.py"	"    return t.isoweekday() == int(day) and int(first) <= t.hour <= int(last)"	"    return int(first) <= t.hour <= int(last)"	"the window opens on every day, Sunday's benchmark leg included"
 "mac/nightly.py"	"    return t.isoweekday() == int(day) and int(first) <= t.hour <= int(last)"	"    return t.isoweekday() == int(day) and int(first) <= t.hour <= int(last) + 1"	"the window runs past 10:00 UTC"
-"mac/nightly.sh"	"now=\"${NIGHTLY_NOW:-$(date -u +%Y-%m-%dT%H:%M)}\""	"now=\"${NIGHTLY_NOW:-$(date -u +%Y-%m-%dT%H:%M)}\"\nnow=\"$(TZ= date -d \"${now}\" +%Y-%m-%dT%H:%M 2>/dev/null || date +%Y-%m-%dT%H:%M)\""	"the window is read on the Mac's own clock, not UTC"
+"mac/nightly.sh"	"now=\"${NIGHTLY_NOW:-$(date -u +%Y-%m-%dT%H:%M)}\""	"now=\"${NIGHTLY_NOW:-$(date +%Y-%m-%dT%H:%M)}\""	"the window is read on the Mac's own clock, not UTC"
 "mac/nightly.sh"	"if [ \"$(cat \"$window\" 2>/dev/null)\" = \"$today\" ]; then exit 0; fi"	""	"the window runs a series again after one is done"
 "mac/nightly.sh"	"    [ \"$rc\" != 0 ] || echo \"$today\" >\"$window\" ;;"	"    echo \"$today\" >\"$window\" ;;"	"a failed series is not tried again in its window"
 "mac/nightly.sh"	"mkdir \"$lock\" 2>/dev/null || {"	"true || {"	"a second start runs beside one still running"
@@ -20,3 +20,4 @@
 "mac/launchd/local.one-gpu-agent-evals.nightly.plist"	"  <key>StandardOutPath</key>"	"  <key>ProcessType</key>\n  <string>Background</string>\n  <key>StandardOutPath</key>"	"the series runs at launchd's background priority"
 "mac/nightly.sh"	"WINDOW_DAY=\"${WINDOW_DAY:-3}\""	"WINDOW_DAY=\"${WINDOW_DAY:-7}\""	"the window moves to Sunday, the benchmark leg's"
 "mac/nightly.py"	"UNIT = re.compile(r\"[a-z0-9][a-z0-9.-]{0,63}\")"	"UNIT = re.compile(r\".+\")"	"a unit id that climbs out of the results clone is taken as a name"
+"mac/nightly.sh"	"say() { printf '%s %s\\n' \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\""	"say() { printf '%s %s\\n' \"$(date +%Y-%m-%dT%H:%M:%SZ)\""	"the log writes the Mac's own time with a Z"

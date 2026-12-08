@@ -170,6 +170,16 @@ else
   fail "the job moves or changes the bench's repository"
 fi
 
+# Every start above was handed its time; without one, the job reads the
+# clock itself, and in UTC: the window must not follow the Mac's own zone.
+# shellcheck disable=SC2016  # the line is matched as text, not expanded
+if grep -qxF 'now="${NIGHTLY_NOW:-$(date -u +%Y-%m-%dT%H:%M)}"' "$ROOT/mac/nightly.sh" \
+   && [ "$(grep -c 'date ' "$ROOT/mac/nightly.sh")" = "$(grep -c 'date -u ' "$ROOT/mac/nightly.sh")" ]; then
+  pass "with no time handed to it, the job reads the clock in UTC, and every date it writes is UTC"
+else
+  fail "the job reads the window or writes a date on the Mac's own clock"
+fi
+
 if python3 -I - "$ROOT/mac/launchd/local.one-gpu-agent-evals.nightly.plist" "$ROOT/mac/nightly.sh" <<'PY2'
 import plistlib, re, sys
 p = plistlib.load(open(sys.argv[1], "rb"))
