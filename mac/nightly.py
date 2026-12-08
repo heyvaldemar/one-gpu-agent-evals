@@ -12,6 +12,10 @@
         empty               every plan is done
         bad NAME WHY        a plan that cannot be run as it is
 
+    nightly.py inside NOW DAY FIRST LAST
+        exit 0 when NOW (UTC, YYYY-MM-DDTHH:MM) falls on ISO weekday DAY
+        between FIRST:00 and LAST:59 UTC, else 1
+
     nightly.py status OUT KEY=VALUE...
         writes OUT, a JSON object of the pairs and "at" (UTC), replaced whole
 
@@ -36,6 +40,7 @@ import time
 
 NAME = re.compile(r"^m4pro-([0-9]+)\.json$")
 DATE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+UNIT = re.compile(r"[a-z0-9][a-z0-9.-]{0,63}")
 
 
 def queue(plans):
@@ -72,6 +77,10 @@ def pick(plans, series_root, today):
             return ["bad", name, "the plan cannot be read"]
         if plan.get("series") != name:
             return ["bad", name, "the plan's series is not its file's name"]
+        # A unit's id becomes a path in the results clone: a plain name only.
+        if not all(isinstance(u, dict) and isinstance(u.get("id"), str) and UNIT.fullmatch(u["id"])
+                   for u in plan.get("units") or []):
+            return ["bad", name, "a unit's id is not a plain name"]
         if done(plan, series_root, name):
             continue
         nb = plan.get("not_before", "")
@@ -84,6 +93,16 @@ def pick(plans, series_root, today):
                                series_root, later))
         return ["run", name, str(left)]
     return ["empty"]
+
+
+def inside(now, day, first, last):
+    """NOW (UTC, YYYY-MM-DDTHH:MM) is on weekday DAY (ISO, Monday 1) between
+    FIRST:00 and LAST:59 o'clock UTC."""
+    try:
+        t = datetime.datetime.strptime(now, "%Y-%m-%dT%H:%M")
+    except ValueError:
+        return False
+    return t.isoweekday() == int(day) and int(first) <= t.hour <= int(last)
 
 
 def status(out, pairs):
@@ -104,6 +123,8 @@ def main(argv):
     if len(argv) == 4 and argv[0] == "pick":
         print(" ".join(pick(argv[1], argv[2], argv[3])))
         return 0
+    if len(argv) == 5 and argv[0] == "inside":
+        return 0 if inside(*argv[1:]) else 1
     if len(argv) >= 2 and argv[0] == "status":
         status(argv[1], argv[2:])
         return 0

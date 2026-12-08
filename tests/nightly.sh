@@ -9,12 +9,14 @@
 #   - a plan's not_before keeps it waiting until that UTC date, and a plan
 #     that cannot be run as it is (a series not its file's name, a date that
 #     is not one) is named, never run;
-#   - outside the night's hours nothing runs and nothing is pushed;
-#   - inside them one series runs, then status/nightly.json is pushed under
-#     the runner's author, in UTC, with what the night did;
-#   - a night already running, or a series already running, stops a second;
+#   - outside the window (Wednesday, starts 06:00 to 09:59 UTC) an hourly
+#     start runs nothing, pushes nothing and writes nothing;
+#   - inside it one series runs, then status/nightly.json is pushed under the
+#     runner's author, in UTC; a failed series is tried again the next hour
+#     of the window, and once one is done the window does nothing more;
+#   - a start already running, or a series already running, stops a second;
 #   - the job never moves the bench's repository;
-#   - the LaunchAgent starts it inside the night's hours, at its normal
+#   - the LaunchAgent starts it every hour, by no local hour, at its normal
 #     priority, not at load, and from /Users/Shared/bench.
 # tests/nightly-plants.tsv breaks these in turn; this test must notice.
 set -uo pipefail
@@ -26,7 +28,7 @@ pass() { printf 'PASS  %s\n' "$*"; }
 fail() { printf 'FAIL  %s\n' "$*"; failed=1; }
 
 # The queue, on made-up plans and results.
-if python3 -I - "$ROOT/mac/nightly.py" "$work/q" <<'PY'
+if python3 -I - "$ROOT/mac/nightly.py" "$work/q" "$ROOT/mac/plans" <<'PY'
 import importlib.util, json, os, sys
 spec = importlib.util.spec_from_file_location("nightly", sys.argv[1])
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
@@ -63,8 +65,12 @@ plan(11, not_before="14.12.2026")
 ok.append(m.pick(plans, series, "2026-12-14")[:2] == ["bad", "m4pro-11"])
 plan(11, not_before="2026-02-30")
 ok.append(m.pick(plans, series, "2026-12-14")[:2] == ["bad", "m4pro-11"])
+plan(11, units=[{"id": "../../outside"}])
+ok.append(m.pick(plans, series, "2026-12-14")[:2] == ["bad", "m4pro-11"])
 plan(11, units=[])
 ok.append(m.pick(plans, series, "2026-12-14") == ["run", "m4pro-11", "0"])
+# The real queue reads as one: every plan in mac/plans can be picked.
+ok.append(m.pick(sys.argv[3], os.path.join(base, "none"), "2026-12-14") == ["run", "m4pro-1", str(len(m.queue(sys.argv[3])) - 1)])
 print(ok, file=sys.stderr)
 sys.exit(0 if all(ok) else 1)
 PY
@@ -91,56 +97,67 @@ git -C "$bench/results" push -q origin HEAD 2>/dev/null
 cat >"$bench/stub/series-job.sh" <<EOF
 #!/bin/bash
 echo "\$1" >>"$work/calls"
-mkdir -p "$bench/results/series/\$1/units/a" && touch "$bench/results/series/\$1/units/a/done"
-exit 0
+rc="\$(cat "$work/stub-rc" 2>/dev/null || echo 0)"
+[ "\$rc" != 0 ] || { mkdir -p "$bench/results/series/\$1/units/a" && touch "$bench/results/series/\$1/units/a/done"; }
+exit "\$rc"
 EOF
 chmod +x "$bench/stub/series-job.sh"
 head0="$(git -C "$bench/repo" rev-parse HEAD)"
-# Run in a zone eight hours off UTC, so a time written by the zone shows.
-night() { TZ=Etc/GMT+8 BENCH="$bench" PY=python3 SERIES_JOB="$bench/stub/series-job.sh" NIGHTLY_HOUR="$1" bash "$bench/repo/mac/nightly.sh"; }
+# NOW in UTC; the shell runs in a zone eight hours off UTC, so a time written
+# by the zone shows. 2026-12-09 is a Wednesday.
+at() { TZ=Etc/GMT+8 BENCH="$bench" PY=python3 SERIES_JOB="$bench/stub/series-job.sh" NIGHTLY_NOW="$1" bash "$bench/repo/mac/nightly.sh"; }
 pushed() { git -C "$work/remote.git" show HEAD:status/nightly.json 2>/dev/null; }
+calls() { wc -l <"$work/calls" 2>/dev/null | tr -d ' ' || echo 0; }
+field() { python3 -I -c 'import json,sys; print(json.loads(sys.argv[1]).get(sys.argv[2], ""))' "$(pushed)" "$1" 2>/dev/null; }
 
-night 14; rc=$?
-if [ "$rc" = 0 ] && [ ! -e "$work/calls" ] && [ -z "$(pushed)" ]; then
-  pass "outside the night's hours: no series, nothing pushed"
+for t in 2026-12-08T07:05 2026-12-13T07:05 2026-12-09T05:59 2026-12-09T10:05 2026-12-16T13:05; do at "$t"; done
+if [ ! -e "$work/calls" ] && [ -z "$(pushed)" ] && [ ! -e "$bench/logs" ]; then
+  pass "outside Wednesday 06:00 to 09:59 UTC an hourly start runs nothing, pushes nothing, writes nothing"
 else
-  fail "the job ran or pushed outside the night's hours (exit $rc)"
-fi
-night 23 >/dev/null; night 0 >/dev/null; night 5 >/dev/null
-if [ ! -e "$work/calls" ]; then
-  pass "the night's hours are 01 to 04: neither 23, 00 nor 05 starts it"
-else
-  fail "the job started outside 01 to 04"
+  fail "the job ran, pushed or wrote outside its window"
 fi
 
-mkdir "$bench/state" 2>/dev/null; mkdir "$bench/state/nightly.lock"
-night 2
-if [ ! -e "$work/calls" ]; then pass "a night still running stops a second one"; else fail "two nights ran at once"; fi
+mkdir -p "$bench/state/nightly.lock"
+at 2026-12-09T06:05
+if [ ! -e "$work/calls" ]; then pass "a start still running stops a second one"; else fail "two starts ran at once"; fi
 rmdir "$bench/state/nightly.lock"
 
 # A process whose command line names the runner, as a series started by hand.
 bash -c 'exec -a "python3 -I mac/run_series.py" sleep 30' &
 busy=$!
 sleep 1
-night 2
+at 2026-12-09T06:05
 kill "$busy" 2>/dev/null; wait "$busy" 2>/dev/null
-if [ ! -e "$work/calls" ]; then pass "a series already running stops the night's"; else fail "the night started a series beside one already running"; fi
+if [ ! -e "$work/calls" ]; then pass "a series already running stops the window's"; else fail "the job started a series beside one already running"; fi
 
-night 2; rc=$?
-st="$(pushed)"
-author="$(git -C "$work/remote.git" log -1 --format='%an <%ae>' 2>/dev/null)"
-if [ "$rc" = 0 ] && [ "$(cat "$work/calls" 2>/dev/null)" = "m4pro-1" ] && [ ! -e "$bench/state/nightly.lock" ] \
-   && python3 -I -c 'import calendar,json,sys,re,time; d=json.loads(sys.argv[1]); sys.exit(0 if d["action"]=="run" and d["plan"]=="m4pro-1" and d["series_job_exit"]=="0" and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", d["at"]) and abs(calendar.timegm(time.strptime(d["at"], "%Y-%m-%dT%H:%M:%SZ")) - time.time()) < 600 else 1)' "$st" \
-   && [ "$author" = "m4pro-runner <m4pro-runner@users.noreply.invalid>" ]; then
-  pass "a night runs the one plan due, then pushes its status in UTC under the runner's author"
+echo 1 >"$work/stub-rc"
+at 2026-12-09T06:05; rc1=$?
+if [ "$rc1" = 1 ] && [ "$(calls)" = 1 ] && [ "$(field series_job_exit)" = 1 ]; then
+  pass "a failed series is reported as failed in the status"
 else
-  fail "the night did not run the plan due once, or its status, its time or its author is wrong (exit $rc)"
+  fail "a failed series is not reported as such (exit $rc1)"
+fi
+echo 0 >"$work/stub-rc"
+at 2026-12-09T07:05; rc=$?
+author="$(git -C "$work/remote.git" log -1 --format='%an <%ae>' 2>/dev/null)"
+if [ "$rc" = 0 ] && [ "$(calls)" = 2 ] && [ ! -e "$bench/state/nightly.lock" ] \
+   && [ "$(field action)" = run ] && [ "$(field plan)" = m4pro-1 ] && [ "$(field series_job_exit)" = 0 ] \
+   && python3 -I -c 'import calendar,json,sys,re,time; d=json.loads(sys.argv[1]); sys.exit(0 if re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", d["at"]) and abs(calendar.timegm(time.strptime(d["at"], "%Y-%m-%dT%H:%M:%SZ")) - time.time()) < 600 else 1)' "$(pushed)" \
+   && [ "$author" = "m4pro-runner <m4pro-runner@users.noreply.invalid>" ]; then
+  pass "the next hour of the window runs the failed series again, then pushes its status in UTC under the runner's author"
+else
+  fail "a failed series is not tried again within its window, or the status, its time or its author is wrong (exit $rc)"
+fi
+before="$(git -C "$work/remote.git" rev-parse HEAD)"
+at 2026-12-09T08:05; at 2026-12-09T09:05
+if [ "$(calls)" = 2 ] && [ "$(git -C "$work/remote.git" rev-parse HEAD)" = "$before" ]; then
+  pass "one series a window: the later hours do nothing once it is done"
+else
+  fail "the window ran more than one series, or pushed again after its series"
 fi
 
-night 3
-st="$(pushed)"
-if [ "$(wc -l <"$work/calls" | tr -d ' ')" = 1 ] \
-   && python3 -I -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if d["action"]=="wait" and d["plan"]=="m4pro-2" and d["detail"]=="2999-01-01" else 1)' "$st"; then
+at 2026-12-16T06:05
+if [ "$(calls)" = 2 ] && [ "$(field action)" = wait ] && [ "$(field plan)" = m4pro-2 ] && [ "$(field detail)" = 2999-01-01 ]; then
   pass "a plan not yet due waits, and the status says until when"
 else
   fail "a plan ran before its not_before, or the status does not say it waits"
@@ -153,24 +170,24 @@ else
   fail "the job moves or changes the bench's repository"
 fi
 
-if python3 -I - "$ROOT/mac/launchd/local.one-gpu-agent-evals.nightly.plist" "$ROOT/mac/nightly.sh" <<'PY'
+if python3 -I - "$ROOT/mac/launchd/local.one-gpu-agent-evals.nightly.plist" "$ROOT/mac/nightly.sh" <<'PY2'
 import plistlib, re, sys
 p = plistlib.load(open(sys.argv[1], "rb"))
 sh = open(sys.argv[2]).read()
-first = int(re.search(r'NIGHT_FIRST="\$\{NIGHT_FIRST:-([0-9]+)\}"', sh).group(1))
-last = int(re.search(r'NIGHT_LAST="\$\{NIGHT_LAST:-([0-9]+)\}"', sh).group(1))
+default = lambda k: re.search(r'%s="\$\{%s:-([0-9]+)\}"' % (k, k), sh).group(1)
 when = p.get("StartCalendarInterval", {})
 ok = (p.get("Label") == "local.one-gpu-agent-evals.nightly"
       and p.get("ProgramArguments") == ["/bin/bash", "/Users/Shared/bench/repo/mac/nightly.sh"]
-      and isinstance(when, dict) and set(when) == {"Hour", "Minute"} and first <= when["Hour"] <= last
+      and isinstance(when, dict) and set(when) == {"Minute"}
+      and (default("WINDOW_DAY"), default("WINDOW_FIRST"), default("WINDOW_LAST")) == ("3", "6", "9")
       and p.get("RunAtLoad") is False and "ProcessType" not in p and "KeepAlive" not in p
       and all(v.startswith("/Users/Shared/bench/") for k, v in p.items() if k.endswith("Path")))
 sys.exit(0 if ok else 1)
-PY
+PY2
 then
-  pass "the LaunchAgent starts the job once a night inside its hours, at normal priority, not at load"
+  pass "the LaunchAgent starts the job hourly, the window is Wednesday 06 to 09 UTC, at normal priority, not at load"
 else
-  fail "the LaunchAgent starts the job outside its hours, at load, again and again, or at a lowered priority"
+  fail "the LaunchAgent names a local hour, starts at load, keeps the job alive or lowers its priority, or the window moved"
 fi
 
 exit "$failed"
