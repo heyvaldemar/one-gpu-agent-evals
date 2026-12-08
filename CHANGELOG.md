@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `mac/nightly.sh`, `mac/nightly.py` and `mac/launchd/local.one-gpu-agent-evals.nightly.plist`: the Mac's series by night ([ADR 5](docs/decisions/0005-a-mac-measured-with-the-releases-server-for-metal.md)), with no session watching. Once a night the job runs the first plan in `mac/plans` not yet done whole and due through `mac/series-job.sh`, then pushes `status/nightly.json` to the results repository, in UTC, under the runner's author and after the same private and names checks as a series. It starts only between 01:00 and 04:59 by the Mac's clock, so a start launchd makes up for on a morning wake does nothing; runs one series a night and none beside another; never moves the bench's repository; and, as a LaunchAgent, stays silent until its user logs in after a restart. The plist sets no ProcessType, which would lower the priority the series is measured at. `tests/nightly.sh` holds it to all this on a made-up bench, and `tests/nightly-plants.tsv` breaks it sixteen ways, each caught.
+- `mac/plans/m4pro-7.json` to `m4pro-10.json`: m4pro-3's plan again, for weekly repeats, each with a `not_before` a week after the one before (14, 21 and 28 December, 4 January).
+
 ## [1.0.0] - 2026-12-06
 
 ### Added

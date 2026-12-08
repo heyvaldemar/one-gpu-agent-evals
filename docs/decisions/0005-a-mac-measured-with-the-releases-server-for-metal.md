@@ -23,6 +23,7 @@ Three of the rules for the station do not carry over to it as written. The flags
 - A Mac number and a station number come from the same release, the same load generator and the same weights, and are recomputed the same way. They differ in the server's backend (Metal against CUDA, from one llama.cpp commit), the client's Python (native against a container), the power that can be measured, and the isolation.
 - A Mac's number says "measured on a MacBook Pro with an M4 Pro". It names neither the machine nor its owner.
 - Moving to a new llama.cpp tag moves `images.lock`, `mac/fetch-llama.sh`'s tag and sha256, and every Mac plan's pin, together.
+- Series run by night, from 7 December 2026: a LaunchAgent starts `mac/nightly.sh` once a night, which runs the first plan in `mac/plans` not yet done whole and due, by the plan's own `not_before`, and leaves the night's outcome in the results repository. A series that follows a new llama.cpp tag or a new `models.lock` is a new plan with no `not_before` and runs the next night; repeats of an unchanged plan are spaced a week apart. The Mac is its owner's working machine, so the job starts only between 01:00 and 04:59 by the Mac's clock, one series a night, never beside another, and it never moves the repository: a new plan reaches the Mac only when the repository there is moved by hand.
 
 ## Alternatives
 

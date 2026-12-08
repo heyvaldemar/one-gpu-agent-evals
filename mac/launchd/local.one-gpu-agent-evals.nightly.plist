@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The Mac's nightly series (mac/nightly.sh), as a LaunchAgent of the user who
+  runs the bench: copied to ~/Library/LaunchAgents/ and loaded with
+  launchctl bootstrap gui/$(id -u) <that file>. It starts at 02:30 by the
+  Mac's own clock; mac/nightly.sh refuses any start outside 01:00 to 04:59,
+  so a start launchd makes up for on waking in the morning does nothing.
+  A LaunchAgent is loaded only after its user logs in: after a restart,
+  FileVault waits for the password and the night passes silently.
+  No ProcessType: launchd's Background would lower the series' priority
+  and with it the numbers it measures.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>local.one-gpu-agent-evals.nightly</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/Shared/bench/repo/mac/nightly.sh</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>2</integer>
+    <key>Minute</key>
+    <integer>30</integer>
+  </dict>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>StandardOutPath</key>
+  <string>/Users/Shared/bench/logs/launchd-nightly.out</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/Shared/bench/logs/launchd-nightly.err</string>
+</dict>
+</plist>

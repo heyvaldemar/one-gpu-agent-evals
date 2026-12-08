@@ -64,7 +64,7 @@ jobs:
           shellcheck scripts/*.sh tests/*.sh mac/*.sh
 
       - name: The Python compiles
-        run: python3 -I -m py_compile loadgen/calls.py scripts/recompute.py workstation/isolation_check.py workstation/run_series.py workstation/memory_probe.py mac/run_series.py train/release.py train/generate.py train/check_data.py tests/stub_server.py tests/plant-violations.py
+        run: python3 -I -m py_compile loadgen/calls.py scripts/recompute.py workstation/isolation_check.py workstation/run_series.py workstation/memory_probe.py mac/run_series.py mac/nightly.py train/release.py train/generate.py train/check_data.py tests/stub_server.py tests/plant-violations.py
 
       # The workstation's isolation check (ADR 3), shown a closed container
       # and each way of opening it, and broken in turn: it is trusted on the
@@ -131,6 +131,11 @@ jobs:
         run: |
           ./tests/mac_series.sh | tee -a "$GITHUB_STEP_SUMMARY"
           PLANTS=tests/mac-series-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/mac_series.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: The Mac's series by night, and the breaks it exists for
+        run: |
+          ./tests/nightly.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/nightly-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/nightly.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: The wall-power logger, read only, and the breaks it exists for
         run: |
