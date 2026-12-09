@@ -4,8 +4,11 @@
 # mac/series-job.sh runs it on a series before the push, with the Mac's host
 # and computer names and the user running it, read at run time and never
 # written down. It fails closed:
-#   - each NAME (three characters or more) anywhere, in any case, as part of
+#   - each NAME of six characters or more anywhere, in any case, as part of
 #     another word too;
+#   - each NAME of three to five characters as a whole word in any case: a
+#     host name the network hands out can be three letters, and inside other
+#     words it stops series for the hardware's own model name;
 #   - USER as a whole word in any case, which also covers a home path, an
 #     address before an @ and a ~USER.
 # A short user name is a common word, so a series may be stopped for a word
@@ -18,7 +21,7 @@ shift 2
 first() { grep -rliF "$@" -- "$dir" 2>/dev/null | head -n 1; }
 for n in "$@"; do
   [ "${#n}" -ge 3 ] || continue
-  hit="$(first -e "$n")"
+  if [ "${#n}" -ge 6 ]; then hit="$(first -e "$n")"; else hit="$(first -w -e "$n")"; fi
   [ -z "$hit" ] || { echo "names this machine: ${hit#"$dir"/}"; exit 1; }
 done
 hit="$(grep -rliwF -e "$user" -- "$dir" 2>/dev/null | head -n 1)"

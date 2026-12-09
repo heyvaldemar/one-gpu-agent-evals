@@ -28,3 +28,6 @@
 "mac/run_series.py"	"\"input_is_machine_draw\": False if gave or took else"	"\"input_is_machine_draw\": False if gave else"	"a unit whose battery charged is taken as the machine's draw"
 "mac/run_series.py"	"else True if amps else None}"	"else True}"	"a unit with no battery current read is taken as the machine's draw"
 "mac/run_series.py"	"name in SIGNED else v"	"True else v"	"every reading is taken as signed, so a wrapped GPU utilization reads as idle"
+"mac/names_check.sh"	"  if [ \"${#n}\" -ge 6 ]; then hit=\"$(first -e \"$n\")\"; else hit=\"$(first -w -e \"$n\")\"; fi"	"  hit=\"$(first -e \"$n\")\""	"a short host name inside the hardware's model name stops the push"
+"mac/names_check.sh"	"  if [ \"${#n}\" -ge 6 ]; then hit=\"$(first -e \"$n\")\"; else hit=\"$(first -w -e \"$n\")\"; fi"	"  if [ \"${#n}\" -ge 6 ]; then hit=\"$(first -w -e \"$n\")\"; else hit=\"$(first -w -e \"$n\")\"; fi"	"a long host name inside another word passes the names check"
+"mac/names_check.sh"	"  if [ \"${#n}\" -ge 6 ]; then hit=\"$(first -e \"$n\")\"; else hit=\"$(first -w -e \"$n\")\"; fi"	"  if [ \"${#n}\" -ge 6 ]; then hit=\"$(first -e \"$n\")\"; else hit=\"\"; fi"	"a short host name as a word passes the names check"
