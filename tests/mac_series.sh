@@ -206,13 +206,15 @@ fi
 # The names check fails closed: a long host name in any case and inside
 # another word, a short one as a word, the user's name as a word or in a
 # path, all stop the push; words that merely contain the user's name or a
-# short host name do not.
-nc() { mkdir -p "$work/nc" && printf '%s\n' "$1" >"$work/nc/f.txt" && "$ROOT/mac/names_check.sh" "$work/nc" qa lab-node-7 "Test Laptop" ook >/dev/null; }
+# short host name do not, and neither does a generic word like mac that a
+# network may hand out as the host name.
+nc() { mkdir -p "$work/nc" && printf '%s\n' "$1" >"$work/nc/f.txt" && "$ROOT/mac/names_check.sh" "$work/nc" qa lab-node-7 "Test Laptop" ook MAC >/dev/null; }
 ok=1
 nc "loaded on LAB-NODE-7.local" && ok=0
 nc "mounted from xlab-node-7y" && ok=0
 nc "served by OOK.local" && ok=0
 nc "an Apple M4 Pro in a MacBook Pro" || ok=0
+nc '"mac": {"input_w": 61.2}' || ok=0
 nc "built by test laptop at noon" && ok=0
 nc "model at /Users/QA/models" && ok=0
 nc "fuse 3 qa" && ok=0
@@ -221,7 +223,7 @@ nc "Qatari aquaqa and equal" || ok=0
 nc "nothing here" || ok=0
 /bin/rm -rf "$work/nc"
 if [ "$ok" = 1 ]; then
-  pass "the names check stops the push on a host or user name in any form, and not on a word that only contains a user or short host name"
+  pass "the names check stops the push on a host or user name in any form, and not on a word that only contains a user or short host name, or on a generic host name like mac"
 else
   fail "the names check let a name through, or stopped a clean file"
 fi

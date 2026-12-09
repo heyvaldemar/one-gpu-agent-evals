@@ -9,6 +9,9 @@
 #   - each NAME of three to five characters as a whole word in any case: a
 #     host name the network hands out can be three letters, and inside other
 #     words it stops series for the hardware's own model name;
+#   - except a NAME that is a generic word the runner writes itself (mac,
+#     imac, macbook, localhost, in any case): a network can hand out such a
+#     name, and it names no machine;
 #   - USER as a whole word in any case, which also covers a home path, an
 #     address before an @ and a ~USER.
 # A short user name is a common word, so a series may be stopped for a word
@@ -21,6 +24,7 @@ shift 2
 first() { grep -rliF "$@" -- "$dir" 2>/dev/null | head -n 1; }
 for n in "$@"; do
   [ "${#n}" -ge 3 ] || continue
+  case "$(printf '%s' "$n" | tr '[:upper:]' '[:lower:]')" in mac|imac|macbook|localhost) continue ;; esac
   if [ "${#n}" -ge 6 ]; then hit="$(first -e "$n")"; else hit="$(first -w -e "$n")"; fi
   [ -z "$hit" ] || { echo "names this machine: ${hit#"$dir"/}"; exit 1; }
 done
