@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- `mac/nightly.sh` and `mac/nightly.py`: the Mac's window opens Monday to Saturday from 06:00 to 09:59 UTC, not only on Wednesday ([ADR 5](docs/decisions/0005-a-mac-measured-with-the-releases-server-for-metal.md)). `WINDOW_DAY` is now a set of ISO weekdays as digits (`123456` by default); Sunday stays the benchmark leg's, and a set that is not weekdays from 1 to 7 opens no window. Still one series a window. `mac/plans/m4pro-8.json` and `m4pro-9.json` move to 15 and 16 December, so the three power series land on three mornings in a row. The Mac takes this only when its repository is moved by hand. `tests/nightly.sh` checks the weekday set, and `tests/nightly-plants.tsv` gains the plant for it (24, each caught).
+
 ### Added
 
 - `mac/nightly.sh`, `mac/nightly.py` and `mac/launchd/local.one-gpu-agent-evals.nightly.plist`: the Mac's series in a weekly window ([ADR 5](docs/decisions/0005-a-mac-measured-with-the-releases-server-for-metal.md)), with no session watching. A LaunchAgent starts the job every hour; it acts only on Wednesday from 06:00 to 09:59 UTC, so neither the plist nor the job knows the Mac's own zone, and a start launchd makes up for on waking does nothing outside the window. Inside it the job runs the first plan in `mac/plans` not yet done whole and due through `mac/series-job.sh`, one series a window (a failed one, or one that exits 0 with a unit still not done, is tried again the next hour of the same window), none beside another, and pushes `status/nightly.json` to the results repository in UTC, under the runner's author and after the same private and names checks as a series. It never moves the bench's repository, reads unit ids only as plain names, and, as a LaunchAgent, stays silent until its user logs in after a restart. The plist sets no ProcessType, which would lower the priority the series is measured at. `tests/nightly.sh` holds it to all this on a made-up bench, and `tests/nightly-plants.tsv` breaks it 23 ways, each caught.

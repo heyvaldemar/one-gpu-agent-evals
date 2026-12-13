@@ -13,7 +13,8 @@
         bad NAME WHY        a plan that cannot be run as it is
 
     nightly.py inside NOW DAY FIRST LAST
-        exit 0 when NOW (UTC, YYYY-MM-DDTHH:MM) falls on ISO weekday DAY
+        exit 0 when NOW (UTC, YYYY-MM-DDTHH:MM) falls on one of the ISO
+        weekdays DAY names (its digits, Monday 1: 123456 is Monday to Saturday)
         between FIRST:00 and LAST:59 UTC, else 1
 
     nightly.py status OUT KEY=VALUE...
@@ -23,8 +24,8 @@ The plans are the queue, in the order of their number: mac/plans/m4pro-N.json.
 A plan is done when the results clone holds every one of its units with its
 done marker; a plan begun and not finished is the one to run again, and the
 runner measures only what is not done. A plan may carry "not_before", a UTC
-date: the night does not run it before then. That is how repeats are spaced a
-week apart, while the series that follow a new llama.cpp tag or a new
+date: the night does not run it before then. That is how repeats are spaced over
+days, while the series that follow a new llama.cpp tag or a new
 models.lock come without one and run the next night (validate.sh refuses any
 plan whose server is not images.lock's tag, so a new tag rewrites the queue).
 
@@ -96,13 +97,16 @@ def pick(plans, series_root, today):
 
 
 def inside(now, day, first, last):
-    """NOW (UTC, YYYY-MM-DDTHH:MM) is on weekday DAY (ISO, Monday 1) between
-    FIRST:00 and LAST:59 o'clock UTC."""
+    """NOW (UTC, YYYY-MM-DDTHH:MM) is on one of the weekdays DAY names, as
+    digits (ISO, Monday 1), between FIRST:00 and LAST:59 o'clock UTC. A DAY
+    that is not digits from 1 to 7 opens no window."""
     try:
         t = datetime.datetime.strptime(now, "%Y-%m-%dT%H:%M")
     except ValueError:
         return False
-    return t.isoweekday() == int(day) and int(first) <= t.hour <= int(last)
+    if not day or any(c not in "1234567" for c in day):
+        return False
+    return str(t.isoweekday()) in day and int(first) <= t.hour <= int(last)
 
 
 def status(out, pairs):

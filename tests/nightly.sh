@@ -113,11 +113,20 @@ pushed() { git -C "$work/remote.git" show HEAD:status/nightly.json 2>/dev/null; 
 calls() { wc -l <"$work/calls" 2>/dev/null | tr -d ' ' || echo 0; }
 field() { python3 -I -c 'import json,sys; print(json.loads(sys.argv[1]).get(sys.argv[2], ""))' "$(pushed)" "$1" 2>/dev/null; }
 
-for t in 2026-12-08T07:05 2026-12-13T07:05 2026-12-09T05:59 2026-12-09T10:05 2026-12-16T13:05; do at "$t"; done
+for t in 2026-12-20T07:05 2026-12-13T07:05 2026-12-09T05:59 2026-12-09T10:05 2026-12-16T13:05; do at "$t"; done
 if [ ! -e "$work/calls" ] && [ -z "$(pushed)" ] && [ ! -e "$bench/logs" ]; then
-  pass "outside Wednesday 06:00 to 09:59 UTC an hourly start runs nothing, pushes nothing, writes nothing"
+  pass "outside Monday to Saturday 06:00 to 09:59 UTC (on Sunday, before 06:00, after 09:59) an hourly start runs nothing, pushes nothing, writes nothing"
 else
   fail "the job ran, pushed or wrote outside its window"
+fi
+inside() { python3 -I "$ROOT/mac/nightly.py" inside "$@"; }
+if inside 2026-12-14T06:05 123456 6 9 && inside 2026-12-19T09:59 123456 6 9 \
+   && ! inside 2026-12-13T07:05 123456 6 9 && ! inside 2026-12-15T07:05 3 6 9 \
+   && inside 2026-12-16T07:05 3 6 9 && ! inside 2026-12-14T07:05 '' 6 9 \
+   && ! inside 2026-12-14T07:05 8 6 9 && ! inside 2026-12-14T07:05 '1,2' 6 9; then
+  pass "the window's days are a set of ISO weekdays: Monday and Saturday open, Sunday shut, a one-day set still one day, an empty or foreign set opens nothing"
+else
+  fail "the window's days are read wrong: Sunday opens, a weekday of the set stays shut, or a set that is not ISO weekdays opens a window"
 fi
 
 mkdir -p "$bench/state/nightly.lock"
@@ -199,13 +208,13 @@ when = p.get("StartCalendarInterval", {})
 ok = (p.get("Label") == "local.one-gpu-agent-evals.nightly"
       and p.get("ProgramArguments") == ["/bin/bash", "/Users/Shared/bench/repo/mac/nightly.sh"]
       and isinstance(when, dict) and set(when) == {"Minute"}
-      and (default("WINDOW_DAY"), default("WINDOW_FIRST"), default("WINDOW_LAST")) == ("3", "6", "9")
+      and (default("WINDOW_DAY"), default("WINDOW_FIRST"), default("WINDOW_LAST")) == ("123456", "6", "9")
       and p.get("RunAtLoad") is False and "ProcessType" not in p and "KeepAlive" not in p
       and all(v.startswith("/Users/Shared/bench/") for k, v in p.items() if k.endswith("Path")))
 sys.exit(0 if ok else 1)
 PY2
 then
-  pass "the LaunchAgent starts the job hourly, the window is Wednesday 06 to 09 UTC, at normal priority, not at load"
+  pass "the LaunchAgent starts the job hourly, the window is Monday to Saturday 06 to 09 UTC, at normal priority, not at load"
 else
   fail "the LaunchAgent names a local hour, starts at load, keeps the job alive or lowers its priority, or the window moved"
 fi

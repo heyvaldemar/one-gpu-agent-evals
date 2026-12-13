@@ -1,5 +1,5 @@
 #!/bin/bash
-# mac/nightly.sh - the Mac's series in its weekly window, started every hour
+# mac/nightly.sh - the Mac's series in its morning window, started every hour
 # by launchd (mac/launchd/local.one-gpu-agent-evals.nightly.plist) with no
 # session watching it. Inside the window it runs at most one series: the
 # first plan in mac/plans not yet done whole and due (mac/nightly.py pick),
@@ -8,7 +8,8 @@
 # and pushes that too, under the same author and after the same checks.
 #
 # The window is in UTC, so nothing here or in the plist knows the Mac's own
-# zone: Wednesday, a start from 06:00 to 09:59 UTC by default (WINDOW_DAY,
+# zone: Monday to Saturday, a start from 06:00 to 09:59 UTC by default
+# (WINDOW_DAY, ISO weekdays as digits; Sunday is the benchmark leg's;
 # WINDOW_FIRST, WINDOW_LAST). Outside it the hourly start returns at once and
 # writes nothing, so a start launchd makes up for on waking does nothing.
 # The Mac is its owner's working machine by day, so also:
@@ -31,7 +32,7 @@ REPO="$BENCH/repo"
 RESULTS="$BENCH/results"
 PY="${PY:-$BENCH/python313/bin/python3}"
 SERIES_JOB="${SERIES_JOB:-$REPO/mac/series-job.sh}"
-WINDOW_DAY="${WINDOW_DAY:-3}"
+WINDOW_DAY="${WINDOW_DAY:-123456}"
 WINDOW_FIRST="${WINDOW_FIRST:-6}"
 WINDOW_LAST="${WINDOW_LAST:-9}"
 [ -d "$BENCH" ] || exit 0
