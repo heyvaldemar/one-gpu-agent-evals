@@ -329,7 +329,7 @@ def unit_run(plan, unit, udir):
                 c = run([sys.executable, "-I", os.path.join(ROOT, "workstation", "card_alone.py"), udir])
                 m["card_alone"] = (c.stdout.strip().splitlines() or ["no answer"])[-1]
                 if c.returncode != 0:
-                    m["failed"] = "the card was not the series' alone"
+                    m["failed"] = "the card was not the series' alone: " + m["card_alone"].split("alone: ", 1)[-1]
 
 
 def _unit_run(plan, unit, udir):

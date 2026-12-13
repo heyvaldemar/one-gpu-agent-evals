@@ -206,10 +206,10 @@ case "$*" in
     echo "timestamp, power.draw [W], power.limit [W], clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, utilization.gpu [%], memory.used [MiB], memory.total [MiB], pcie.link.gen.current, pcie.link.width.current, pcie.link.gen.max, pcie.link.width.max"
     n=0
     while :; do
-      mem=2000
-      [ "$n" -gt 0 ] && mem=6000
+      mem=2000 util=0
+      [ "$n" -gt 0 ] && mem=6000 util=30
       [ -n "${FAKE_FOREIGN:-}" ] && [ "$n" -gt 0 ] && [ $((n % 2)) -eq 0 ] && mem=6600
-      echo "$(date -u '+%Y/%m/%d %H:%M:%S').000, 50.00, 450.00, 2520, 10501, 40.00, 30, $mem, 24564, 4, 8, 4, 16"
+      echo "$(date -u '+%Y/%m/%d %H:%M:%S').000, 50.00, 450.00, 2520, 10501, 40.00, $util, $mem, 24564, 4, 8, 4, 16"
       n=$((n + 1))
       sleep 0.5
     done ;;
