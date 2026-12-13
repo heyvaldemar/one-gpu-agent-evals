@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- `mac/plans/m4pro-10.json`: no longer a fourth repeat of m4pro-7, which would add no new number, but Qwen3-32B in IQ4_XS (line 2's locked weights, Apache-2.0) whole on the Mac with the release's arguments: 16.5 GiB of weights and 16.0 GiB of keys and values for the 65536-token context, about 33 GiB, inside the Mac's Metal working set of about 37.4 GiB and beyond the RTX 4090's 24 GiB. It runs after m4pro-9, with no date of its own.
 - `mac/nightly.sh` and `mac/nightly.py`: the Mac's window opens Monday to Saturday from 06:00 to 09:59 UTC, not only on Wednesday ([ADR 5](docs/decisions/0005-a-mac-measured-with-the-releases-server-for-metal.md)). `WINDOW_DAY` is now a set of ISO weekdays as digits (`123456` by default); Sunday stays the benchmark leg's, and a set that is not weekdays from 1 to 7 opens no window. Still one series a window. `mac/plans/m4pro-8.json` and `m4pro-9.json` move to 15 and 16 December, so the three power series land on three mornings in a row. The Mac takes this only when its repository is moved by hand. `tests/nightly.sh` checks the weekday set, and `tests/nightly-plants.tsv` gains the plant for it (24, each caught).
 
 ### Added
