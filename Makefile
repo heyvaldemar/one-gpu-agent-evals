@@ -18,6 +18,8 @@ check: tools
 	FLAGSHIP="$(FLAGSHIP_DIR)" PLANTS=tests/recompute-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/recompute.sh
 	FLAGSHIP="$(FLAGSHIP_DIR)" ./tests/train_data.sh
 	FLAGSHIP="$(FLAGSHIP_DIR)" PLANTS=tests/train-data-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/train_data.sh
+	./tests/card_alone.sh
+	PLANTS=tests/card-alone-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/card_alone.sh
 	./tests/isolation.sh
 	PLANTS=tests/isolation-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/isolation.sh
 	./tests/series.sh

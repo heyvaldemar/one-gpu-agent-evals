@@ -1,0 +1,11 @@
+# file	old	new	what tests/card_alone.sh must notice
+"workstation/card_alone.py"	"SPREAD_MIB = 256\n"	"SPREAD_MIB = 1024\n"	"a second user's few hundred MiB inside the window pass"
+"workstation/card_alone.py"	"    if spread > SPREAD_MIB:\n"	"    if False:\n"	"the memory inside the measured window is not checked"
+"workstation/card_alone.py"	"    inside = [m for t, _, m in s if lo <= t <= hi]\n"	"    inside = [m for _, _, m in s]\n"	"the server loading outside the window is taken as a second user"
+"workstation/card_alone.py"	"    if max(m for _, _, m in first) > BEFORE_MIB:\n"	"    if False:\n"	"memory in use before the server started passes"
+"workstation/card_alone.py"	"    if max(u for _, u, _ in first) > BEFORE_UTIL:\n"	"    if False:\n"	"the card busy before the server started passes"
+"workstation/card_alone.py"	"        return \"no measured call\"\n"	"        return None\n"	"a unit with no measured call passes"
+"workstation/card_alone.py"	"    if len(inside) < MIN_WINDOW_SAMPLES:\n"	"    if False:\n"	"a window with too few samples passes"
+"workstation/card_alone.py"	"            if r.get(\"type\") != \"call\" or r.get(\"level\") is None:\n"	"            if r.get(\"type\") != \"call\":\n"	"the warm-up call before the levels widens the window"
+"workstation/card_alone.py"	"        if \"memory.used [MiB]\" not in head:\n            return None\n"	"        if \"memory.used [MiB]\" not in head:\n            return []\n"	"a Mac's samples are failed as if they were a card's"
+"workstation/card_alone.py"	"    return 1 if bad else 0\n"	"    return 0\n"	"a failed unit does not fail the check"

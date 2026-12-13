@@ -323,6 +323,13 @@ def unit_run(plan, unit, udir):
         if sampler:
             sampler.terminate()
             sampler.wait()
+            # The card must have been the series' alone: a unit measured while
+            # something else used it is failed here and measured again.
+            if m is not None and not m.get("failed"):
+                c = run([sys.executable, "-I", os.path.join(ROOT, "workstation", "card_alone.py"), udir])
+                m["card_alone"] = (c.stdout.strip().splitlines() or ["no answer"])[-1]
+                if c.returncode != 0:
+                    m["failed"] = "the card was not the series' alone"
 
 
 def _unit_run(plan, unit, udir):

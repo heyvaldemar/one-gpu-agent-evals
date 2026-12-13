@@ -16,6 +16,8 @@
 #   - a unit whose power limit the environment cannot read runs only on the
 #     host's word, and says so;
 #   - a series whose card's PCIe link width changed does not go on;
+#   - a unit measured while something else used the card fails and is
+#     measured again;
 #   - a card nvidia-smi does not report in full, or a GPU plan with no
 #     nvidia-smi at all, stops the series; a power limit with no answer
 #     is as unreadable as [N/A];
@@ -196,8 +198,21 @@ cat >"$work/bin/nvidia-smi" <<'SH'
 # One reading for each field asked, in its order, as nvidia-smi gives them.
 # FAKE_WIDTH is the PCIe link's width, FAKE_SHORT leaves the last field out,
 # FAKE_NO_LIMIT fails a query of the power limit alone.
+# FAKE_LIVE samples the card as nvidia-smi does, every half second, with its
+# memory flat; FAKE_FOREIGN adds a second user whose memory comes and goes.
 case "$*" in
-  *-lms*) echo "timestamp, power.draw [W]"; exec sleep 3600 ;;
+  *-lms*)
+    [ -n "${FAKE_LIVE:-}" ] || { echo "timestamp, power.draw [W]"; exec sleep 3600; }
+    echo "timestamp, power.draw [W], power.limit [W], clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, utilization.gpu [%], memory.used [MiB], memory.total [MiB], pcie.link.gen.current, pcie.link.width.current, pcie.link.gen.max, pcie.link.width.max"
+    n=0
+    while :; do
+      mem=2000
+      [ "$n" -gt 0 ] && mem=6000
+      [ -n "${FAKE_FOREIGN:-}" ] && [ "$n" -gt 0 ] && [ $((n % 2)) -eq 0 ] && mem=6600
+      echo "$(date -u '+%Y/%m/%d %H:%M:%S').000, 50.00, 450.00, 2520, 10501, 40.00, 30, $mem, 24564, 4, 8, 4, 16"
+      n=$((n + 1))
+      sleep 0.5
+    done ;;
 esac
 q=""
 for a in "$@"; do case "$a" in --query-gpu=*) q="${a#--query-gpu=}" ;; esac; done
@@ -248,6 +263,28 @@ if grep -q 'conditions changed since it began (pcie_link_width)' "$work/run7b.tx
   pass "a series whose card's PCIe link width changed since it began does not go on, and names it"
 else
   fail "a changed PCIe link width: $(tail -2 "$work/run7b.txt" | tr '\n' ' ')"
+fi
+
+# The card the series' alone: a unit measured while something else took
+# memory on the card fails and is measured again; one with the card to itself
+# is done, and its manifest says the card was checked.
+python3 -I - "$work/plan.json" "$work/plan-card.json" <<'PY'
+import json, sys
+plan = json.load(open(sys.argv[1]))
+plan["units"] = [dict(plan["units"][0], id="ucard", levels=[1], min_seconds=7)]
+json.dump(plan, open(sys.argv[2], "w"))
+PY
+card() { PATH="$work/bin:$PATH" SERIES_SKIP_ISOLATION_CHECK="a test machine is not the environment" \
+  MODELS_LOCK="$work/models.lock" python3 -I "$ROOT/workstation/run_series.py" "$work/plan-card.json" "$@"; }
+FAKE_LIVE=1 FAKE_FOREIGN=1 card "$work/outcard" >"$work/runcard1.txt" 2>&1
+FAKE_LIVE=1 card "$work/outcard" >"$work/runcard2.txt" 2>&1
+if grep -q "FAIL  ucard: failed: the card was not the series' alone" "$work/runcard1.txt" \
+   && ls -d "$work/outcard/units/ucard.failed-"* >/dev/null 2>&1 \
+   && [ -f "$work/outcard/units/ucard/done" ] \
+   && grep -q '"card_alone": "PASS' "$work/outcard/units/ucard/manifest.json"; then
+  pass "a unit measured while something else used the card fails and is measured again; one with the card to itself is done"
+else
+  fail "the card check: $(tail -2 "$work/runcard1.txt" | tr '\n' ' ') / $(tail -2 "$work/runcard2.txt" | tr '\n' ' ')"
 fi
 # nvidia-smi here, and not answering every field the preflight asks: the
 # card's conditions could not be compared with the next invocation's, so the
