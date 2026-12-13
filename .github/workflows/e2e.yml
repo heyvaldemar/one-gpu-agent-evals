@@ -113,11 +113,12 @@ jobs:
   # stub in a container: a whole series, a unit cut short and redone, a model
   # file or a flagship tree that is not the pinned one, a card that cannot be
   # read, an isolation check that fails. A job of its own: each plant runs the
-  # whole test again, about half a minute, and there are two dozen of them.
+  # whole test again, about a minute and a half, and there are two dozen of
+  # them: some 40 minutes in all.
   series:
     name: The series runner, and the breaks it exists for
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
