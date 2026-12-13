@@ -198,7 +198,7 @@ cat >"$work/bin/nvidia-smi" <<'SH'
 # One reading for each field asked, in its order, as nvidia-smi gives them.
 # FAKE_WIDTH is the PCIe link's width, FAKE_SHORT leaves the last field out,
 # FAKE_NO_LIMIT fails a query of the power limit alone.
-# FAKE_LIVE samples the card as nvidia-smi does, every half second, with its
+# FAKE_LIVE samples the card as nvidia-smi does, ten times a second, with its
 # memory flat; FAKE_FOREIGN adds a second user whose memory comes and goes.
 case "$*" in
   *-lms*)
@@ -209,9 +209,9 @@ case "$*" in
       mem=2000 util=0
       [ "$n" -gt 0 ] && mem=6000 util=30
       [ -n "${FAKE_FOREIGN:-}" ] && [ "$n" -gt 0 ] && [ $((n % 2)) -eq 0 ] && mem=6600
-      echo "$(date -u '+%Y/%m/%d %H:%M:%S').000, 50.00, 450.00, 2520, 10501, 40.00, $util, $mem, 24564, 4, 8, 4, 16"
+      echo "$(date -u '+%Y/%m/%d %H:%M:%S').$((n % 10))00, 50.00, 450.00, 2520, 10501, 40.00, $util, $mem, 24564, 4, 8, 4, 16"
       n=$((n + 1))
-      sleep 0.5
+      sleep 0.1
     done ;;
 esac
 q=""
@@ -236,7 +236,7 @@ chmod +x "$work/bin/nvidia-smi"
 python3 -I - "$work/plan.json" "$work/plan-limit.json" <<'PY'
 import json, sys
 plan = json.load(open(sys.argv[1]))
-plan["units"] = [dict(plan["units"][0], id="u450", power_limit_w=450)]
+plan["units"] = [dict(plan["units"][0], id="u450", power_limit_w=450, min_seconds=2)]
 json.dump(plan, open(sys.argv[2], "w"))
 PY
 limited() { PATH="$work/bin:$PATH" SERIES_SKIP_ISOLATION_CHECK="a test machine is not the environment" \
@@ -247,10 +247,11 @@ if grep -q 'SKIP  u450: skipped: the power limit reads' "$work/run6.txt" && [ ! 
 else
   fail "an unreadable power limit without the host's word: $(tail -2 "$work/run6.txt" | tr '\n' ' ')"
 fi
-limited "$work/out5" --power-limit-w 450 >"$work/run7.txt" 2>&1
+FAKE_LIVE=1 limited "$work/out5" --power-limit-w 450 >"$work/run7.txt" 2>&1
 if [ -f "$work/out5/units/u450/done" ] && grep -q '"power_limit": "450 W, as the host set it' "$work/out5/units/u450/manifest.json" \
+   && grep -q '"card_alone": "PASS' "$work/out5/units/u450/manifest.json" \
    && grep -q '"server_log": "kept"' "$work/out5/units/u450/manifest.json" && [ -f "$work/out5/units/u450/server.log" ]; then
-  pass "with the host's word the unit runs, its manifest says the limit was the host's, and the server's log is kept"
+  pass "with the host's word the unit runs, its manifest says the limit was the host's and the card was its alone, and the server's log is kept"
 else
   fail "an unreadable power limit with the host's word: $(tail -2 "$work/run7.txt" | tr '\n' ' ')"
 fi
@@ -266,25 +267,23 @@ else
 fi
 
 # The card the series' alone: a unit measured while something else took
-# memory on the card fails and is measured again; one with the card to itself
-# is done, and its manifest says the card was checked.
+# memory on the card fails and is measured again (u450 above has the card to
+# itself, and its manifest says so).
 python3 -I - "$work/plan.json" "$work/plan-card.json" <<'PY'
 import json, sys
 plan = json.load(open(sys.argv[1]))
-plan["units"] = [dict(plan["units"][0], id="ucard", levels=[1], min_seconds=7)]
+plan["units"] = [dict(plan["units"][0], id="ucard", levels=[1], min_seconds=3)]
 json.dump(plan, open(sys.argv[2], "w"))
 PY
 card() { PATH="$work/bin:$PATH" SERIES_SKIP_ISOLATION_CHECK="a test machine is not the environment" \
   MODELS_LOCK="$work/models.lock" python3 -I "$ROOT/workstation/run_series.py" "$work/plan-card.json" "$@"; }
 FAKE_LIVE=1 FAKE_FOREIGN=1 card "$work/outcard" >"$work/runcard1.txt" 2>&1
-FAKE_LIVE=1 card "$work/outcard" >"$work/runcard2.txt" 2>&1
-if grep -q "FAIL  ucard: failed: the card was not the series' alone" "$work/runcard1.txt" \
+if grep -q "FAIL  ucard: failed: the card was not the series' alone: the card's memory moved" "$work/runcard1.txt" \
    && ls -d "$work/outcard/units/ucard.failed-"* >/dev/null 2>&1 \
-   && [ -f "$work/outcard/units/ucard/done" ] \
-   && grep -q '"card_alone": "PASS' "$work/outcard/units/ucard/manifest.json"; then
-  pass "a unit measured while something else used the card fails and is measured again; one with the card to itself is done"
+   && [ ! -e "$work/outcard/units/ucard/done" ]; then
+  pass "a unit measured while something else used the card fails, is set aside and is not done, so it is measured again"
 else
-  fail "the card check: $(tail -2 "$work/runcard1.txt" | tr '\n' ' ') / $(tail -2 "$work/runcard2.txt" | tr '\n' ' ')"
+  fail "the card check: $(tail -2 "$work/runcard1.txt" | tr '\n' ' ')"
 fi
 # nvidia-smi here, and not answering every field the preflight asks: the
 # card's conditions could not be compared with the next invocation's, so the
