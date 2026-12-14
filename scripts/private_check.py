@@ -15,6 +15,10 @@ It refuses:
     passes its own check.
   - a time of day written with a local offset rather than in UTC: an offset
     says where the machine is (every time here is UTC, ending in Z).
+In a file whose name ends in .log, a leading llama.cpp log time
+(minutes.seconds.ms.us since the server started, then the level letter) is
+not read: after ten minutes it looks like an address in 10/8, after 172 like
+one in 172.16/12. Only that prefix is skipped; the rest of the line is read.
 Documentation addresses (192.0.2/24, 198.51.100/24, 203.0.113/24, RFC 5737)
 and loopback are not a place, and pass. A finding prints the file, the line
 and what kind of thing it is, never the matched text.
@@ -34,6 +38,7 @@ PRIVATE_V4 = [ipaddress.IPv4Network((base, bits)) for base, bits in
                ((100 << 24) | (64 << 16), 10), ((169 << 24) | (254 << 16), 16))]
 PRIVATE_V6 = [ipaddress.IPv6Network((0xFE80 << 112, 10)), ipaddress.IPv6Network((0xFC00 << 112, 7))]
 LOCAL_TIME = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s?([+-])(\d{2}):?(\d{2})(?!\d)")
+LLAMA_LOG_TIME = re.compile(r"^\d+\.\d{2}\.\d{3}\.\d{3} [DIWE] ")
 SKIP_DIRS = {".git", ".cache", "__pycache__"}
 
 
@@ -43,7 +48,10 @@ def findings(path):
     except (UnicodeDecodeError, OSError):
         return []
     out = []
+    is_log = path.endswith(".log")
     for n, line in enumerate(text.splitlines(), 1):
+        if is_log:
+            line = LLAMA_LOG_TIME.sub("", line, count=1)
         low = line.lower()
         for name in NAMES:
             if re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(name), low):

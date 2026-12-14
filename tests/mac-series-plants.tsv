@@ -33,3 +33,7 @@
 "mac/names_check.sh"	"  if [ \"${#n}\" -ge 6 ]; then hit=\"$(first -e \"$n\")\"; else hit=\"$(first -w -e \"$n\")\"; fi"	"  if [ \"${#n}\" -ge 6 ]; then hit=\"$(first -e \"$n\")\"; else hit=\"\"; fi"	"a short host name as a word passes the names check"
 "mac/names_check.sh"	"  case \"$(printf '%s' \"$n\" | tr '[:upper:]' '[:lower:]')\" in mac|imac|macbook|localhost) continue ;; esac"	""	"a host name the network hands out as the generic word mac stops every series"
 "mac/names_check.sh"	"  case \"$(printf '%s' \"$n\" | tr '[:upper:]' '[:lower:]')\" in mac|imac|macbook|localhost) continue ;; esac"	"  case \"$(printf '%s' \"$n\" | tr '[:upper:]' '[:lower:]')\" in mac|imac|macbook|localhost|*) continue ;; esac"	"every host name is taken as generic and passes the names check"
+"scripts/private_check.py"	"            line = LLAMA_LOG_TIME.sub(\"\", line, count=1)\n"	"            pass\n"	"a llama.cpp log time past ten minutes is read as a private address"
+"scripts/private_check.py"	"    is_log = path.endswith(\".log\")\n"	"    is_log = True\n"	"the log-time skip applies to files that are not logs"
+"scripts/private_check.py"	"re.compile(r\"^\\d+"	"re.compile(r\"\\d+"	"the log-time skip is not held to the start of the line"
+"scripts/private_check.py"	"            line = LLAMA_LOG_TIME.sub(\"\", line, count=1)\n"	"            line = \"\"\n"	"a log line is skipped whole, not just its leading time"

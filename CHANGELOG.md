@@ -19,6 +19,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- `scripts/private_check.py` no longer reads a llama.cpp server log's leading time as an address. The log starts each line with minutes.seconds.ms.us since the server started, so a server past ten minutes writes a time that looks like an address in 10/8 (past 172 minutes, in 172.16/12). m4pro-7, the first Mac series with 240-second levels, ran whole and was refused by this check before its push. In a `.log` file only that leading time and its level letter are skipped; the rest of the line and every other file are read as before. `tests/mac_series.sh` checks the skip and four plants break it.
+
 - The Mac's power in `results/mac-vs-4090/TABLE.md` was the level before's. A Mac's input and battery readings (ioreg's AppleSmartBattery) change once a minute, at the same second of every minute, while the runner samples twice a second; a 30-second level held one fresh reading at most, and two of the nine units none, so the median inside the top level's window was mostly the value read during concurrency 4. The 1.0.0 table gave 76, 69 and 79 W for the M4 Pro and 192, 35 and 253 Wh per million output tokens: none of those is a measurement at concurrency 8. `scripts/recompute.py` now counts a Mac's sample only where its reading changed, and gives a power only from three such readings or more inside the window; the regenerated table shows the M4 Pro's power and energy per token as not shown, with the reason. The RTX 4090's figures, read by nvidia-smi every sample, are unchanged. Found by the Mac's runner session from m4pro-5's samples. `tests/recompute.sh` gains a Mac unit with one reading in its window, and four plants.
 
 ## [1.0.0] - 2026-12-06

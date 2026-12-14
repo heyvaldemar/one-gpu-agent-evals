@@ -17,6 +17,7 @@
 #     virtual machine beside it) stops a unit, after a wait for it to settle;
 #   - the names check before the push fails closed, and a manifest names
 #     only allowlisted processes;
+#   - the private check skips a llama.cpp log's leading time, and only that;
 #   - outside the test, a machine that is not a Mac with Apple silicon is
 #     refused.
 # The Mac's own checks (power source, Low Power Mode, load) are skipped and
@@ -331,6 +332,33 @@ then
 else
   fail "a process name outside the allowlist reached the manifest"
 fi
+
+# A llama.cpp server log past ten minutes starts its lines with a time that
+# reads like an address (minutes.seconds.ms.us): the private check skips that
+# prefix in a .log file and still reads the rest of the line, and every other
+# file whole. The times are built with printf, so this file holds no address.
+pc="$work/private"
+mkdir -p "$pc/ok" "$pc/after" "$pc/md" "$pc/mid"
+lt() { printf '%d.%02d.%03d.%03d' "$@"; }
+{ printf '%s I slot print_timing: id 0\n' "$(lt 10 15 123 200)"
+  printf '%s W srv  log past 172 minutes\n' "$(lt 172 16 200 100)"; } >"$pc/ok/server.log"
+printf '%s I srv  listening on %s\n' "$(lt 10 15 123 200)" "$(printf '%d.%d.%d.%d' 10 77 0 1)" >"$pc/after/server.log"
+printf '%s I srv  a note, not a log\n' "$(lt 10 15 123 200)" >"$pc/md/notes.md"
+printf 'at %s I srv  not at the start\n' "$(lt 10 15 123 200)" >"$pc/mid/server.log"
+if python3 -I "$ROOT/scripts/private_check.py" "$pc/ok" >"$pc/ok.txt" 2>&1; then
+  pass "a llama.cpp log past ten and 172 minutes passes the private check"
+else
+  fail "a llama.cpp log time was read as a private address: $(head -2 "$pc/ok.txt" | tr '\n' ' ')"
+fi
+for case in after md mid; do
+  if python3 -I "$ROOT/scripts/private_check.py" "$pc/$case" >"$pc/$case.txt" 2>&1; then
+    fail "the private check skipped more than a log's leading time ($case)"
+  elif grep -q "an address in a private range" "$pc/$case.txt"; then
+    pass "a private address is still found beside the log-time skip ($case)"
+  else
+    fail "the private check failed for another reason ($case): $(head -2 "$pc/$case.txt" | tr '\n' ' ')"
+  fi
+done
 
 # Outside the test, a machine that is not a Mac with Apple silicon is refused.
 if [ "$(uname -s)" != Darwin ]; then
