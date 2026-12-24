@@ -1,0 +1,114 @@
+{
+  "_about": "The size ladder on one RTX 4090, the station's twin of the Mac's m4pro-11 and m4pro-12: Qwen3 at 0.6B and 1.7B in Q8_0 and at 4B, 8B and 14B in Q4_K_M, line 2's weights locked by sha256 in models.lock (Apache-2.0), served by the flagship's GPU server with the release's arguments and nothing added (a 65536-token context in 8 slots), one unit each at the card's default limit on all cores, levels 1, 2, 4 and 8, as the gpt-oss-20b row. With the release's context Qwen3-14B needs about 19 GiB, inside the 22.4 GiB the card has free; Qwen3-32B and Granite-4.0-H-Small do not fit beside that context and stay the Mac's. Series 1, 2 and 3 are the same plan on three days, measured on the same Windows, driver and BIOS as line 1 and the gpt-oss rows, before the workstation is rebuilt. Paths are the environment's (ADR 3); nothing under /srv/line1 changes.",
+  "series": "qwen3-ladder-2",
+  "probes": "/etc/portfolio/probes",
+  "carry_in": "/srv/line2/SHA256SUMS",
+  "accelerator": "GPU, NVIDIA GeForce RTX 4090, a workstation",
+  "flagship": {
+    "tag": "v1.9.0",
+    "sha256": "623da314d0e2c13a29bc85ef60cdf5ab975f542f3342448721e898fc6e29cb4d",
+    "archive": "/srv/line1/archive/kubernetes-air-gapped-ai-agent-v1.9.0.tar.gz",
+    "dir": "/srv/line1/flagship"
+  },
+  "images": {
+    "server": "ghcr.io/ggml-org/llama.cpp:server-cuda-b11429@sha256:a863a2d1dc2cbc5326c995ae380eec9c57f37a7e1cac944f0c6f43e4e9afff23",
+    "client": "docker.io/library/python:3.13-alpine@sha256:1e1f6334529d1fb26a2ef619d7cffb30a7c7d7cc1cc7338ebee283a58d1aeaca"
+  },
+  "models_dir": "/srv/line2/models",
+  "server": {
+    "args": [
+      "-m",
+      "/models/model.gguf",
+      "--alias",
+      "@MODEL@",
+      "--jinja",
+      "-c",
+      "65536",
+      "-np",
+      "8",
+      "-ngl",
+      "99",
+      "--metrics",
+      "--cache-ram",
+      "512",
+      "--reasoning",
+      "off",
+      "--host",
+      "0.0.0.0",
+      "--port",
+      "8080"
+    ],
+    "memory": "12g",
+    "gpu_flags": [
+      "--device",
+      "nvidia.com/gpu=all"
+    ]
+  },
+  "units": [
+    {
+      "id": "qwen3-0.6b-q8-450w-all-cpus",
+      "model": "qwen3-0.6b-q8",
+      "power_limit_w": 450,
+      "server_cpus": "all",
+      "levels": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "min_seconds": 30
+    },
+    {
+      "id": "qwen3-1.7b-q8-450w-all-cpus",
+      "model": "qwen3-1.7b-q8",
+      "power_limit_w": 450,
+      "server_cpus": "all",
+      "levels": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "min_seconds": 30
+    },
+    {
+      "id": "qwen3-4b-450w-all-cpus",
+      "model": "qwen3-4b",
+      "power_limit_w": 450,
+      "server_cpus": "all",
+      "levels": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "min_seconds": 30
+    },
+    {
+      "id": "qwen3-8b-450w-all-cpus",
+      "model": "qwen3-8b",
+      "power_limit_w": 450,
+      "server_cpus": "all",
+      "levels": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "min_seconds": 30
+    },
+    {
+      "id": "qwen3-14b-450w-all-cpus",
+      "model": "qwen3-14b",
+      "power_limit_w": 450,
+      "server_cpus": "all",
+      "levels": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "min_seconds": 30
+    }
+  ]
+}
