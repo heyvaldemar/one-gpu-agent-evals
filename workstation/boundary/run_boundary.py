@@ -750,12 +750,13 @@ class Line:
 
 def disk_needed(models, images, staged):
     """Bytes of the line's disk that must be free for a group: models are the
-    sizes of its model files, images what all the carried images weigh. Measured
-    in the rehearsal (run 51711849371): 25.3 GB at the fullest for 1.9 GB of
-    models and 4.4 GB of images, while a model was served, with the bundle, the
-    registry inside, and the node's own two copies of what it pulled. While a
-    model is built it is there seven times over, which is more when a group is
-    one large model. A staged group has its bundle on the disk already."""
+    sizes of its model files, images what all the carried images weigh. The
+    rehearsal took 26.5 GB at its fullest for 1.9 GB of models and 4.4 GB of
+    images (run 51711849371), which is under five times both. The second bound
+    is read from the release's build and not measured: a model is there up to
+    seven times while it is built (the file, BuildKit's copies, the archive and
+    the layout made of it, the registry's), which is more when a group is one
+    large model. A staged group has its bundle on the disk already."""
     whole = sum(models) + images
     return 4 * whole if staged else max(5 * whole, whole + 7 * max(models))
 

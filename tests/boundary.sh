@@ -79,7 +79,7 @@ show() { sed 's/^/      /' "$DIR/$1"; }
 mb() { sudo du -xsm "$1" 2>/dev/null | cut -f1; }
 used() { df -m --output=used "$DIR" | tail -1 | tr -d ' '; }
 USED="$(used)"
-(while sleep 3; do used; done >"$DIR/used.txt") &
+(while sleep 3; do echo "$(used) $(date -u +%H:%M:%SZ)"; done >"$DIR/used.txt") &
 SAMPLER=$!
 
 start 1.log
@@ -178,8 +178,9 @@ start 4.log; wait "$WAIT"; rc=$?
 if [ "$rc" = 0 ] && grep -q '1 of 1 units done' "$DIR/4.log" && [ "$(sudo find "$DIR/work/engine" -maxdepth 1 -newer "$DIR/3.log" | wc -l)" = "$before" ]; then
   pass "a fourth start had nothing to do, and did not touch Docker"
 else show 4.log; fail "the fourth start exited $rc"; fi
-peak=$(($(sort -n "$DIR/used.txt" | tail -1) - USED))
+read -r peak at < <(sort -n "$DIR/used.txt" | tail -1)
+peak=$((peak - USED))
 asked="$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["invocations"][0]["disk"][0]["needed_bytes"] >> 20)' "$OUT/series.json")"
-if [ "$peak" -gt 0 ] && [ "$peak" -lt "$asked" ]; then pass "at its fullest the line took $peak MB, within the $asked it asked for before it staged the group"
+if [ "$peak" -gt 0 ] && [ "$peak" -lt "$asked" ]; then pass "at its fullest, $at, the line took $peak MB, within the $asked it asked for before it staged the group"
 else fail "the line took $peak MB at its fullest, and had asked for $asked"; fi
 exit "$failed"
