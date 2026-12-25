@@ -1,7 +1,7 @@
 # file	old	new	what tests/boundary_parts.py must notice
 "workstation/boundary/carried.py"	"if h.hexdigest() != name:"	"if False:"	"a layer's bytes are not hashed"
-"workstation/boundary/carried.py"	"or not os.path.isfile(path):\n                raise"	"or False:\n                raise"	"a missing layer goes unnoticed"
-"workstation/boundary/carried.py"	"                todo += named_by(body)\n"	""	"only the top manifest of an image is read"
+"workstation/boundary/carried.py"	"or want[7:] not in held:\n            raise"	"or False:\n            raise"	"a missing layer goes unnoticed"
+"workstation/boundary/carried.py"	"            todo += named_by(body)\n"	""	"only the top manifest of an image is read"
 "workstation/boundary/carried.py"	"    except Exception:\n        shutil.rmtree(part, ignore_errors=True)\n"	"    except Exception:\n"	"a refused image's pieces are left behind"
 "workstation/boundary/carried.py"	"            if got == want:\n"	"            if True:\n"	"a carried file is taken by its name alone"
 "workstation/boundary/carried.py"	"            raise Refused(\"carry.lock has a line"	"            continue\n            raise Refused(\"carry.lock has a line"	"a line of carry.lock nothing reads goes unnoticed"
@@ -23,3 +23,4 @@
 "workstation/boundary/run_boundary.py"	" - self.plan[\"minutes\"][\"tear_down\"]\n        if left < minutes:"	"\n        if left < minutes:"	"a unit is started with no time left to take it down"
 "workstation/boundary/run_boundary.py"	"            return \"<inside>\" if inside else m.group(0)\n"	"            return m.group(0)\n"	"the cluster's addresses stay in the logs"
 "workstation/boundary/run_boundary.py"	"            return \"<inside>\" if inside else m.group(0)\n"	"            return \"<inside>\"\n"	"a public address in a log is replaced too"
+"workstation/boundary/carried.py"	"            whole(have[digest], digest)\n"	""	"the check looks only at an image's top digest"

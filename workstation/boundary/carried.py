@@ -2,8 +2,9 @@
 """carried.py - what was carried into the closed environment, held to
 carry.lock, and made into what the release's scripts expect to have fetched.
 
-    carried.py check LOCK DIR...   one line for each row of LOCK: carried and
-                                   the pinned one, or not; exit 1 on any not
+    carried.py check LOCK DIR...   one line for each row of LOCK: carried, the
+                                   pinned one and whole, or not; exit 1 on any
+                                   not. It writes nothing.
 
 run_boundary.py uses the same functions. An image's archive is found by the
 digest of the manifest inside it, never by its name, and is one of two kinds:
@@ -113,6 +114,48 @@ def named_by(blob):
     return [(b["digest"], False) for b in [blob["config"]] + blob.get("layers", [])]
 
 
+def whole(tar_path, digest, blobs=None):
+    """The top manifest of the image an archive holds, once every blob in it is
+    the bytes its name says and every one its manifests name is there; Refused
+    otherwise. With blobs, a folder, each is written there on the way."""
+    held = {}
+
+    def keep(name, source):
+        h, first, tmp = hashlib.sha256(), None, blobs and os.path.join(blobs, name + ".tmp")
+        with open(tmp or os.devnull, "wb") as f:
+            for block in iter(lambda: source.read(1 << 22), b""):
+                h.update(block)
+                f.write(block)
+                first = block if first is None else b""
+        if h.hexdigest() != name:
+            raise Refused("%s: the blob %s is not the bytes its name says" % (os.path.basename(tar_path), name[:12]))
+        held[name] = first if first and first[:1] == b"{" else b""  # a manifest is small, and JSON
+        if tmp:
+            os.replace(tmp, os.path.join(blobs, name))
+
+    with tarfile.open(tar_path, "r:") as t:
+        for m in t:
+            if not m.isfile():
+                continue
+            hit = OCI_BLOB.search(m.name) or DIR_BLOB.search(m.name)
+            if hit:
+                keep(hit.group(1), t.extractfile(m))
+            elif os.path.basename(m.name) == "manifest.json" and m.size < 1 << 22:
+                data = t.extractfile(m).read()
+                if "sha256:" + hashlib.sha256(data).hexdigest() == digest:
+                    keep(digest[7:], io.BytesIO(data))
+    todo, top = [(digest, True)], None
+    while todo:
+        want, is_manifest = todo.pop()
+        if not re.fullmatch("sha256:" + HEX, want) or want[7:] not in held:
+            raise Refused("%s does not hold %s, which its manifest names" % (os.path.basename(tar_path), want[:19]))
+        if is_manifest:
+            body = json.loads(held[want[7:]])
+            top = top or body
+            todo += named_by(body)
+    return top
+
+
 def unpack(tar_path, digest, dest):
     """The archive as an OCI layout at dest, every blob hashed. Kept when it is
     there already: a layout is only ever put in place whole."""
@@ -122,39 +165,8 @@ def unpack(tar_path, digest, dest):
     shutil.rmtree(part, ignore_errors=True)
     blobs = os.path.join(part, "blobs", "sha256")
     os.makedirs(blobs)
-
-    def keep(name, source):
-        h, tmp = hashlib.sha256(), os.path.join(blobs, name + ".tmp")
-        with open(tmp, "wb") as f:
-            for block in iter(lambda: source.read(1 << 20), b""):
-                h.update(block)
-                f.write(block)
-        if h.hexdigest() != name:
-            raise Refused("%s: the blob %s is not the bytes its name says" % (os.path.basename(tar_path), name[:12]))
-        os.replace(tmp, os.path.join(blobs, name))
-
     try:
-        with tarfile.open(tar_path, "r:") as t:
-            for m in t:
-                if not m.isfile():
-                    continue
-                hit = OCI_BLOB.search(m.name) or DIR_BLOB.search(m.name)
-                if hit:
-                    keep(hit.group(1), t.extractfile(m))
-                elif os.path.basename(m.name) == "manifest.json" and m.size < 1 << 22:
-                    data = t.extractfile(m).read()
-                    if "sha256:" + hashlib.sha256(data).hexdigest() == digest:
-                        keep(digest[7:], io.BytesIO(data))
-        todo, top = [(digest, True)], None
-        while todo:
-            want, is_manifest = todo.pop()
-            path = os.path.join(blobs, want[7:])
-            if not re.fullmatch("sha256:" + HEX, want) or not os.path.isfile(path):
-                raise Refused("%s does not hold %s, which its manifest names" % (os.path.basename(tar_path), want[:19]))
-            if is_manifest:
-                body = json.load(open(path, encoding="utf-8"))
-                top = top or body
-                todo += named_by(body)
+        top = whole(tar_path, digest, blobs)
         index = {"schemaVersion": 2, "manifests": [{
             "mediaType": top.get("mediaType") or ("application/vnd.oci.image.index.v1+json" if "manifests" in top
                                                   else "application/vnd.oci.image.manifest.v1+json"),
@@ -217,9 +229,14 @@ def check(lock_path, dirs):
     images, files = read_lock(lock_path)
     have, bad = find_images(dirs), 0
     for digest, ref in images.items():
-        ok = digest in have
-        bad += not ok
-        print("%s  image %s%s" % ("PASS" if ok else "FAIL", ref.split("@")[0], "" if ok else ": no archive holds " + digest[:19]))
+        try:
+            if digest not in have:
+                raise Refused("no archive holds " + digest[:19])
+            whole(have[digest], digest)
+            print("PASS  image %s" % ref.split("@")[0])
+        except (Refused, tarfile.TarError, OSError, ValueError) as e:
+            bad += 1
+            print("FAIL  image %s: %s" % (ref.split("@")[0], e))
     for name, (_, want) in files.items():
         try:
             find_file(dirs, name, want)

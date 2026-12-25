@@ -5,6 +5,7 @@ measured, a plan or a set of conditions that must stop a series, an address
 that must not leave. The whole runner is tests/boundary.sh, most of an hour.
 tests/boundary-parts-plants.tsv breaks the code in turn; this must notice.
 """
+import contextlib
 import hashlib
 import importlib.util
 import io
@@ -113,6 +114,26 @@ def carried_images(work):
     lock = os.path.join(work, "lock")
     open(lock, "w").write("# x\nimage a:1@sha256:%s MIT 1\nimages b\n" % ("0" * 64))
     say(bool(refused(carried.read_lock, lock)), "a line of carry.lock that says nothing it knows is refused")
+    open(lock, "w").write("image a:1@%s MIT 1\nfile tool https://x %s MIT 6\n" % (top, digest(b"a tool")))
+
+    def checked(d):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            code = carried.check(lock, [d, f])
+        return code, said.getvalue()
+    lone = os.path.join(work, "lone")
+    os.makedirs(lone)
+    one = os.path.join(lone, "one.tar")
+    oci(one, blobs, top)
+    say(checked(lone) == (0, "PASS  image a:1\nPASS  file tool\n") and os.listdir(lone) == ["one.tar"],
+        "the check passes what was carried whole, and writes nothing")
+    # What docker save leaves of an index: the top, and one platform under it.
+    oci(one, {k: v for k, v in blobs.items() if k != digest(b"layer arm64")}, top)
+    code, said = checked(lone)
+    say(code == 1 and "does not hold" in said, "the check refuses an image that lacks a platform its index names")
+    os.remove(one)
+    code, said = checked(lone)
+    say(code == 1 and "no archive holds" in said, "the check names an image that was not carried")
 
 
 def units(work):
