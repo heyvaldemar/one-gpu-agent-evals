@@ -17,6 +17,8 @@ check: tools
 	FLAGSHIP="$(FLAGSHIP_DIR)" BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/static-plants.tsv python3 -I -u tests/plant-violations.py -- bash scripts/validate.sh
 	./tests/recompute.sh
 	FLAGSHIP="$(FLAGSHIP_DIR)" PLANTS=tests/recompute-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/recompute.sh
+	python3 -I tests/boundary_parts.py
+	PLANTS=tests/boundary-parts-plants.tsv python3 -I -u tests/plant-violations.py -- python3 -I tests/boundary_parts.py
 	./tests/line2.sh
 	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/line2-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/line2.sh
 	FLAGSHIP="$(FLAGSHIP_DIR)" ./tests/train_data.sh
