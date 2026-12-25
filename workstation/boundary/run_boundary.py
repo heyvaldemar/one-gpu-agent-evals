@@ -645,6 +645,13 @@ class Line:
         with open(os.path.join(udir, "evals.log"), "w", encoding="utf-8") as log:
             sampler = None
             if self.plan.get("device_plugin"):
+                # The last model's memory is let go a moment after its process
+                # ends. Whoever still holds the card after a minute is somebody
+                # else, and the first sample says so.
+                for _ in range(30):
+                    if float((rs.gpu_query("memory.used") or ["0"])[0]) <= card.BEFORE_MIB:
+                        break
+                    time.sleep(2)
                 sampler = subprocess.Popen(
                     ["nvidia-smi", "--query-gpu=" + rs.SAMPLE_FIELDS, "--format=csv,nounits", "-lms", "500"],
                     stdout=open(os.path.join(udir, "gpu-samples.csv"), "w"), stderr=subprocess.DEVNULL)
