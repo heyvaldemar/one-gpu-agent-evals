@@ -179,11 +179,7 @@ if [ "$rc" = 0 ] && grep -q '1 of 1 units done' "$DIR/4.log" && [ "$(sudo find "
   pass "a fourth start had nothing to do, and did not touch Docker"
 else show 4.log; fail "the fourth start exited $rc"; fi
 peak=$(($(sort -n "$DIR/used.txt" | tail -1) - USED))
-models=0
-for m in $(python3 -I -c 'import json, sys; p = json.load(open(sys.argv[1])); print(*sorted({p["cpu_model"], "nomic-embed-text-v1.5"} | set(p["groups"]["a"])))' "$DIR/plan.json"); do
-  f="$(find "$DIR" -maxdepth 3 -name "$m.gguf" -not -path "*/work/*" | head -1)"
-  models=$((models + $(mb "$f")))
-done
-if [ "$peak" -lt $((6 * models + 10240)) ]; then pass "at its fullest the line took $peak MB, within the $((6 * models + 10240)) it asks for before it stages $models MB of models"
-else fail "the line took $peak MB at its fullest and asks for $((6 * models + 10240)) only"; fi
+asked="$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["invocations"][0]["disk"][0]["needed_bytes"] >> 20)' "$OUT/series.json")"
+if [ "$peak" -gt 0 ] && [ "$peak" -lt "$asked" ]; then pass "at its fullest the line took $peak MB, within the $asked it asked for before it staged the group"
+else fail "the line took $peak MB at its fullest, and had asked for $asked"; fi
 exit "$failed"

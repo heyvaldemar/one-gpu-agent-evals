@@ -315,6 +315,7 @@ class Line:
         self.log = None
         self.src = self.env = None
         self.up = False
+        self.disk = []
 
     # --- time ---------------------------------------------------------------
     def fits(self, minutes, what):
@@ -449,12 +450,8 @@ class Line:
             f.write(self.lock_lines())
         pins = {l.split()[0]: l.split()[2] for l in open(self.env["MODELS_LOCK"], encoding="utf-8")
                 if l.strip() and not l.startswith("#")}
-        models = sorted(set(self.plan["groups"][gid]) | {self.plan["cpu_model"], "nomic-embed-text-v1.5"})
-        size = sum(os.path.getsize(self.model_file(m)) for m in models)
-        free = shutil.disk_usage(self.work).free
-        if free < 6 * size + (10 << 30):
-            raise Refused("group %s needs about %d GB of the line's disk while it is staged and loaded, %d are free"
-                          % (gid, (6 * size + (10 << 30)) // 10**9, free // 10**9))
+        models = self.group_models(gid)
+        self.room(gid, staged=False)
         # buildx where the release's scripts will look for it: they point
         # DOCKER_CONFIG at their own state.
         plugins = os.path.join(self.state, "docker", "cli-plugins")
@@ -492,6 +489,19 @@ class Line:
                 "bundle_sha256": open(os.path.join(self.state, "bundle.tar.sha256")).read().split()[0]}
         rs.write_json(os.path.join(self.gdir, "staged.json"), done)
         return done
+
+    def group_models(self, gid):
+        return sorted(set(self.plan["groups"][gid]) | {self.plan["cpu_model"], "nomic-embed-text-v1.5"})
+
+    def room(self, gid, staged):
+        """Refused unless the line's disk has what the group will take of it."""
+        need = disk_needed([os.path.getsize(self.model_file(m)) for m in self.group_models(gid)],
+                           sum(os.path.getsize(self.archives[d]) for d in self.images), staged)
+        free = shutil.disk_usage(self.work).free
+        self.disk.append({"group": gid, "staged": staged, "needed_bytes": need, "free_bytes": free})
+        if free < need:
+            raise Refused("group %s needs about %d GB of the line's disk while it is %s, %d are free"
+                          % (gid, need // 10**9, "up" if staged else "staged and up", free // 10**9))
 
     def model_file(self, name):
         path = self.files.get(name + ".gguf") or os.path.join(self.plan["models_dir"], name + ".gguf")
@@ -738,6 +748,18 @@ class Line:
         return None
 
 
+def disk_needed(models, images, staged):
+    """Bytes of the line's disk that must be free for a group: models are the
+    sizes of its model files, images what all the carried images weigh. Measured
+    in the rehearsal (run 51711849371): 25.3 GB at the fullest for 1.9 GB of
+    models and 4.4 GB of images, while a model was served, with the bundle, the
+    registry inside, and the node's own two copies of what it pulled. While a
+    model is built it is there seven times over, which is more when a group is
+    one large model. A staged group has its bundle on the disk already."""
+    whole = sum(models) + images
+    return 4 * whole if staged else max(5 * whole, whole + 7 * max(models))
+
+
 def same_conditions(first, now):
     """The names of the conditions that differ. The environment's memory may
     read a few pages apart from one start to the next: 16 MiB is the same."""
@@ -841,6 +863,7 @@ def run_group(line, gid, units, series, inv, save):
         save()
     line.group(gid)
     line.fits(plan["minutes"]["bring_up"] + first, "bringing up group %s and its shortest model" % gid)
+    line.room(gid, staged=True)
     bid = "%s-%s" % (gid, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()))
     final = os.path.join(out, "bringups", bid)
     bdir = final + ".partial"
@@ -941,6 +964,7 @@ def main(argv):
 
     signal.signal(signal.SIGTERM, on_sigterm)
     line = Line(plan, out, until)
+    inv["disk"] = line.disk
     line.log = open(os.path.join(plan["work"], "runner.log"), "a", encoding="utf-8")
     engine, engine_touched, code = Engine(plan["work"], line.log), False, 1
     try:

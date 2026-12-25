@@ -192,6 +192,23 @@ def conditions():
     say(rb.same_conditions(first, {"guest_memory_kib": 32000000}) == ["driver"], "a condition no longer read is not")
 
 
+def the_disk(work):
+    mb = 1 << 20
+    seen = [972 * mb, 610 * mb, 262 * mb]  # the rehearsal's three models
+    say(rb.disk_needed(seen, 4203 * mb, False) > 25311 * mb, "a group asks for more of the disk than the rehearsal was seen to take")
+    say(rb.disk_needed(seen, 4203 * mb, True) > (25311 - 4304 - 3248 - 4203) * mb, "a staged one for more than it was seen to add")
+    say(rb.disk_needed([20 << 30], 0, False) >= 8 * (20 << 30), "a group of one large model asks for what building it takes")
+    line = rb.Line({"work": work, "minutes": {"tear_down": 5}, "groups": {"a": ["m"]}, "cpu_model": "m", "models_dir": work}, work, None)
+    for n in ("m.gguf", "nomic-embed-text-v1.5.gguf", "image.tar"):
+        with open(os.path.join(work, n), "w") as f:
+            f.truncate(1 << 20)
+    line.files, line.images, line.archives = {}, {"d": "image"}, {"d": os.path.join(work, "image.tar")}
+    say(refused(line.room, "a", False) is None and [d["needed_bytes"] for d in line.disk] == [15 * mb], "what a group needs of the disk is recorded")
+    with open(os.path.join(work, "m.gguf"), "w") as f:
+        f.truncate(1 << 42)  # a sparse file: it says 4 TB and takes nothing
+    say("GB of the line's disk" in (refused(line.room, "a", True) or ""), "a group the disk has no room for is refused")
+
+
 def the_time():
     line = rb.Line({"work": "/none", "minutes": {"tear_down": 5}}, "/none", time.time() + 60 * 30)
     say(refused(line.fits, 20, "a unit", error=rb.OutOfTime) is None, "a unit that ends before --until, taken down included, starts")
@@ -232,7 +249,7 @@ def addresses(work):
 
 top_dir = tempfile.mkdtemp(prefix="parts-")
 try:
-    for n, fn in enumerate((carried_images, units, carried_scripts, addresses)):
+    for n, fn in enumerate((carried_images, units, carried_scripts, addresses, the_disk)):
         d = os.path.join(top_dir, str(n))
         os.makedirs(d)
         fn(d)
