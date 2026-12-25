@@ -15,6 +15,7 @@ on:
       - workstation/run_series.py
       - workstation/card_alone.py
       - scripts/private_check.py
+      - scripts/line2.py
       - scripts/install-tools.sh
       - tests/boundary.sh
       - models.lock

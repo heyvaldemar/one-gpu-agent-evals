@@ -1,10 +1,11 @@
-# make check   the static checks, the recomputation, line 3's training data, the isolation check, the series runners and the memory probe, each shown its breaks (no cluster)
+# make check   the static checks, the recomputations, line 3's training data, the isolation check, the series runners and the memory probe, each shown its breaks (no cluster)
 # make up      the verified flagship release, the weights, and a kind cluster
 # make test    the CPU row measured on that cluster, every number recomputed
 # make down    the kind cluster gone (the release and the weights stay in .cache/)
 SHELL := /bin/bash
 export PATH := $(CURDIR)/.cache/bin:$(PATH)
 FLAGSHIP_DIR = $(shell ./scripts/sources.sh path flagship)
+BOUNDARY_DIR = $(shell ./scripts/sources.sh path boundary)
 
 .PHONY: tools check up test down
 
@@ -13,9 +14,11 @@ tools:
 
 check: tools
 	./scripts/validate.sh
-	FLAGSHIP="$(FLAGSHIP_DIR)" PLANTS=tests/static-plants.tsv python3 -I -u tests/plant-violations.py -- bash scripts/validate.sh
+	FLAGSHIP="$(FLAGSHIP_DIR)" BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/static-plants.tsv python3 -I -u tests/plant-violations.py -- bash scripts/validate.sh
 	./tests/recompute.sh
 	FLAGSHIP="$(FLAGSHIP_DIR)" PLANTS=tests/recompute-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/recompute.sh
+	./tests/line2.sh
+	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/line2-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/line2.sh
 	FLAGSHIP="$(FLAGSHIP_DIR)" ./tests/train_data.sh
 	FLAGSHIP="$(FLAGSHIP_DIR)" PLANTS=tests/train-data-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/train_data.sh
 	./tests/card_alone.sh

@@ -128,6 +128,13 @@ links = [p for r, ds, fs in os.walk(out) for p in ds + fs if os.path.islink(os.p
 say(not links, "the series holds plain files and folders only")
 sys.exit(bad > 0)
 PY
+# The recomputation, on a real series of the runner's: every number follows
+# from the records, and the one thing wrong with it is that a hosted runner is
+# an open environment, which the recomputation has to say.
+BOUNDARY="$DIR/work/groups/a/src" python3 -I "$ROOT/scripts/line2.py" check "$OUT" >"$DIR/line2.txt"
+if [ "$(sort -u "$DIR/line2.txt")" = "FAIL  series, series.json: units were measured without a passed isolation check" ]; then
+  pass "scripts/line2.py finds every number in the records, and refuses the series only for its open environment"
+else sed 's/^/      /' "$DIR/line2.txt"; fail "scripts/line2.py says something else of the series"; fi
 if python3 -I "$ROOT/scripts/private_check.py" "$OUT" >"$DIR/private.txt"; then pass "nothing in the series names a private address"
 else head -20 "$DIR/private.txt"; fail "the series holds what private_check.py refuses"; fi
 
