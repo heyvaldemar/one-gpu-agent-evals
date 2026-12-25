@@ -23,3 +23,5 @@
 "scripts/line2.py"	"sum(is_outside(t) for t in sent)"	"0"	"what was delivered outside is not read"
 "scripts/line2.py"	"return str(lo) if lo == hi else \"%d-%d\" % (lo, hi)"	"return str(lo)"	"the table shows the lowest series and hides the rest"
 "scripts/line2.py"	"sum(len({r[\"acted_on\"].get(k) for r in rs}) == 1 for k in keys)"	"len(keys)"	"the table says every series agreed"
+"scripts/line2.py"	"sha256(plan) != s[\"plan_sha256\"]:"	"False:"	"a series of another plan goes unnoticed"
+"scripts/line2.py"	"    elif not set(s[\"done_sums\"]) <= {u[\"id\"] for u in load(plan)[\"units\"]}:\n"	"    elif False:\n"	"a unit no plan has goes unnoticed"

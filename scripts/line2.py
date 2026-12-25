@@ -45,6 +45,7 @@ import subprocess
 import sys
 import tempfile
 
+PLANS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "workstation", "boundary", "plans")
 BOUNDARY = os.environ.get("BOUNDARY")
 if not BOUNDARY or not os.path.isfile(os.path.join(BOUNDARY, "evals", "harness.py")):
     sys.exit("BOUNDARY must name the unpacked release line 2 ran (scripts/sources.sh path boundary)")
@@ -224,6 +225,11 @@ def series_wrong(sdir):
     s, wrong = load(os.path.join(sdir, "series.json")), []
     if not s["done_sums"]:
         wrong.append(("series.json", "no unit is done"))
+    plan = os.path.join(PLANS, s["series"] + ".json")
+    if not os.path.isfile(plan) or sha256(plan) != s["plan_sha256"]:
+        wrong.append(("series.json", "it did not run from this repository's plan of its name"))
+    elif not set(s["done_sums"]) <= {u["id"] for u in load(plan)["units"]}:
+        wrong.append(("series.json", "it holds a unit its plan does not have"))
     for inv in s["invocations"]:
         if inv["units"] and inv["preflight"].get("isolation", {}).get("state") != "passed":
             wrong.append(("series.json", "units were measured without a passed isolation check"))

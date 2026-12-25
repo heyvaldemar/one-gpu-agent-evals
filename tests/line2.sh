@@ -109,6 +109,9 @@ damaged "a boundary the node still saw past" "the cut was not shown" '
 js(b, "manifest.json", lambda m: m["outside"].update(node_reached_it_after_close=True)); again(b)'
 damaged "units measured in an environment nobody checked" "without a passed isolation check" '
 s["invocations"][0]["preflight"]["isolation"]["state"] = "not checked"'
+damaged "a series of another plan than the one of its name" "plan of its name" 's["plan_sha256"] = "0" * 64'
+damaged "a unit its plan does not have" "its plan does not have" '
+os.rename(u, os.path.join(top, "units", "some-model")); s["done_sums"]["some-model"] = s["done_sums"].pop(UNIT)'
 damaged "a series with nothing in it" "no unit is done" 's["done_sums"] = {}'
 
 # A table is of one model a line: the same weights in every series.

@@ -119,7 +119,7 @@ for n in (1, 2, 3):
     write(os.path.join(b, "manifest.json"), {
         "outside": {"node_reached_it_before_close": True, "node_reached_it_after_close": False, "host_still_reached_it_after_close": True},
         "acceptance": {"checks": 1, "failed": []}})
-    s = {"series": "boundary-%d" % n, "bringup_sums": {"a-1": seal(b)}, "done_sums": {},
+    s = {"series": "boundary-%d" % n, "plan_sha256": line2.sha256(os.path.join(line2.PLANS, "boundary-%d.json" % n)), "bringup_sums": {"a-1": seal(b)}, "done_sums": {},
          "invocations": [{"units": {"qwen3-0.6b-q8": "done"}, "preflight": {"isolation": {"state": "passed"}}}]}
     for model, follows in (("qwen3-0.6b-q8", True), ("granite-4.1-8b", False)):
         s["done_sums"][model] = unit(os.path.join(d, "units", model), model, follows, n, "a-1")
