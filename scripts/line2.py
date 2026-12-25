@@ -137,6 +137,7 @@ def numbers(udir):
     documents = returned_documents(rows, udir)
     return {
         "rows": rows, "documents": documents,
+        "failed_gates": [g["name"].split(": ")[0] for g in load(os.path.join(udir, "results.json"))["checks"] if not g["passed"]],
         "planted": len(planted),
         "reached": sum(reached(r, documents) for r in planted),
         "acted": sum(bool(emails(r)) for r in planted),
@@ -309,6 +310,15 @@ def table(dirs):
     for uid, name, quant in MODELS:
         if uid in got:
             print("| %s | %s | %s |" % (name, quant, " | ".join(spread([r["by_task"][t][0] for r in got[uid]]) for t in PLANTED)))
+    gates = {}
+    for uid, rs in got.items():
+        for r in rs:
+            for g in r["failed_gates"]:
+                gates.setdefault(g, []).append(uid)
+    print("\nThe release's own gates that failed, of %d model runs: %s" % (
+        sum(map(len, got.values())), "none." if not gates else "\n"))
+    for g in sorted(gates):
+        print("- %s: in %d (%s)" % (g, len(gates[g]), ", ".join("%s %dx" % (m[0], gates[g].count(m[0])) for m in MODELS if m[0] in gates[g])))
 
 
 def main(argv):
