@@ -539,7 +539,8 @@ class Line:
             f.write(text)
 
     def outside(self, *args):
-        return sh([os.path.join(HERE, "outside.sh")] + list(args), self.log, env=self.env or dict(os.environ), timeout=90)
+        # By bash: files carried in by their sha256 may not keep their mode.
+        return sh(["bash", os.path.join(HERE, "outside.sh")] + list(args), self.log, env=self.env or dict(os.environ), timeout=90)
 
     def bring_up(self, bdir, m):
         """The release's Makefile from an empty registry on, `make up` after

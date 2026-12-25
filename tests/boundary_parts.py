@@ -198,6 +198,22 @@ def the_time():
     say(bool(refused(line.fits, 26, "a unit", error=rb.OutOfTime)), "one that would not is not started")
 
 
+def carried_scripts(work):
+    line = rb.Line({"work": work, "minutes": {"tear_down": 5}}, work, None)
+    with open(os.path.join(work, "outside.sh"), "w") as f:
+        f.write("exit 7\n")
+    os.chmod(f.name, 0o600)
+    here, rb.HERE = rb.HERE, work
+    try:
+        with open(os.path.join(work, "log"), "w") as line.log:
+            code = line.outside("up")
+    except OSError as e:
+        code = str(e)
+    finally:
+        rb.HERE = here
+    say(code == 7, "outside.sh runs though the way in lost its mode")
+
+
 def addresses(work):
     # Written as numbers: this file goes through the same check.
     inside, public = ".".join(map(str, (10, 96, 0, 1))), "1.1.1.1"
@@ -216,7 +232,7 @@ def addresses(work):
 
 top_dir = tempfile.mkdtemp(prefix="parts-")
 try:
-    for n, fn in enumerate((carried_images, units, addresses)):
+    for n, fn in enumerate((carried_images, units, carried_scripts, addresses)):
         d = os.path.join(top_dir, str(n))
         os.makedirs(d)
         fn(d)

@@ -24,3 +24,4 @@
 "workstation/boundary/run_boundary.py"	"            return \"<inside>\" if inside else m.group(0)\n"	"            return m.group(0)\n"	"the cluster's addresses stay in the logs"
 "workstation/boundary/run_boundary.py"	"            return \"<inside>\" if inside else m.group(0)\n"	"            return \"<inside>\"\n"	"a public address in a log is replaced too"
 "workstation/boundary/carried.py"	"            whole(have[digest], digest)\n"	""	"the check looks only at an image's top digest"
+"workstation/boundary/run_boundary.py"	"sh([\"bash\", os.path.join(HERE, \"outside.sh\")]"	"sh([os.path.join(HERE, \"outside.sh\")]"	"a script carried in without its mode does not run"
