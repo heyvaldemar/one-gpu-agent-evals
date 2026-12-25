@@ -7,7 +7,10 @@
 # plugin, and the isolation check is skipped, since a hosted runner is open.
 #
 # So that nothing the run needs is quietly fetched, the registries and hosts
-# the carried files came from resolve to this machine while it runs.
+# the carried files came from resolve to this machine while it runs. So that no
+# tool it needs is quietly this machine's own, the workstation having none of
+# them on its PATH, each has a stand-in first on PATH that fails and says it was
+# called, and Docker's own buildx is out of the way.
 #
 # Three starts of one series, the way the workstation will see them:
 #   1. stopped by SIGTERM while the evals run: exit 143, the machine's own
@@ -54,12 +57,25 @@ CLOSED="registry-1.docker.io auth.docker.io index.docker.io ghcr.io quay.io regi
 cp /etc/hosts "$DIR/hosts.before"
 for h in $CLOSED; do echo "127.0.0.1 $h # line 2's rehearsal"; done | sudo tee -a /etc/hosts >/dev/null
 SAMPLER=
-trap '[ -z "$SAMPLER" ] || kill "$SAMPLER"; grep -v "# line 2.s rehearsal" /etc/hosts >"$DIR/hosts.after"; sudo cp "$DIR/hosts.after" /etc/hosts' EXIT
+BUILDX="$(docker info --format '{{range .ClientInfo.Plugins}}{{if eq .Name "buildx"}}{{.Path}}{{end}}{{end}}')"
+trap '[ -z "$SAMPLER" ] || kill "$SAMPLER"; [ ! -e "$DIR/buildx.own" ] || sudo mv "$DIR/buildx.own" "$BUILDX"; grep -v "# line 2.s rehearsal" /etc/hosts >"$DIR/hosts.after"; sudo cp "$DIR/hosts.after" /etc/hosts' EXIT
 curl -s -m 5 -o /dev/null https://ghcr.io/v2/ && { fail "control: ghcr.io still answers here"; exit 1; }
+
+cp "$(command -v kind)" "$DIR/tools/kind"  # where the workstation has it
+mkdir -p "$DIR/not-carried"
+for t in kind kubectl cosign helm jq oras; do
+  printf '#!/bin/sh\necho "%s $*" >>"%s"\nexit 97\n' "$t" "$DIR/called.txt" >"$DIR/not-carried/$t"
+  chmod 755 "$DIR/not-carried/$t"
+done
+[ -z "$BUILDX" ] || sudo mv "$BUILDX" "$DIR/buildx.own"
+env PATH="$DIR/not-carried:$PATH" jq --version; rc=$?
+if [ "$rc" = 97 ] && grep -qx 'jq --version' "$DIR/called.txt" && ! docker buildx version >/dev/null 2>&1; then
+  pass "control: a tool that was not carried fails and is named, and Docker has no buildx"; rm "$DIR/called.txt"
+else fail "control: this machine's own tools still answer"; exit 1; fi
 
 start() {  # start LOG: the runner in the background, sudo's pid in WAIT
   # shellcheck disable=SC2024 # the log is this user's, not root's
-  sudo env PATH="$PATH" SERIES_SKIP_ISOLATION_CHECK="a hosted runner is open" \
+  sudo env PATH="$DIR/not-carried:$PATH" SERIES_SKIP_ISOLATION_CHECK="a hosted runner is open" \
     python3 -I "$ROOT/workstation/boundary/run_boundary.py" "$DIR/plan.json" "$OUT" >"$DIR/$1" 2>&1 &
   WAIT=$!
 }
@@ -180,6 +196,8 @@ if [ "$rc" = 0 ] && grep -q '1 of 1 units done' "$DIR/4.log" && [ "$(sudo find "
 else show 4.log; fail "the fourth start exited $rc"; fi
 read -r peak at < <(sort -n "$DIR/used.txt" | tail -1)
 peak=$((peak - USED))
+if [ ! -e "$DIR/called.txt" ]; then pass "every tool the runner and the release's scripts called was carried in"
+else sort "$DIR/called.txt" | uniq -c | head -20; fail "tools that were not carried in were called"; fi
 asked="$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["invocations"][0]["disk"][0]["needed_bytes"] >> 20)' "$OUT/series.json")"
 if [ "$peak" -gt 0 ] && [ "$peak" -lt "$asked" ]; then pass "at its fullest, $at, the line took $peak MB, within the $asked it asked for before it staged the group"
 else fail "the line took $peak MB at its fullest, and had asked for $asked"; fi
