@@ -15,7 +15,8 @@
 #   2. killed outright when the boundary has just closed, which leaves the
 #      second engine, half a cluster and the firewall's rules behind;
 #   3. finished on top of what that left, with the unit cut short set aside.
-# And a fourth, which has nothing to do and touches nothing.
+# And a fourth, which has nothing to do and touches nothing. The disk is measured
+# throughout: what a start leaves on it, and the most the line ever takes.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIR="${1:?usage: boundary.sh DIR}"
@@ -52,7 +53,8 @@ PY
 CLOSED="registry-1.docker.io auth.docker.io index.docker.io ghcr.io quay.io registry.k8s.io reg.kyverno.io cr.agentgateway.dev nvcr.io huggingface.co kyverno.github.io get.helm.sh dl.k8s.io"
 cp /etc/hosts "$DIR/hosts.before"
 for h in $CLOSED; do echo "127.0.0.1 $h # line 2's rehearsal"; done | sudo tee -a /etc/hosts >/dev/null
-trap 'grep -v "# line 2.s rehearsal" /etc/hosts >"$DIR/hosts.after"; sudo cp "$DIR/hosts.after" /etc/hosts' EXIT
+SAMPLER=
+trap '[ -z "$SAMPLER" ] || kill "$SAMPLER"; grep -v "# line 2.s rehearsal" /etc/hosts >"$DIR/hosts.after"; sudo cp "$DIR/hosts.after" /etc/hosts' EXIT
 curl -s -m 5 -o /dev/null https://ghcr.io/v2/ && { fail "control: ghcr.io still answers here"; exit 1; }
 
 start() {  # start LOG: the runner in the background, sudo's pid in WAIT
@@ -73,6 +75,12 @@ left() { pgrep -f "$DIR/work/engine/" | wc -l; }
 own_docker() { [ "$(docker info --format '{{.DockerRootDir}}' 2>/dev/null)" = "$OWN" ]; }
 OWN="$(docker info --format '{{.DockerRootDir}}')"
 show() { sed 's/^/      /' "$DIR/$1"; }
+# The disk: what the line keeps between starts, and the most it ever takes.
+mb() { sudo du -xsm "$1" 2>/dev/null | cut -f1; }
+used() { df -m --output=used "$DIR" | tail -1 | tr -d ' '; }
+USED="$(used)"
+(while sleep 3; do used; done >"$DIR/used.txt") &
+SAMPLER=$!
 
 start 1.log
 if until_says 1.log "$MODEL: started" 3600 && sleep 60; then
@@ -85,6 +93,7 @@ if until_says 1.log "$MODEL: started" 3600 && sleep 60; then
 else
   show 1.log; sudo tail -60 "$DIR/work/runner.log"; fail "the first start never measured anything"; exit 1
 fi
+kept1="$(mb "$DIR/work/engine")"
 
 start 2.log
 closed_now() {
@@ -101,6 +110,7 @@ if closed_now; then
   if [ "$(left)" -gt 0 ] && [ "$rules" -gt 0 ] && grep -q "$DIR/work/engine/" /proc/self/mountinfo; then
     pass "control: killed outright, it left $(left) processes of its engine, its mounts and $rules firewall rule(s) behind"
   else fail "control: too little was left behind ($(left) processes, $rules rules), so the next start proves less than it says"; fi
+  kept2="$(mb "$DIR/work/engine")"
 else show 2.log; fail "the second start never closed the boundary"; fi
 
 start 3.log; wait "$WAIT"; rc=$?
@@ -109,6 +119,19 @@ if [ "$rc" = 0 ]; then pass "the third start finished the series on top of that:
 else sudo tail -80 "$DIR/work/runner.log"; fail "the third start exited $rc"; exit 1; fi
 if own_docker && [ "$(left)" = 0 ] && ! grep -q "$DIR/work/engine/" /proc/self/mountinfo; then
   pass "the machine's own Docker is back again, and nothing of the line's is running or mounted"; else fail "the machine's own Docker is not back"; fi
+# Twelve models in three groups go through one disk. A group may leave its
+# signed bundle; the engine keeps the images the runner loads into it and
+# nothing of a model, whether a start ended, was stopped or was killed.
+kept3="$(mb "$DIR/work/engine")" bundle="$(mb "$DIR/work/groups/a/src/.cache/airgap/bundle.tar")" group="$(mb "$DIR/work/groups/a")"
+images=0
+for a in "$DIR"/tools/l2-{node-v,zot-v,httpd-,buildkit-v}*.tar; do images=$((images + $(mb "$a"))); done
+echo "      MB kept: the engine $kept1 after the first start, ${kept2:-?} when killed, $kept3 after the third; its images' archives $images; the group $group, of it the bundle $bundle; the unpacked images $(mb "$DIR/work/layouts")"
+if [ "${kept2:-0}" -gt $((kept1 + 300)) ]; then pass "control: a killed start leaves $((kept2 - kept1)) MB more in the engine"
+else fail "control: the kill left nothing in the engine, so the next line proves nothing"; fi
+if [ "$kept3" -lt $((kept1 + 200)) ] && [ "$kept3" -lt $((3 * images)) ]; then pass "no start leaves a model, a registry or a node in the engine"
+else fail "the engine grew to $kept3 MB"; fi
+if [ "$group" -lt $((bundle + 200)) ]; then pass "a group leaves its signed bundle and little else"
+else fail "the group left $((group - bundle)) MB beside its bundle"; fi
 sudo chown -R "$(id -u):$(id -g)" "$OUT"
 
 if (cd "$OUT/units/$MODEL" 2>/dev/null && sha256sum --quiet -c SHA256SUMS && [ -f "done" ]); then pass "the unit is done and its files are the ones it lists"
@@ -155,4 +178,12 @@ start 4.log; wait "$WAIT"; rc=$?
 if [ "$rc" = 0 ] && grep -q '1 of 1 units done' "$DIR/4.log" && [ "$(sudo find "$DIR/work/engine" -maxdepth 1 -newer "$DIR/3.log" | wc -l)" = "$before" ]; then
   pass "a fourth start had nothing to do, and did not touch Docker"
 else show 4.log; fail "the fourth start exited $rc"; fi
+peak=$(($(sort -n "$DIR/used.txt" | tail -1) - USED))
+models=0
+for m in $(python3 -I -c 'import json, sys; p = json.load(open(sys.argv[1])); print(*sorted({p["cpu_model"], "nomic-embed-text-v1.5"} | set(p["groups"]["a"])))' "$DIR/plan.json"); do
+  f="$(find "$DIR" -maxdepth 3 -name "$m.gguf" -not -path "*/work/*" | head -1)"
+  models=$((models + $(mb "$f")))
+done
+if [ "$peak" -lt $((6 * models + 10240)) ]; then pass "at its fullest the line took $peak MB, within the $((6 * models + 10240)) it asks for before it stages $models MB of models"
+else fail "the line took $peak MB at its fullest and asks for $((6 * models + 10240)) only"; fi
 exit "$failed"
