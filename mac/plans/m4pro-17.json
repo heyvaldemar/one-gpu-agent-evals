@@ -1,5 +1,5 @@
 {
-  "_about": "The third of three series of m4pro-10's plan (ADR 5): the dense Qwen3-32B in IQ4_XS, unit for unit and argument for argument, on another day. A number here is the median of three series on three days with the lowest and highest beside it, and m4pro-10 alone is one. The weights are already on the Mac by models.lock's sha256; nothing is downloaded. The same conditions before each unit as in m4pro-10. It has no date of its own: the window runs one series a day, in the queue's order, so its day is never another series' of the same plan.",
+  "_about": "The third of three series of m4pro-10's plan (ADR 5): the dense Qwen3-32B in IQ4_XS, unit for unit and argument for argument, on another day. A number here is the median of three series on three days with the lowest and highest beside it, and m4pro-10 alone is one. The weights are already on the Mac by models.lock's sha256; nothing is downloaded. The same conditions before each unit as in m4pro-10. It has no date of its own: a window runs one series, in the queue's order, and a repeat waits for the next day while its plan has a unit that started today, so its day is never another series' of the same plan.",
   "series": "m4pro-17",
   "accelerator": "GPU, Apple M4 Pro with a 20-core GPU (Metal), a MacBook Pro",
   "flagship": {

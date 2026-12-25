@@ -8,7 +8,8 @@
     prints one line:
         run NAME LEFT       the first plan not yet done whole, due today;
                             LEFT plans after it are not yet done
-        wait NAME DATE      the first plan not yet done is not due before DATE
+        wait NAME DATE      the first plan not yet done is not due before DATE,
+                            or its units are a plan's measured TODAY
         empty               every plan is done
         bad NAME WHY        a plan that cannot be run as it is
 
@@ -28,6 +29,9 @@ date: the night does not run it before then. That is how repeats are spaced over
 days, while the series that follow a new llama.cpp tag or a new
 models.lock come without one and run the next night (validate.sh refuses any
 plan whose server is not images.lock's tag, so a new tag rewrites the queue).
+With two windows a day, a plan whose units are another plan's unit for unit
+(a repeat) also waits while that plan has a unit that started TODAY, so the
+series of one plan are never measured on the same day.
 
 Nothing here changes a plan, writes one, or reads anything but the plans and
 the results' done markers.
@@ -55,6 +59,19 @@ def done(plan, series_root, name):
     units = plan.get("units") or []
     return bool(units) and all(
         os.path.isfile(os.path.join(series_root, name, "units", u["id"], "done")) for u in units)
+
+
+def started_on(series_root, name, plan, day):
+    """A unit of the plan has a manifest in the results clone that started on
+    DAY (UTC)."""
+    for u in plan.get("units") or []:
+        try:
+            m = json.load(open(os.path.join(series_root, name, "units", u["id"], "manifest.json"), encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if str(m.get("started", "")).startswith(day + "T"):
+            return True
+    return False
 
 
 def is_date(s):
@@ -89,6 +106,13 @@ def pick(plans, series_root, today):
             return ["bad", name, "not_before is not a date"]
         if nb and today < nb:
             return ["wait", name, nb]
+        for other in names:
+            if other == name:
+                continue
+            o = json.load(open(os.path.join(plans, other + ".json"), encoding="utf-8"))
+            if o.get("units") == plan.get("units") and started_on(series_root, other, o, today):
+                tomorrow = (datetime.date.fromisoformat(today) + datetime.timedelta(days=1)).isoformat()
+                return ["wait", name, tomorrow]
         left = sum(1 for later in names[i + 1:]
                    if not done(json.load(open(os.path.join(plans, later + ".json"), encoding="utf-8")),
                                series_root, later))
@@ -105,6 +129,9 @@ def inside(now, day, first, last):
     except ValueError:
         return False
     if not day or any(c not in "1234567" for c in day):
+        return False
+    # An hour left empty (WINDOW2_FIRST="") shuts that window.
+    if not (first.isdigit() and last.isdigit()):
         return False
     return str(t.isoweekday()) in day and int(first) <= t.hour <= int(last)
 

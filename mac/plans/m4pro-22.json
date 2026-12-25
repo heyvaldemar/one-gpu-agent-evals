@@ -1,0 +1,100 @@
+{
+  "_about": "The second of three series of the size ladder's two bridges on the Mac, the RTX 4090's quant-bridge plan: Qwen3-4B in the publisher's Q4_K_M and Q8_0 and Qwen3-14B in the publisher's Q4_K_M and one quantizer's IQ4_XS, the file Qwen3-32B is measured in, so that a change of file never reads as a change of size (ADR 5), line 2's weights locked by sha256 in models.lock (Apache-2.0) with the release's arguments, levels 1, 2, 4 and 8 for 240 seconds each. A number here is the median of three series on three days with the lowest and highest beside it. Weights not yet on the Mac are fetched by models.lock's line, size and sha256 checked, before the series. The same conditions before each unit as in m4pro-11. It has no date of its own: a window runs one series, in the queue's order, and a repeat waits for the next day while its plan has a unit that started today, so its day is never another series' of the same plan.",
+  "series": "m4pro-22",
+  "accelerator": "GPU, Apple M4 Pro with a 20-core GPU (Metal), a MacBook Pro",
+  "flagship": {
+    "tag": "v1.9.0",
+    "sha256": "623da314d0e2c13a29bc85ef60cdf5ab975f542f3342448721e898fc6e29cb4d",
+    "archive": "/Users/Shared/bench/repo/.cache/sources/flagship/release/kubernetes-air-gapped-ai-agent-v1.9.0.tar.gz",
+    "dir": "/Users/Shared/bench/repo/.cache/sources/flagship/src"
+  },
+  "models_dir": "/Users/Shared/bench/models",
+  "server": {
+    "archive": "/Users/Shared/bench/llama-b11429-bin-macos-arm64.tar.gz",
+    "archive_sha256": "740288ec6887be94280a5dfa25b5e23a78285cab104519e6c7e218904ee82459",
+    "dir": "/Users/Shared/bench/llama-b11429",
+    "binary": "/Users/Shared/bench/llama-b11429/llama-server",
+    "build": {
+      "tag": "b11429",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11429/llama-b11429-bin-macos-arm64.tar.gz"
+    },
+    "args": [
+      "-m",
+      "/models/model.gguf",
+      "--alias",
+      "@MODEL@",
+      "--jinja",
+      "-c",
+      "65536",
+      "-np",
+      "8",
+      "-ngl",
+      "99",
+      "--metrics",
+      "--cache-ram",
+      "512",
+      "--reasoning",
+      "off",
+      "--host",
+      "0.0.0.0",
+      "--port",
+      "8080"
+    ],
+    "ready_timeout_s": 900
+  },
+  "client": {
+    "python": "/Users/Shared/bench/python313/bin/python3",
+    "python_version": "3.13"
+  },
+  "quiet": {
+    "max_load_1m": 3,
+    "max_gpu_idle_pct": 10,
+    "max_wait_s": 600
+  },
+  "units": [
+    {
+      "id": "qwen3-4b-metal",
+      "model": "qwen3-4b",
+      "levels": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "min_seconds": 240
+    },
+    {
+      "id": "qwen3-4b-q8-metal",
+      "model": "qwen3-4b-q8",
+      "levels": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "min_seconds": 240
+    },
+    {
+      "id": "qwen3-14b-metal",
+      "model": "qwen3-14b",
+      "levels": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "min_seconds": 240
+    },
+    {
+      "id": "qwen3-14b-iq4xs-metal",
+      "model": "qwen3-14b-iq4xs",
+      "levels": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "min_seconds": 240
+    }
+  ]
+}
