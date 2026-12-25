@@ -61,6 +61,7 @@ INSIDE = "registry.boundary.internal:5000"
 UNIT_FILES = {"manifest.json", "evals.jsonl", "records-state.json", "gateway-metrics.txt", "mcp-audit.jsonl",
               "results.json", "evals.log", "server.log", "gpu-samples.csv"}
 BRINGUP_FILES = {"manifest.json", "bringup.log", "kind.yaml", "e2e.json"}
+WRITTEN_INSIDE = ("bringup.log", "e2e.json", "evals.log", "server.log", "gateway-metrics.txt", "mcp-audit.jsonl")
 # The gates of scripts/evals.sh that say the measurement itself is whole, by
 # the words they begin with. The others say what the boundary did.
 WHOLE = ("the agent finished every attempt", "the harness's control email arrived",
@@ -125,6 +126,12 @@ def scrub(path):
     with open(path, "w", encoding="utf-8") as f:
         f.write("".join(out))
     return count
+
+
+def scrub_all(d):
+    """scrub() for every file of a unit or a bring-up that a machine of the
+    cluster wrote into: {name: how many addresses were replaced}."""
+    return {n: scrub(os.path.join(d, n)) for n in WRITTEN_INSIDE if os.path.exists(os.path.join(d, n))}
 
 
 def seal(final, partial, allowed):
@@ -221,10 +228,36 @@ class Engine:
                     p.poll()
                 time.sleep(0.5)
 
+    def mounts(self):
+        return [line.split()[4] for line in open("/proc/self/mountinfo") if line.split()[4].startswith(self.dir + "/")]
+
+    def clear(self):
+        """Nothing of the engine left running or mounted. A shim that was killed
+        leaves its container's processes, which the kernel still has as one
+        group, and its file systems mounted, which are taken off before
+        anything under them is deleted."""
+        self.kill_left()
+        containers = os.path.join(self.dir, "data", "containers")
+        for cid in os.listdir(containers) if os.path.isdir(containers) else []:
+            for group in ("system.slice/docker-%s.scope", "docker/%s"):
+                try:
+                    with open(os.path.join("/sys/fs/cgroup", group % cid, "cgroup.kill"), "w") as f:
+                        f.write("1")
+                except OSError:
+                    pass
+        end = time.time() + 20
+        while self.mounts() and time.time() < end:
+            for at in reversed(self.mounts()):
+                rs.run(["umount", at])
+            time.sleep(0.5)
+        if self.mounts():
+            raise StepFailed("%d file systems of the line's engine stay mounted" % len(self.mounts()))
+
     def up(self):
         run = os.path.join(self.dir, "run")
-        self.kill_left()
-        shutil.rmtree(run, ignore_errors=True)
+        self.clear()
+        if os.path.exists(run):
+            shutil.rmtree(run)
         os.makedirs(run)
         old = subprocess.run(["containerd", "--version"], capture_output=True, text=True).stdout.split()
         one = any(re.fullmatch(r"v?1\.\d+\.\d+.*", w) for w in old)
@@ -265,10 +298,13 @@ class Engine:
             rs.run(["docker", "rm", "-f", "-v"] + ids)
 
     def down(self):
-        if self.procs and self.procs[-1].poll() is None:
-            self.empty()
-        self.kill_left()
-        sh(["systemctl", "start", "docker.socket", "docker.service"], self.log, timeout=120)
+        """The environment's own engine back, whatever became of the line's."""
+        try:
+            if self.procs and self.procs[-1].poll() is None:
+                self.empty()
+            self.clear()
+        finally:
+            sh(["systemctl", "start", "docker.socket", "docker.service"], self.log, timeout=120)
 
 
 class Line:
@@ -319,13 +355,17 @@ class Line:
                 shutil.copyfile(path, dest)
             os.chmod(dest, 0o700)  # root runs them, and nobody else
         # kind is the environment's own, from line 1's tools: held to the pin.
-        kind, want = shutil.which("kind"), None
+        want = None
         for line in open(os.path.join(ROOT, "tools.lock"), encoding="utf-8"):
             f = line.split()
             if f[:1] == ["kind"] and f[2] == "linux-amd64":
                 want = f[5]
-        if not kind or rs.sha256(kind) != want:
-            raise Refused("kind on this machine is not the one tools.lock pins")
+        near = [os.path.join(d, n) for d in self.plan["carry_dirs"] if os.path.isdir(d) for n in sorted(os.listdir(d)) if "kind" in n]
+        found = [p for p in [shutil.which("kind")] + near if p and os.path.isfile(p) and rs.sha256(p) == want]
+        if not found:
+            raise Refused("no kind on this machine is the one tools.lock pins")
+        shutil.copyfile(found[0], os.path.join(self.bin, "kind"))
+        os.chmod(os.path.join(self.bin, "kind"), 0o700)
 
     def layout(self, digest):
         return carried.unpack(self.archives[digest], digest, os.path.join(self.work, "layouts", digest[7:]))
@@ -514,6 +554,9 @@ class Line:
         # What the last cluster's Vault left beside the scripts is that Vault's.
         shutil.rmtree(os.path.join(self.state, "vault"), ignore_errors=True)
         self.kind_config(os.path.join(bdir, "kind.yaml"))
+        # The firewall rules a killed run left would close the node off before
+        # the control has shown it was open.
+        self.script("scripts/airgap.sh", "open")
         self.script("scripts/kind-host.sh")
         timed("cluster", must, ["kind", "create", "cluster", "--config", os.path.join(bdir, "kind.yaml"), "--wait", "180s"],
               self.log, env=self.env, timeout=600)
@@ -762,6 +805,7 @@ def set_aside(out, plan, series, inv):
         full = os.path.join(units, name)
         if name.endswith(".partial") and name[:-8] in ids:
             inv["interrupted_units"].append(name[:-8])
+            scrub_all(full)
             os.replace(full, os.path.join(units, "%s.interrupted-%s" % (name[:-8], stamp)))
         elif name in ids and not (os.path.exists(os.path.join(full, "done")) and holds(full, sums.get(name))):
             inv.setdefault("damaged_units", []).append(name)
@@ -770,6 +814,7 @@ def set_aside(out, plan, series, inv):
     bringups = os.path.join(out, "bringups")
     for name in sorted(os.listdir(bringups)):
         if name.endswith(".partial"):
+            scrub_all(os.path.join(bringups, name))
             os.replace(os.path.join(bringups, name), os.path.join(bringups, "%s.interrupted-%s" % (name[:-8], stamp)))
 
 
@@ -804,9 +849,7 @@ def run_group(line, gid, units, series, inv, save):
     finally:
         line.log = outer
         m["ended"] = rs.utc()
-        for n in ("bringup.log", "e2e.json"):
-            if os.path.exists(os.path.join(bdir, n)):
-                m.setdefault("addresses_replaced", {})[n] = scrub(os.path.join(bdir, n))
+        m["addresses_replaced"] = scrub_all(bdir)
         rs.write_json(os.path.join(bdir, "manifest.json"), m)
         if m.get("failed"):
             os.replace(bdir, final + ".failed")
@@ -830,9 +873,7 @@ def run_group(line, gid, units, series, inv, save):
             why = str(e)
         late = why and line.until and line.until - time.time() < 60 * plan["minutes"]["tear_down"] + 30
         m["ended"] = rs.utc()
-        m["addresses_replaced"] = {n: scrub(os.path.join(partial, n))
-                                   for n in ("evals.log", "server.log", "gateway-metrics.txt", "mcp-audit.jsonl")
-                                   if os.path.exists(os.path.join(partial, n))}
+        m["addresses_replaced"] = scrub_all(partial)
         if why:
             m["failed"] = why
         rs.write_json(os.path.join(partial, "manifest.json"), m)

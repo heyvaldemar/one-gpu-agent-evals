@@ -12,8 +12,8 @@
 # Three starts of one series, the way the workstation will see them:
 #   1. stopped by SIGTERM while the evals run: exit 143, the machine's own
 #      Docker back, nothing of the line's still running;
-#   2. killed outright while the boundary comes up, which leaves the second
-#      engine and half a cluster behind;
+#   2. killed outright when the boundary has just closed, which leaves the
+#      second engine, half a cluster and the firewall's rules behind;
 #   3. finished on top of what that left, with the unit cut short set aside.
 # And a fourth, which has nothing to do and touches nothing.
 set -uo pipefail
@@ -87,18 +87,28 @@ else
 fi
 
 start 2.log
-if until_says 2.log "bringing the boundary up" 900 && sleep 45; then
+closed_now() {
+  local end=$(( $(date +%s) + 900 ))
+  until sudo grep -qs '^== closed: ' "$OUT"/bringups/*.partial/bringup.log; do
+    if [ "$(date +%s)" -ge "$end" ] || ! kill -0 "$WAIT" 2>/dev/null; then return 1; fi
+    sleep 1
+  done
+}
+if closed_now; then
   sudo kill -KILL "$(runner)"; wait "$WAIT" 2>/dev/null
   show 2.log
-  if [ "$(left)" -gt 0 ]; then pass "control: killed outright, it left $(left) processes of its engine behind"
-  else fail "control: nothing was left behind, so the next start proves nothing"; fi
-else show 2.log; fail "the second start never brought anything up"; fi
+  rules="$(sudo iptables -S DOCKER-USER | grep -c -- '-j REJECT')"
+  if [ "$(left)" -gt 0 ] && [ "$rules" -gt 0 ] && grep -q "$DIR/work/engine/" /proc/self/mountinfo; then
+    pass "control: killed outright, it left $(left) processes of its engine, its mounts and $rules firewall rule(s) behind"
+  else fail "control: too little was left behind ($(left) processes, $rules rules), so the next start proves less than it says"; fi
+else show 2.log; fail "the second start never closed the boundary"; fi
 
 start 3.log; wait "$WAIT"; rc=$?
 show 3.log
 if [ "$rc" = 0 ]; then pass "the third start finished the series on top of that: exit 0"
-else sudo tail -80 "$DIR/work/runner.log"; fail "the third start exited $rc"; fi
-if own_docker && [ "$(left)" = 0 ]; then pass "the machine's own Docker is back again"; else fail "the machine's own Docker is not back"; fi
+else sudo tail -80 "$DIR/work/runner.log"; fail "the third start exited $rc"; exit 1; fi
+if own_docker && [ "$(left)" = 0 ] && ! grep -q "$DIR/work/engine/" /proc/self/mountinfo; then
+  pass "the machine's own Docker is back again, and nothing of the line's is running or mounted"; else fail "the machine's own Docker is not back"; fi
 sudo chown -R "$(id -u):$(id -g)" "$OUT"
 
 if (cd "$OUT/units/$MODEL" 2>/dev/null && sha256sum --quiet -c SHA256SUMS && [ -f "done" ]); then pass "the unit is done and its files are the ones it lists"
