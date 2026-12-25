@@ -317,7 +317,7 @@ class Line:
                         shutil.copyfileobj(t.extractfile(member), f)
             else:
                 shutil.copyfile(path, dest)
-            os.chmod(dest, 0o755)
+            os.chmod(dest, 0o700)  # root runs them, and nobody else
         # kind is the environment's own, from line 1's tools: held to the pin.
         kind, want = shutil.which("kind"), None
         for line in open(os.path.join(ROOT, "tools.lock"), encoding="utf-8"):
