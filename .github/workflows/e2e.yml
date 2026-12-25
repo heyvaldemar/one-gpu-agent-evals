@@ -61,7 +61,7 @@ jobs:
       - name: ShellCheck
         run: |
           shellcheck --version
-          shellcheck scripts/*.sh tests/*.sh mac/*.sh
+          shellcheck scripts/*.sh tests/*.sh mac/*.sh workstation/boundary/*.sh
 
       - name: The Python compiles
         run: python3 -I -m py_compile loadgen/calls.py scripts/recompute.py workstation/isolation_check.py workstation/run_series.py workstation/memory_probe.py workstation/card_alone.py mac/run_series.py mac/nightly.py train/release.py train/generate.py train/check_data.py tests/stub_server.py tests/plant-violations.py
@@ -158,7 +158,7 @@ jobs:
   probes:
     name: The workstation's probes, and the breaks they exist for
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

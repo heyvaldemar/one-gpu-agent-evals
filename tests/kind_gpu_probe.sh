@@ -2,8 +2,10 @@
 # kind_gpu_probe.sh - workstation/kind_gpu_probe.sh with --test, on a machine
 # with no GPU: the node image is the one images.lock pins, the cluster comes
 # up with the GPU node's labels, an image is loaded into it by a local tag,
-# every GPU step is recorded as skipped, the record is whole, and the cluster
-# is gone afterwards. Then a probe never writes over another: an OUT that
+# every GPU step is recorded as skipped, the flagship's firewall rules close
+# the node off from a stand-in outside it reached before them, a NetworkPolicy
+# is enforced, a pod mounts an image as a volume, the record is whole, and the
+# cluster, the rules and the stand-in are gone afterwards. Then a probe never writes over another: an OUT that
 # exists is refused. What it cannot test here (the GPU steps) runs only on
 # the workstation, and its record says which step failed first.
 set -uo pipefail
@@ -34,7 +36,12 @@ state = {s["step"]: s["state"] for s in m["steps"]}
 assert m["test"] is True, m
 for s in ("images", "cluster", "node", "load"):
     assert state.get(s) == "PASS", (s, state)
-for s in ("isolation", "tools", "gpu", "docker-gpu", "libs", "plugin", "pod"):
+for s in ("firewall", "netpol", "imagevolume"):
+    assert state.get(s) == "PASS", (s, state, open(os.path.join(out, s + ".log")).read()[-1500:])
+said = open(os.path.join(out, "firewall.log")).read()
+assert "open: the node reaches the stand-in outside" in said and "closed: the node does not reach the stand-in outside" in said, said
+assert state.get("inventory") in ("PASS", "NO"), state
+for s in ("isolation", "tools", "gpu", "docker-gpu", "libs", "plugin", "pod", "server", "dockerd"):
     assert state.get(s) == "SKIP", (s, state)
 kind_yaml = open(os.path.join(out, "kind.yaml")).read()
 assert "inference.heyvaldemar.com/accelerator: nvidia" in kind_yaml and "extraMounts" not in kind_yaml, kind_yaml
@@ -44,9 +51,12 @@ assert set(listed) == names, (sorted(listed), sorted(names))
 for n, s in listed.items():
     assert hashlib.sha256(open(os.path.join(out, n), "rb").read()).hexdigest() == s, n
 PY
-then pass "cluster, node and load passed; the isolation check, tools and every GPU step recorded as skipped; every file in SHA256SUMS"; else fail "the probe's record is not what --test should leave"; fi
+then pass "cluster, node and load passed, the firewall, the NetworkPolicy and the image volume did what line 2 needs; the isolation check, tools and every GPU step recorded as skipped; every file in SHA256SUMS"; else fail "the probe's record is not what --test should leave"; fi
 if kind get clusters 2>/dev/null | grep -qx kindgpu-probe; then fail "the probe's cluster was left running"; else pass "the probe's cluster is gone"; fi
-if [ -z "$(docker images -q kindgpu-probe/cuda:local)" ]; then pass "the probe's local image tag is gone"; else fail "the probe left its image tag"; fi
+if sudo ip netns list | grep -q line2-outside; then fail "the stand-in outside was left running"; else pass "the stand-in outside is gone"; fi
+if sudo iptables -S DOCKER-USER | grep -q REJECT || sudo iptables -S INPUT | grep -q 'ctstate NEW -j REJECT'; then
+  fail "the probe left its firewall rules"; else pass "the firewall rules are gone"; fi
+if [ -z "$(docker images -q kindgpu-probe/cuda:local)$(docker images -q kindgpu-probe/python:local)" ]; then pass "the probe's local image tag is gone"; else fail "the probe left its image tag"; fi
 
 before="$(cat "$work/out/SHA256SUMS")"
 if bash "$ROOT/workstation/kind_gpu_probe.sh" "$work/out" --test >"$work/run2.txt" 2>&1; then
