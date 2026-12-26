@@ -61,10 +61,10 @@ jobs:
       - name: ShellCheck
         run: |
           shellcheck --version
-          shellcheck scripts/*.sh tests/*.sh mac/*.sh
+          shellcheck scripts/*.sh tests/*.sh mac/*.sh workstation/boundary/*.sh
 
       - name: The Python compiles
-        run: python3 -I -m py_compile loadgen/calls.py scripts/recompute.py workstation/isolation_check.py workstation/run_series.py workstation/memory_probe.py workstation/card_alone.py mac/run_series.py mac/nightly.py train/release.py train/generate.py train/check_data.py tests/stub_server.py tests/plant-violations.py
+        run: python3 -I -m py_compile loadgen/calls.py scripts/recompute.py scripts/line2.py scripts/line2_static.py workstation/boundary/run_boundary.py workstation/boundary/carried.py workstation/boundary/outside.py tests/line2_series.py tests/boundary_parts.py workstation/isolation_check.py workstation/run_series.py workstation/memory_probe.py workstation/card_alone.py mac/run_series.py mac/nightly.py train/release.py train/generate.py train/check_data.py tests/stub_server.py tests/plant-violations.py
 
       # The card the series' alone: a unit measured while something else used
       # the card is failed and measured again, and every published unit of
@@ -90,6 +90,9 @@ jobs:
       - name: The flagship's release, verified as a stranger would
         run: echo "FLAGSHIP=$(./scripts/sources.sh path flagship)" >> "$GITHUB_ENV"
 
+      - name: The release line 2 runs, verified the same way
+        run: echo "BOUNDARY=$(./scripts/sources.sh path boundary)" >> "$GITHUB_ENV"
+
       - name: The static checks, and the breaks they exist for
         run: |
           ./scripts/validate.sh | tee -a "$GITHUB_STEP_SUMMARY"
@@ -99,6 +102,17 @@ jobs:
         run: |
           ./tests/recompute.sh | tee -a "$GITHUB_STEP_SUMMARY"
           PLANTS=tests/recompute-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/recompute.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The runner whole is a workflow of its own, boundary.yml.
+      - name: The parts of line 2's runner that need no Docker, and the breaks they exist for
+        run: |
+          python3 -I tests/boundary_parts.py | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/boundary-parts-plants.tsv python3 -I -u tests/plant-violations.py -- python3 -I tests/boundary_parts.py | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Line 2's recomputation, and the breaks it exists for
+        run: |
+          ./tests/line2.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/line2-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/line2.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Line 3's training data (ADR 4), generated again from the verified
       # release and held to the bytes train/data.lock pins, then shown each
@@ -158,7 +172,7 @@ jobs:
   probes:
     name: The workstation's probes, and the breaks they exist for
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

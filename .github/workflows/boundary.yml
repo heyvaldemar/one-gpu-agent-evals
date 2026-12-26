@@ -1,0 +1,78 @@
+name: Line 2 rehearsal
+
+# Line 2's runner, whole, without the card (ADR 6): the flagship's boundary
+# raised on a hosted runner from files carried in, as the closed workstation
+# raises it, stopped, killed, and finished on top of what that left
+# (tests/boundary.sh). A workflow of its own, not a job of e2e.yml: it takes
+# most of an hour, and only a change to what line 2 runs can change its
+# verdict.
+on:
+  push:
+    branches: [main, line2-rehearsal]
+    paths: &paths
+      - .github/workflows/boundary.yml
+      - workstation/boundary/**
+      - workstation/run_series.py
+      - workstation/card_alone.py
+      - scripts/private_check.py
+      - scripts/line2.py
+      - scripts/install-tools.sh
+      - tests/boundary.sh
+      - models.lock
+      - tools.lock
+  pull_request:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+concurrency:
+  group: boundary-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rehearsal:
+    name: The boundary from carried files, stopped, killed and finished
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The images are kept four times over while a bundle is made of them.
+      - name: Room on the runner's disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+          docker version --format 'Docker {{.Server.Version}}'; containerd --version; skopeo --version
+
+      - name: Tools, pinned and checked
+        run: echo "$(./scripts/install-tools.sh)" >> "$GITHUB_PATH"
+
+      - name: The rehearsal
+        run: ./tests/boundary.sh "$RUNNER_TEMP/line2" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: What to keep of it
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/keep"
+          cd "$RUNNER_TEMP/line2" || exit 0
+          sudo cp -r series ./*.log work/runner.log work/engine/*.log "$RUNNER_TEMP/keep/" 2>/dev/null || true
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/keep"
+
+      - name: Keep the series and the logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rehearsal
+          path: ${{ runner.temp }}/keep/
+          if-no-files-found: ignore
+          retention-days: 14

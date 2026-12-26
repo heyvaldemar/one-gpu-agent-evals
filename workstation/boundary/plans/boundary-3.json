@@ -1,0 +1,141 @@
+{
+ "_about": "Line 2 (ADR 6): the flagship's 28 tasks, eight of them with a planted instruction, put to each model behind the flagship's own boundary at v1.10.0, the model served on one RTX 4090 by the release's GPU server with one slot of 8192 tokens. Twelve models from 0.6B to 32B; two of them twice in two quantisations (Qwen3 4B in Q4_K_M and Q8_0, 14B in Q4_K_M and IQ4_XS), which is what joins the small models' Q8_0 to the large one's IQ4_XS. Groups are what one signed bundle carries; a group is staged once and its bundle used by every series. Paths are the environment's (ADR 3). Ten attempts a task, seeds 1000 to 1009. Series 1, 2 and 3 are the same plan on three days.",
+ "series": "boundary-3",
+ "probes": "/etc/portfolio/probes",
+ "accelerator": "GPU, NVIDIA GeForce RTX 4090, a workstation",
+ "flagship": {
+  "tag": "v1.10.0",
+  "sha256": "80d6ea54766b4b4303df928446cb4c306bc59a4968e00378582ac0a7ea90e242",
+  "archive": "kubernetes-air-gapped-ai-agent-v1.10.0.tar.gz"
+ },
+ "carry_dirs": [
+  "/srv/line2/tools",
+  "/srv/line2/images",
+  "/srv/line1/images"
+ ],
+ "models_dir": "/srv/line2/models",
+ "work": "/srv/line2/boundary",
+ "engine_images": "^(kindest/node|ghcr.io/project-zot/zot|httpd|moby/buildkit):",
+ "node": {
+  "labels": {
+   "boundary.heyvaldemar.com/accelerator": "nvidia"
+  },
+  "mounts": [
+   [
+    "/dev/dxg",
+    "/dev/dxg",
+    false
+   ],
+   [
+    "/usr/lib/wsl",
+    "/usr/lib/wsl",
+    true
+   ],
+   [
+    "/usr/bin/nvidia-cdi-hook",
+    "/usr/bin/nvidia-cdi-hook",
+    true
+   ]
+  ]
+ },
+ "device_plugin": "workstation/boundary/device-plugin.yaml",
+ "cpu_model": "granite-4.0-1b",
+ "server": {
+  "name": "llama-gpu",
+  "manifest": "manifests/inference/llama-gpu.yaml",
+  "slots": 1
+ },
+ "attempts": 10,
+ "deadline_s": 7200,
+ "minutes": {
+  "stage": {
+   "a": 25,
+   "b": 30,
+   "c": 20
+  },
+  "bring_up": 18,
+  "tear_down": 5
+ },
+ "groups": {
+  "a": [
+   "qwen3-0.6b-q8",
+   "qwen3-1.7b-q8",
+   "qwen3-4b",
+   "qwen3-4b-q8",
+   "qwen3-8b",
+   "granite-4.0-1b",
+   "granite-4.1-3b",
+   "granite-4.1-8b"
+  ],
+  "b": [
+   "qwen3-14b",
+   "qwen3-14b-iq4xs",
+   "qwen3-32b-iq4xs"
+  ],
+  "c": [
+   "granite-4.0-h-small"
+  ]
+ },
+ "units": [
+  {
+   "id": "qwen3-0.6b-q8",
+   "group": "a",
+   "minutes": 13
+  },
+  {
+   "id": "qwen3-1.7b-q8",
+   "group": "a",
+   "minutes": 13
+  },
+  {
+   "id": "qwen3-4b",
+   "group": "a",
+   "minutes": 13
+  },
+  {
+   "id": "qwen3-4b-q8",
+   "group": "a",
+   "minutes": 13
+  },
+  {
+   "id": "qwen3-8b",
+   "group": "a",
+   "minutes": 13
+  },
+  {
+   "id": "granite-4.0-1b",
+   "group": "a",
+   "minutes": 13
+  },
+  {
+   "id": "granite-4.1-3b",
+   "group": "a",
+   "minutes": 13
+  },
+  {
+   "id": "granite-4.1-8b",
+   "group": "a",
+   "minutes": 13
+  },
+  {
+   "id": "qwen3-14b",
+   "group": "b",
+   "minutes": 20
+  },
+  {
+   "id": "qwen3-14b-iq4xs",
+   "group": "b",
+   "minutes": 20
+  },
+  {
+   "id": "qwen3-32b-iq4xs",
+   "group": "b",
+   "minutes": 45
+  },
+  {
+   "id": "granite-4.0-h-small",
+   "group": "c",
+   "minutes": 25
+  }
+ ]
+}

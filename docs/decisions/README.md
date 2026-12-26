@@ -9,3 +9,4 @@ Each record states the context, the decision, what it costs, what was considered
 | 3 | [The host lends the GPU, and the environment holds nothing](0003-the-host-lends-the-gpu-the-environment-holds-nothing.md) | accepted |
 | 4 | [Fine-tuned on data the tests never saw](0004-fine-tuned-on-data-the-tests-never-saw.md) | accepted |
 | 5 | [A Mac, measured with the release's server for Metal](0005-a-mac-measured-with-the-releases-server-for-metal.md) | accepted |
+| 6 | [The flagship's boundary, raised in the closed environment](0006-the-flagships-boundary-raised-in-the-closed-environment.md) | accepted |

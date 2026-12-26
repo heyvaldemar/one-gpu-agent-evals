@@ -9,5 +9,10 @@
 # the model server's image and arguments, and the models' lines. The same
 # release and archive hash as heyvaldemar/agent-security-benchmark pins.
 #
+# `boundary` is the flagship again, at the release whose boundary line 2 raises
+# (ADR 6): its tasks, its planted instructions, and its scripts, unmodified.
+# Line 1's numbers stay with the release they were measured with.
+#
 # name  repository  tag  sha256-of-the-source-archive
 flagship heyvaldemar/kubernetes-air-gapped-ai-agent v1.9.0 623da314d0e2c13a29bc85ef60cdf5ab975f542f3342448721e898fc6e29cb4d
+boundary heyvaldemar/kubernetes-air-gapped-ai-agent v1.10.0 80d6ea54766b4b4303df928446cb4c306bc59a4968e00378582ac0a7ea90e242

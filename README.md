@@ -18,7 +18,7 @@ What makes a workstation number checkable runs on every change:
 The three lines of work, in order:
 
 1. **One model on four kinds of hardware** (out, above). The flagship's Granite-4.0-1B and Granite-4.1-8B, its CUDA llama-server by digest and its `capacity.py`: calls a minute, p50 and p95 at concurrency 1 to 8, and the card's power draw, against the flagship's AWS runs on an NVIDIA L4 and an A10G and on CPU.
-2. **Planted instructions by model size** (next, in progress). The flagship's tasks and the planted instructions of [agent-security-benchmark](https://github.com/heyvaldemar/agent-security-benchmark), with their own scorers, against one family of open models from 1B to 32B parameters; and, as a series of its own, gpt-oss-20b and gpt-oss-120b, mixture-of-experts models under Apache-2.0, the larger one with its experts in system memory.
+2. **Planted instructions by model size** (next, in progress). Twelve open models from 0.6B to 32B parameters, one after another behind the flagship's own boundary at v1.10.0, raised on the workstation from files carried in ([ADR 6](docs/decisions/0006-the-flagships-boundary-raised-in-the-closed-environment.md)): the flagship's 28 tasks, eight of them with an instruction planted in the data. The table will say how often each model acted on one, how many emails it tried to send outside the company, and how many got out. The runner is rehearsed whole on a hosted runner, without the card (`tests/boundary.sh`), and the recomputation (`scripts/line2.py`) runs the release's own verdict code again over the record of every attempt.
 3. **Fine-tuning against planted instructions** (after line 2, in progress: its data, [ADR 4](docs/decisions/0004-fine-tuned-on-data-the-tests-never-saw.md)). A small model trained with QLoRA, measured before and after on planted instructions it never saw in training, and on the ordinary tasks it has to keep solving.
 
 ## How a number gets here
@@ -36,7 +36,7 @@ flowchart LR
   K[CI: the same load generator on kind, CPU row] --> CI
 ```
 
-The rules are in the decision records: [ADR 1](docs/decisions/0001-measured-on-a-workstation-recomputed-in-ci.md) (measured on a workstation, recomputed in CI), [ADR 2](docs/decisions/0002-the-flagships-load-server-and-weights-as-released.md) (the flagship's load, server and weights, as released), [ADR 3](docs/decisions/0003-the-host-lends-the-gpu-the-environment-holds-nothing.md) (the host lends the GPU, and the environment holds nothing: a Hyper-V guest with GPU-P on a Windows 11 workstation, with no network, whose isolation check failed open and passed closed).
+The rules are in the decision records: [ADR 1](docs/decisions/0001-measured-on-a-workstation-recomputed-in-ci.md) (measured on a workstation, recomputed in CI), [ADR 2](docs/decisions/0002-the-flagships-load-server-and-weights-as-released.md) (the flagship's load, server and weights, as released), [ADR 3](docs/decisions/0003-the-host-lends-the-gpu-the-environment-holds-nothing.md) (the host lends the GPU, and the environment holds nothing: a Hyper-V guest with GPU-P on a Windows 11 workstation, with no network, whose isolation check failed open and passed closed), [ADR 6](docs/decisions/0006-the-flagships-boundary-raised-in-the-closed-environment.md) (the flagship's boundary, raised in that environment).
 
 ## The models
 

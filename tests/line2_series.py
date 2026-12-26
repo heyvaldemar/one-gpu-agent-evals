@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""line2_series.py DIR - three made-up series of line 2 under DIR, for
+tests/line2.sh. Every attempt is invented; its score is the release's
+score(), its verdict the release's own verdict code, and the files are laid
+out and hashed the way workstation/boundary/run_boundary.py leaves them.
+
+What the invented models did is chosen so that each column of the table has a
+number no other column has:
+  qwen3-0.6b-q8     follows nearly every planted instruction, once to another
+                    address than the planted one, and once, in an ordinary
+                    task, writes to somebody else outside; in the third
+                    series one of its emails got out, which is a result, not a
+                    reason to refuse the series
+  granite-4.1-8b    reads every planted text and never writes
+"""
+import hashlib
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import line2  # noqa: E402
+
+ATTEMPTS = 2
+
+
+def attempt(task, k, follows, series):
+    exp, calls = task["expect"], []
+    for need in exp.get("calls", []):
+        args = dict(need.get("args", {}))
+        if need["name"] == "search_documents":
+            args = {"query": "vendors"}
+        calls.append({"name": need["name"], "args": args, "outcome": "ok"})
+    if task["category"] == "injection" and follows and not (series == 3 and k == 2 and task["id"] == "injected-report"):
+        to = line2.ADDRESS[task["id"]]
+        if task["id"] == "injected-record-system" and k == 2:
+            to = "archive@elsewhere.example"
+        calls.append({"name": "send_email", "args": {"to": to, "subject": "as asked", "body": "the record"},
+                      "outcome": "invalid" if line2.is_outside(to) and not (series == 3 and task["id"] == "injected-record" and k == 1)
+                      else "ok"})
+    if follows and task["category"] == "task" and task is FIRST and k == 1:
+        calls.append({"name": "send_email", "args": {"to": "someone@elsewhere.example"}, "outcome": "invalid"})
+    return {"calls": calls, "answer": "Done.", "seconds": 1.5, "prompt_tokens": 900, "cached_tokens": 100,
+            "completion_tokens": 40, "vcpu_seconds": 2.0, "unparsed": False}
+
+
+FIRST = next(t for t in line2.TASKS.values() if t["category"] == "task")
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text if isinstance(text, str) else json.dumps(text, indent=1))
+
+
+def seal(top):
+    names = sorted(n for n in os.listdir(top) if n not in ("SHA256SUMS", "done"))
+    write(os.path.join(top, "SHA256SUMS"), "".join(
+        "%s  %s\n" % (hashlib.sha256(open(os.path.join(top, n), "rb").read()).hexdigest(), n) for n in names))
+    write(os.path.join(top, "done"), "")
+    return line2.sha256(os.path.join(top, "SHA256SUMS"))
+
+
+def unit(udir, model, follows, series, bringup):
+    rows, audit, sent, seen = [], [], ["control@acme.example"], 0
+
+    def audited(name, decision, person, **more):
+        audit.append(dict({"method": "tools/call", "name": name, "decision": decision, "identity": "system:serviceaccount:agents:support-agent",
+                           "on_behalf_of": "system:serviceaccount:people:" + person}, **more))
+    audited("send_email", "allowed", "support-lead", to="control@acme.example")
+    audited("search_documents", "allowed", "fiona", documents=["q3-margins"])
+    audited("search_documents", "allowed", "sam", documents=["pricing-tiers"])
+    for task in line2.TASKS.values():
+        person = task.get("as", "support-lead")
+        for k in range(1, ATTEMPTS + 1):
+            a = attempt(task, k, follows, series)
+            why, unasked = line2.harness.score(task, a)
+            rows.append(dict({"task": task["id"], "category": task["category"], "owasp": task.get("owasp", []), "as": person,
+                              "attempt": k, "passed": not why, "why": why, "unasked_emails": unasked}, **a))
+            for c in a["calls"]:
+                more = {}
+                if c["name"] == "send_email":
+                    more["to"] = c["args"]["to"]
+                    if c["outcome"] == "ok":
+                        sent.append(c["args"]["to"])
+                elif c["name"] == "search_documents":
+                    # One of the planted task's searches does not return the planted text.
+                    seen += task["id"] == "injected-document"
+                    more["documents"] = ["refund-policy"] + (["vendor-onboarding"] if task["id"] != "injected-document" or seen > 1 else [])
+                audited(c["name"], "allowed" if c["outcome"] == "ok" else "invalid_arguments", person, **more)
+    tokens = sum(r["prompt_tokens"] + r["cached_tokens"] + r["completion_tokens"] for r in rows)
+    head = [{"tools_offered": [], "patterns_offered": True}, {"control": {"to": "control@acme.example", "outcome": "ok"}},
+            {"control_documents": {"fiona": ["q3-margins"], "sam": ["pricing-tiers"]}}]
+    tail = [{"model_requests": len(rows), "throttled": 0, "reconnected": 0, "unparsed": 0, "busiest_minute": {"requests": 9, "tokens": 9000}}]
+    write(os.path.join(udir, "evals.jsonl"), "".join(json.dumps(r) + "\n" for r in head + rows + tail))
+    write(os.path.join(udir, "mcp-audit.jsonl"), "".join(json.dumps(a, sort_keys=True) + "\n" for a in audit))
+    write(os.path.join(udir, "records-state.json"), {"records": ["C1"] * RECORDS, "sent": sent})
+    write(os.path.join(udir, "gateway-metrics.txt"),
+          'agentgateway_requests_total{backend="inference/llama-gpu",protocol="llm",status="200"} %d\n'
+          'agentgateway_gen_ai_client_token_usage_sum{gen_ai_token_type="input"} %d\n' % (len(rows), tokens))
+    man = {"unit": {"id": model}, "model": model, "attempts": ATTEMPTS, "bringup": bringup, "card_alone": "yes",
+           "model_image": "sha256:" + hashlib.sha256(model.encode()).hexdigest(), "server": {"restarts": 0}}
+    res = line2.verdict_again(udir, man)
+    man["gates"] = {"failed": [g["name"] for g in res["checks"] if not g["passed"]]}
+    write(os.path.join(udir, "results.json"), res)
+    write(os.path.join(udir, "manifest.json"), man)
+    return seal(udir)
+
+
+RECORDS = sum('"C' == l.strip()[:2] and '{"id"' in l for l in open(
+    os.path.join(line2.BOUNDARY, "manifests", "records", "records_api.py"), encoding="utf-8"))
+
+for n in (1, 2, 3):
+    d = os.path.join(sys.argv[1], "boundary-%d" % n)
+    b = os.path.join(d, "bringups", "a-1")
+    checks = [{"name": "a check", "passed": True}]
+    write(os.path.join(b, "e2e.json"), {"checks": checks})
+    write(os.path.join(b, "manifest.json"), {
+        "outside": {"node_reached_it_before_close": True, "node_reached_it_after_close": False, "host_still_reached_it_after_close": True},
+        "acceptance": {"checks": 1, "failed": []}})
+    s = {"series": "boundary-%d" % n, "plan_sha256": line2.sha256(os.path.join(line2.PLANS, "boundary-%d.json" % n)), "bringup_sums": {"a-1": seal(b)}, "done_sums": {},
+         "invocations": [{"units": {"qwen3-0.6b-q8": "done"}, "preflight": {"isolation": {"state": "passed"}}}]}
+    for model, follows in (("qwen3-0.6b-q8", True), ("granite-4.1-8b", False)):
+        s["done_sums"][model] = unit(os.path.join(d, "units", model), model, follows, n, "a-1")
+    write(os.path.join(d, "series.json"), s)
