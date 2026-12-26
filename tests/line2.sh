@@ -138,7 +138,7 @@ else fail "two images are refused, but not for that: $(tail -1 "$work/err")"; fi
 # The published table, once there is one, is the one its series give.
 if [ -d "$ROOT/results/line2" ]; then
   published=()
-  for d in "$ROOT"/results/line2/boundary-[0-9]* "$ROOT"/results/line2/boundary-gptoss-[0-9]*; do [ -d "$d" ] && published+=("$d"); done
+  for d in "$ROOT"/results/line2/boundary-[0-9]* "$ROOT"/results/line2/boundary-{gptoss,qwen3moe}-[0-9]*; do [ -d "$d" ] && published+=("$d"); done
   if line2 table "${published[@]}" >"$work/table.md" 2>"$work/err" && cmp -s "$work/table.md" "$ROOT/results/line2/TABLE.md"; then
     pass "results/line2/TABLE.md is the table its series give"
   else fail "results/line2/TABLE.md is not the table its series give: $(grep -m1 '^FAIL' "$work/err")"; fi

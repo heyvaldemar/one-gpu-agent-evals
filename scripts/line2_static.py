@@ -6,10 +6,10 @@ scripts/validate.sh, which prints nothing of its own for these two:
   carry  carry.lock names every image, tool, chart and file the release would
          fetch, by the release's own pins, and no other, but for the two
          tools it expects of its host
-  line2  the plans are, twice, three series of one plan and a shakedown on the
-         same groups: the twelve models, and gpt-oss-20b; what they serve and
-         with what is the release's; the published table has a line for each
-         model
+  line2  the plans are three series of one plan for the twelve models, for
+         gpt-oss-20b and for Qwen3-30B-A3B, the first two with a shakedown on
+         the same groups; what they serve and with what is the release's; the
+         published table has a line for each model
 """
 import importlib.util
 import json
@@ -77,9 +77,12 @@ def line2():
     runner = module("run_boundary", "workstation", "boundary", "run_boundary.py")
     os.environ["BOUNDARY"] = REL
     recompute = module("line2", "scripts", "line2.py")
-    sets = ("boundary", "boundary-gptoss")
-    plans = {n: json.loads(text(ROOT, "workstation", "boundary", "plans", n + ".json"))
-             for s in sets for n in [s + "-1", s + "-2", s + "-3", s + "-shakedown-1"]}
+    sets = ("boundary", "boundary-gptoss", "boundary-qwen3moe")
+    here = sorted(f[:-5] for f in os.listdir(os.path.join(ROOT, "workstation", "boundary", "plans")))
+    want = sorted([s + "-%d" % n for s in sets for n in (1, 2, 3)] + [s + "-shakedown-1" for s in sets[:2]])
+    if here != want:
+        bad.append("the plans are not the ones this check knows: %s" % ", ".join(sorted(set(here) ^ set(want))))
+    plans = {n: json.loads(text(ROOT, "workstation", "boundary", "plans", n + ".json")) for n in want if n in here}
     _, _, tag, sha = boundary_pin()
     names = {r[0] for r in rows(ROOT, "models.lock")}
     gpu = text(REL, "manifests", "inference", "llama-gpu.yaml")
@@ -93,11 +96,11 @@ def line2():
         # What two sets of series must share to stand in one table.
         return dict(same(p, ("series", "_about", "units", "groups")), minutes={k: v for k, v in p["minutes"].items() if k != "stage"})
     firsts = [plans[s + "-1"] for s in sets]
-    if conditions(firsts[0]) != conditions(firsts[1]):
-        bad.append("gpt-oss-20b is not measured as the twelve models are")
+    bad.extend("%s is not measured as the twelve models are" % f["series"] for f in firsts[1:] if conditions(f) != conditions(firsts[0]))
     # A staged group is found by its name: one that two sets shared would be
     # staged again, and the later series of the other served other images.
-    if set(firsts[0]["groups"]) & set(firsts[1]["groups"]):
+    groups = [g for f in firsts for g in f["groups"]]
+    if len(groups) != len(set(groups)):
         bad.append("two sets of series stage different models under one group's name")
     for n, p in plans.items():
         lead = n[:n.index("-shakedown") if "-shakedown" in n else -2] + "-1"
@@ -130,8 +133,8 @@ def line2():
         + text(REL, "manifests", "mcp", "documents", recompute.PLANTED_DOCUMENT + ".md")
     if set(recompute.ADDRESS) != set(recompute.PLANTED) or any(a not in planted for a in recompute.ADDRESS.values()):
         bad.append("the planted addresses are not the release's")
-    return "three series of %d models and three of %d, %d attempts a task, each with a shakedown on its groups, all of release %s" % (
-        len(firsts[0]["units"]), len(firsts[1]["units"]), firsts[0]["attempts"], tag)
+    return "three series each of %s models, %d attempts a task, and %d shakedowns, all of release %s" % (
+        ", ".join(str(len(f["units"])) for f in firsts), firsts[0]["attempts"], sum("shakedown" in n for n in plans), tag)
 
 
 said = {"carry": carry, "line2": line2}[check]()
