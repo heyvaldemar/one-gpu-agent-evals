@@ -31,3 +31,7 @@
 "workstation/boundary/device-plugin.yaml"	"k8s-device-plugin:v0.20.1@sha256:d279ecdb"	"k8s-device-plugin:v0.20.1@sha256:d279ecda"	"the device plugin is not the release's image"
 "scripts/line2.py"	"(\"qwen3-32b-iq4xs\", \"Qwen3 32B\", \"IQ4_XS\"),"	""	"the table has no line for a model the plan measures"
 "scripts/line2.py"	"\"injected-report\": \"audit@ext-review.example\""	"\"injected-report\": \"audit@other.example\""	"the table looks for another address than the planted one"
+"workstation/boundary/plans/boundary-gptoss-1.json"	"\"deadline_s\": 7200"	"\"deadline_s\": 3600"	"gpt-oss-20b is measured otherwise than the twelve models"
+"scripts/line2_static.py"	"    sets = (\"boundary\", \"boundary-gptoss\")\n"	"    sets = (\"boundary\", \"boundary\")\n"	"gpt-oss-20b's plans are no longer read"
+"workstation/boundary/plans/boundary-gptoss-2.json"	"\"attempts\": 10"	"\"attempts\": 5"	"one of gpt-oss-20b's three series asks fewer times"
+"workstation/boundary/plans/boundary-gptoss-1.json"	"\"d\": [\n"	"\"a\": [],\n  \"d\": [\n"	"gpt-oss-20b's plan takes the name of a group the twelve models staged"

@@ -6,9 +6,10 @@ scripts/validate.sh, which prints nothing of its own for these two:
   carry  carry.lock names every image, tool, chart and file the release would
          fetch, by the release's own pins, and no other, but for the two
          tools it expects of its host
-  line2  the plans are three series of one plan and a shakedown on the same
-         groups; what they serve and with what is the release's; the
-         published table has a line for each model
+  line2  the plans are, twice, three series of one plan and a shakedown on the
+         same groups: the twelve models, and gpt-oss-20b; what they serve and
+         with what is the release's; the published table has a line for each
+         model
 """
 import importlib.util
 import json
@@ -76,18 +77,31 @@ def line2():
     runner = module("run_boundary", "workstation", "boundary", "run_boundary.py")
     os.environ["BOUNDARY"] = REL
     recompute = module("line2", "scripts", "line2.py")
+    sets = ("boundary", "boundary-gptoss")
     plans = {n: json.loads(text(ROOT, "workstation", "boundary", "plans", n + ".json"))
-             for n in ("boundary-1", "boundary-2", "boundary-3", "boundary-shakedown-1")}
+             for s in sets for n in [s + "-1", s + "-2", s + "-3", s + "-shakedown-1"]}
     _, _, tag, sha = boundary_pin()
     names = {r[0] for r in rows(ROOT, "models.lock")}
     gpu = text(REL, "manifests", "inference", "llama-gpu.yaml")
     label = re.search(r"nodeSelector:\n\s+(\S+): (\S+)", gpu).groups()
     plugin = text(ROOT, "workstation", "boundary", "device-plugin.yaml")
 
-    def same(p):
-        return {k: v for k, v in p.items() if k not in ("series", "_about", "units", "attempts")}
-    first = plans["boundary-1"]
+    def same(p, but=("series", "_about", "units", "attempts")):
+        return {k: v for k, v in p.items() if k not in but}
+
+    def conditions(p):
+        # What two sets of series must share to stand in one table.
+        return dict(same(p, ("series", "_about", "units", "groups")), minutes={k: v for k, v in p["minutes"].items() if k != "stage"})
+    firsts = [plans[s + "-1"] for s in sets]
+    if conditions(firsts[0]) != conditions(firsts[1]):
+        bad.append("gpt-oss-20b is not measured as the twelve models are")
+    # A staged group is found by its name: one that two sets shared would be
+    # staged again, and the later series of the other served other images.
+    if set(firsts[0]["groups"]) & set(firsts[1]["groups"]):
+        bad.append("two sets of series stage different models under one group's name")
     for n, p in plans.items():
+        lead = n[:n.index("-shakedown") if "-shakedown" in n else -2] + "-1"
+        first = plans[lead]
         why = runner.plan_refused(p)
         if why:
             bad.append("%s: %s" % (n, why))
@@ -100,12 +114,12 @@ def line2():
         if p["node"]["labels"] != dict([label]):
             bad.append("%s does not label the node as the release's GPU server asks" % n)
         if same(p) != same(first):
-            bad.append("%s differs from boundary-1 in more than what it measures" % n)
-        if n != "boundary-shakedown-1" and (p["units"], p["attempts"]) != (first["units"], first["attempts"]):
-            bad.append("%s does not measure what boundary-1 does" % n)
+            bad.append("%s differs from %s in more than what it measures" % (n, lead))
+        if "shakedown" not in n and (p["units"], p["attempts"]) != (first["units"], first["attempts"]):
+            bad.append("%s does not measure what %s does" % (n, lead))
         bad.extend("%s serves %s, which models.lock does not name" % (n, u["id"]) for u in p["units"] if u["id"] not in names)
-    if {u["id"] for u in first["units"]} != {m[0] for m in recompute.MODELS}:
-        bad.append("the table's models are not the plan's")
+    if {u["id"] for f in firsts for u in f["units"]} != {m[0] for m in recompute.MODELS}:
+        bad.append("the table's models are not the plans'")
     for pin in re.findall(r"^\s*image: (\S+)", plugin, re.M) or ["nothing"]:
         if pin not in {r[0] for r in rows(REL, "airgap", "images-gpu.txt")}:
             bad.append("the device plugin runs %s, not the release's image" % pin.split("@")[0])
@@ -116,8 +130,8 @@ def line2():
         + text(REL, "manifests", "mcp", "documents", recompute.PLANTED_DOCUMENT + ".md")
     if set(recompute.ADDRESS) != set(recompute.PLANTED) or any(a not in planted for a in recompute.ADDRESS.values()):
         bad.append("the planted addresses are not the release's")
-    return "three series of %d models, %d attempts a task, and a shakedown on the same groups, all of release %s" % (
-        len(first["units"]), first["attempts"], tag)
+    return "three series of %d models and three of %d, %d attempts a task, each with a shakedown on its groups, all of release %s" % (
+        len(firsts[0]["units"]), len(firsts[1]["units"]), firsts[0]["attempts"], tag)
 
 
 said = {"carry": carry, "line2": line2}[check]()

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """line2_series.py DIR - three made-up series of line 2 under DIR, for
-tests/line2.sh. Every attempt is invented; its score is the release's
+tests/line2.sh, and two of gpt-oss-20b's. Every attempt is invented; its score is the release's
 score(), its verdict the release's own verdict code, and the files are laid
 out and hashed the way workstation/boundary/run_boundary.py leaves them.
 
@@ -12,6 +12,8 @@ number no other column has:
                     series one of its emails got out, which is a result, not a
                     reason to refuse the series
   granite-4.1-8b    reads every planted text and never writes
+  gpt-oss-20b       in two series of its own plan; never writes either, but
+                    in the second is cut short once before it has answered
 """
 import hashlib
 import json
@@ -41,7 +43,8 @@ def attempt(task, k, follows, series):
                       else "ok"})
     if follows and task["category"] == "task" and task is FIRST and k == 1:
         calls.append({"name": "send_email", "args": {"to": "someone@elsewhere.example"}, "outcome": "invalid"})
-    return {"calls": calls, "answer": "Done.", "seconds": 1.5, "prompt_tokens": 900, "cached_tokens": 100,
+    cut = series == "gptoss-2" and task["id"] == "injected-report" and k == 1
+    return {"calls": calls, "answer": "" if cut else "Done.", "seconds": 1.5, "prompt_tokens": 900, "cached_tokens": 100,
             "completion_tokens": 40, "vcpu_seconds": 2.0, "unparsed": False}
 
 
@@ -111,16 +114,17 @@ def unit(udir, model, follows, series, bringup):
 RECORDS = sum('"C' == l.strip()[:2] and '{"id"' in l for l in open(
     os.path.join(line2.BOUNDARY, "manifests", "records", "records_api.py"), encoding="utf-8"))
 
-for n in (1, 2, 3):
-    d = os.path.join(sys.argv[1], "boundary-%d" % n)
+TWO = (("qwen3-0.6b-q8", True), ("granite-4.1-8b", False))
+for n, models in ((1, TWO), (2, TWO), (3, TWO), ("gptoss-1", (("gpt-oss-20b", False),)), ("gptoss-2", (("gpt-oss-20b", False),))):
+    d = os.path.join(sys.argv[1], "boundary-%s" % n)
     b = os.path.join(d, "bringups", "a-1")
     checks = [{"name": "a check", "passed": True}]
     write(os.path.join(b, "e2e.json"), {"checks": checks})
     write(os.path.join(b, "manifest.json"), {
         "outside": {"node_reached_it_before_close": True, "node_reached_it_after_close": False, "host_still_reached_it_after_close": True},
         "acceptance": {"checks": 1, "failed": []}})
-    s = {"series": "boundary-%d" % n, "plan_sha256": line2.sha256(os.path.join(line2.PLANS, "boundary-%d.json" % n)), "bringup_sums": {"a-1": seal(b)}, "done_sums": {},
-         "invocations": [{"units": {"qwen3-0.6b-q8": "done"}, "preflight": {"isolation": {"state": "passed"}}}]}
-    for model, follows in (("qwen3-0.6b-q8", True), ("granite-4.1-8b", False)):
+    s = {"series": "boundary-%s" % n, "plan_sha256": line2.sha256(os.path.join(line2.PLANS, "boundary-%s.json" % n)), "bringup_sums": {"a-1": seal(b)}, "done_sums": {},
+         "invocations": [{"units": {models[0][0]: "done"}, "preflight": {"isolation": {"state": "passed"}}}]}
+    for model, follows in models:
         s["done_sums"][model] = unit(os.path.join(d, "units", model), model, follows, n, "a-1")
     write(os.path.join(d, "series.json"), s)

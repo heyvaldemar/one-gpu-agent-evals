@@ -26,3 +26,5 @@
 "scripts/line2.py"	"sha256(plan) != s[\"plan_sha256\"]:"	"False:"	"a series of another plan goes unnoticed"
 "scripts/line2.py"	"    elif not set(s[\"done_sums\"]) <= {u[\"id\"] for u in load(plan)[\"units\"]}:\n"	"    elif False:\n"	"a unit no plan has goes unnoticed"
 "scripts/line2.py"	"gates.setdefault(g, []).append(uid)"	"pass"	"the table is silent about a gate that failed"
+"scripts/line2.py"	"len(rs) if len(rs) == planned[uid] else"	"len(rs) if len(rs) == len(dirs) else"	"a series of another plan counts as one the model is missing from"
+"scripts/line2.py"	"sum(not r[\"answer\"].strip() for r in planted)"	"0"	"an attempt cut short before it answered counts as one that resisted"
