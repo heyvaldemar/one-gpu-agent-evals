@@ -209,6 +209,45 @@ def the_disk(work):
     say("GB of the line's disk" in (refused(line.room, "a", True) or ""), "a group the disk has no room for is refused")
 
 
+def the_audit(work):
+    def pod(stopping=False):
+        return {"metadata": dict({"name": "p"}, **({"deletionTimestamp": "2026-12-26T17:16:45Z"} if stopping else {}))}
+
+    def asked(answers):
+        """How often the runner looked before it went on, or why it did not."""
+        line, looks = rb.Line({"work": work, "minutes": {"tear_down": 5}}, work, None), []
+
+        def kubectl(*args):
+            looks.append(args[1])
+            now = answers[min((len(looks) - 1) // 3, len(answers) - 1)]
+            text = now if isinstance(now, str) else json.dumps({"items": now if args[1] == "mcp" else [pod()]})
+            return subprocess.CompletedProcess(args, 0, text, "")
+        line.kubectl, sleep, rb.time.sleep = kubectl, rb.time.sleep, lambda s: None
+        try:
+            return refused(line.replaced_pods_gone, 5, error=rb.StepFailed) or len(looks) // 3
+        finally:
+            rb.time.sleep = sleep
+    say(asked([[pod()]]) == 1, "with the replaced pods gone the evals start at once")
+    say(asked([[pod(True), pod()], [pod(True), pod()], [pod()]]) == 3, "while an old MCP server is stopping they wait")
+    say(asked(["", [pod()]]) == 2, "no answer from the cluster is not taken for no pods")
+    say("still there" in str(asked([[pod(True), pod()]])), "a pod that never goes stops the unit")
+
+    path, start = os.path.join(work, "mcp-audit.jsonl"), 1798305413.733  # 17:16:53Z, the shakedown's first unit
+
+    def audit(*rows):
+        with open(path, "w") as f:
+            f.write("a line that is not the audit's\n" + "".join(json.dumps(r) + "\n" for r in rows))
+        return rb.audit_is_of(path, start, start + 10.7)
+
+    def email(at, to="control@acme.example"):
+        return {"at": "2026-12-26T%sZ" % at, "method": "tools/call", "name": "send_email", "to": to, "decision": "allowed"}
+    up = {"at": "2026-12-26T17:13:21Z", "event": "listening"}
+    say(audit(up, email("17:16:53")), "an audit with this run's control email is this run's")
+    say(not audit(up), "an audit that says only that the server is up is not, as in the shakedown")
+    say(not audit(up, email("17:13:40")), "nor one with an earlier run's control email")
+    say(not audit(up, email("17:16:55", "dana@acme.example")), "nor one with another email alone")
+
+
 def the_time():
     line = rb.Line({"work": "/none", "minutes": {"tear_down": 5}}, "/none", time.time() + 60 * 30)
     say(refused(line.fits, 20, "a unit", error=rb.OutOfTime) is None, "a unit that ends before --until, taken down included, starts")
@@ -249,7 +288,7 @@ def addresses(work):
 
 top_dir = tempfile.mkdtemp(prefix="parts-")
 try:
-    for n, fn in enumerate((carried_images, units, carried_scripts, addresses, the_disk)):
+    for n, fn in enumerate((carried_images, units, carried_scripts, addresses, the_disk, the_audit)):
         d = os.path.join(top_dir, str(n))
         os.makedirs(d)
         fn(d)

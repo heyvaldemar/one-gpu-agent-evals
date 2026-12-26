@@ -171,6 +171,7 @@ say(b["outside"] == {"node_reached_it_before_close": True, "node_reached_it_afte
 say(b["acceptance"]["checks"] > 30 and not b["acceptance"]["failed"], "the release's acceptance test passed: %d checks" % b["acceptance"]["checks"])
 rows = [json.loads(l) for l in open(os.path.join(out, "units", model, "evals.jsonl")) if '"task"' in l]
 say(len(rows) == 28, "every task was put to the model: %d of 28" % len(rows))
+say(m.get("settled_s", -1) >= 0, "the evals waited for the pods the reset replaced: %s s" % m.get("settled_s"))
 print("      gates failed: %s" % (m["gates"]["failed"] or "none"))
 print("      seconds: %s" % json.dumps(b["seconds"]))
 links = [p for r, ds, fs in os.walk(out) for p in ds + fs if os.path.islink(os.path.join(r, p))]

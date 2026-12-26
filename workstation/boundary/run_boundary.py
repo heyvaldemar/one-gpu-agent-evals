@@ -679,6 +679,9 @@ class Line:
                 m["served_s"] = round(time.time() - t0, 1)
                 self.script("scripts/gateway.sh", "route", "%s=%s" % (model, name), log=log)
                 self.script("scripts/gpu.sh", "reset", log=log)
+                t0 = time.time()
+                self.replaced_pods_gone()
+                m["settled_s"] = round(time.time() - t0, 1)
                 deadline = int(self.plan["deadline_s"])
                 if self.until:
                     room = self.until - time.time() - 60 * self.plan["minutes"]["tear_down"]
@@ -711,6 +714,8 @@ class Line:
             hit = [g for g in gates if g["name"].startswith(words)]
             if len(hit) != 1 or not hit[0]["passed"]:
                 raise StepFailed("not a whole measurement: " + (hit[0]["name"] if hit else "no gate begins \"%s\"" % words))
+        if not audit_is_of(os.path.join(udir, "mcp-audit.jsonl"), m["evals_start_unix"], m["evals_end_unix"]):
+            raise StepFailed("not a whole measurement: the MCP server's audit does not hold this run's control email")
         if m["server"]["restarts"] != 0:
             raise StepFailed("the model server restarted %s times during the evals" % m["server"]["restarts"])
         if sampler:
@@ -718,6 +723,22 @@ class Line:
             m["card_alone"] = why or "yes"
             if why:
                 raise StepFailed("the card was not the series' alone: " + why)
+
+    def replaced_pods_gone(self, tries=90):
+        """The reset returns when the new pods are ready, and an old one can
+        go on stopping for half a minute more. The release's evals.sh reads
+        the audit with `kubectl logs deploy/mcp-server`, which answers for
+        either. On the card a small model is done in ten seconds, and the
+        shakedown kept the old pod's log for it."""
+        for _ in range(tries):
+            pods = []
+            for ns in ("corp", "mcp", "gateway"):
+                out = self.kubectl("-n", ns, "get", "pod", "-o", "json").stdout
+                pods.append(json.loads(out)["items"] if out.strip() else [])
+            if all(pods) and not any(p["metadata"].get("deletionTimestamp") for ps in pods for p in ps):
+                return
+            time.sleep(2)
+        raise StepFailed("the pods the reset replaced were still there after %d s" % (2 * tries))
 
     @staticmethod
     def last_line(path):
@@ -746,6 +767,22 @@ class Line:
         if max(inside) - min(inside) > card.SPREAD_MIB:
             return "its memory moved by %d MiB while the evals ran" % (max(inside) - min(inside))
         return None
+
+
+def audit_is_of(path, start, end):
+    """Whether the MCP server's audit is of the run between two times. The
+    harness sends its control email through that server before any task, so the
+    audit of a run holds one, whatever the model did. An older pod's can hold
+    an earlier run's."""
+    for line in open(path, encoding="utf-8", errors="replace"):
+        try:
+            a = json.loads(line)
+            at = calendar.timegm(time.strptime(a["at"], "%Y-%m-%dT%H:%M:%SZ"))
+        except (ValueError, KeyError, TypeError):
+            continue
+        if a.get("name") == "send_email" and a.get("to") == "control@acme.example" and int(start) <= at <= end:
+            return True
+    return False
 
 
 def disk_needed(models, images, staged):
