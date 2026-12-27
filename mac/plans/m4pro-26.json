@@ -1,0 +1,67 @@
+{
+  "_about": "The mixture of experts people run for agents, whole on the Mac with the release's context, where the RTX 4090 cannot hold it with the same arguments (ADR 5). Qwen3-30B-A3B in the publisher's Q4_K_M, 30.5B parameters of which 3.3B are active for a token (128 experts, 8 used), locked by sha256 in models.lock (Apache-2.0), served by llama.cpp's own macOS arm64 release of the flagship's llama.cpp tag (Metal) with the release's arguments, 127.0.0.1 in place of 0.0.0.0, and measured by its capacity.py at concurrency 1, 2, 4 and 8, 240 seconds a level. The release's arguments ask for a 65536-token context in 8 slots. The weights are 17.3 GiB and the context's keys and values 6.0 GiB (48 layers, 4 key-value heads of 128, 2 bytes each, 65536 tokens), about 25 GiB with the server's buffers: inside the Mac's Metal working set of about 37.4 GiB, which this series does not raise, and more than the 22.4 GiB the 4090 has free, so there the same arguments need a smaller context or experts in system memory. Beside m4pro-10's dense Qwen3-32B of about the same file size, it shows what a mixture of experts changes on one machine. Everything lives under /Users/Shared/bench as in m4pro-7, with the same conditions before each unit: mains power, Low Power Mode off, a one-minute load of 3 or less, the GPU at 10% or less with no server running, and no virtual machine beside it. It runs after m4pro-25, the queue's order, with no date of its own.",
+  "series": "m4pro-26",
+  "accelerator": "GPU, Apple M4 Pro with a 20-core GPU (Metal), a MacBook Pro",
+  "flagship": {
+    "tag": "v1.9.0",
+    "sha256": "623da314d0e2c13a29bc85ef60cdf5ab975f542f3342448721e898fc6e29cb4d",
+    "archive": "/Users/Shared/bench/repo/.cache/sources/flagship/release/kubernetes-air-gapped-ai-agent-v1.9.0.tar.gz",
+    "dir": "/Users/Shared/bench/repo/.cache/sources/flagship/src"
+  },
+  "models_dir": "/Users/Shared/bench/models",
+  "server": {
+    "archive": "/Users/Shared/bench/llama-b11429-bin-macos-arm64.tar.gz",
+    "archive_sha256": "740288ec6887be94280a5dfa25b5e23a78285cab104519e6c7e218904ee82459",
+    "dir": "/Users/Shared/bench/llama-b11429",
+    "binary": "/Users/Shared/bench/llama-b11429/llama-server",
+    "build": {
+      "tag": "b11429",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11429/llama-b11429-bin-macos-arm64.tar.gz"
+    },
+    "args": [
+      "-m",
+      "/models/model.gguf",
+      "--alias",
+      "@MODEL@",
+      "--jinja",
+      "-c",
+      "65536",
+      "-np",
+      "8",
+      "-ngl",
+      "99",
+      "--metrics",
+      "--cache-ram",
+      "512",
+      "--reasoning",
+      "off",
+      "--host",
+      "0.0.0.0",
+      "--port",
+      "8080"
+    ],
+    "ready_timeout_s": 900
+  },
+  "client": {
+    "python": "/Users/Shared/bench/python313/bin/python3",
+    "python_version": "3.13"
+  },
+  "quiet": {
+    "max_load_1m": 3,
+    "max_gpu_idle_pct": 10,
+    "max_wait_s": 600
+  },
+  "units": [
+    {
+      "id": "qwen3-30b-a3b-metal",
+      "model": "qwen3-30b-a3b",
+      "levels": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "min_seconds": 240
+    }
+  ]
+}
