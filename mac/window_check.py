@@ -16,9 +16,11 @@ from m4pro-7 on) and a done marker, the top level (the highest concurrency)
 gives two values: calls_per_min and out_tokens_per_s. The values of series in
 place 1 are the first; those of series in place 2 or more are the later ones.
 For a unit id with at least two first values, with m their median and s their
-spread (highest less lowest), a later value v fails when m - v > s: worse than
-the first series' median by more than the first series differ among
-themselves. A higher v never fails. A unit id with fewer than two first values
+spread (highest less lowest) and s the larger of that spread and 1 % of m, a
+later value v fails when m - v > s: worse than the first series' median by
+more than the first series differ among themselves, and by more than 1 %, so
+that first series agreeing to a tenth of a token a second do not fail a later
+one on noise. A higher v never fails. A unit id with fewer than two first values
 is too little to judge, and is reported, not failed. This is the test that
 opened the second window in ADR 5: its figures had to stay inside the morning
 series' spread.
@@ -122,11 +124,18 @@ def main(argv):
             continue
         vals = [x for _, x in firsts]
         m = statistics.median(vals)
-        s = max(vals) - min(vals)
+        spread = max(vals) - min(vals)
+        # Two or three first series can agree to a tenth of a token a second;
+        # a threshold of their spread alone would then fail a later series on
+        # noise, and the failed value stays in the results. So the threshold
+        # is their spread or 1 % of their median, whichever is larger: the
+        # second window sat within 0.5 % of the morning (ADR 5).
+        s = max(spread, 0.01 * m)
         worse = m - v > s
         failed |= worse
-        print("%s  %s; the first series' median %s, their spread %s (%s)"
-              % ("FAIL" if worse else "PASS", what, round(m, 2), round(s, 2), ", ".join(n for n, _ in firsts)))
+        print("%s  %s; the first series' median %s, their spread %s and 1 %% of the median %s, so a threshold of %s (%s)"
+              % ("FAIL" if worse else "PASS", what, round(m, 2), round(spread, 2), round(0.01 * m, 2), round(s, 2),
+                 ", ".join(n for n, _ in firsts)))
     if not later:
         print("no series after the first in a window yet: nothing to judge")
     return 1 if failed else 0

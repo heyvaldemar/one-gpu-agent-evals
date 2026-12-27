@@ -65,10 +65,24 @@ DATE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 UNIT = re.compile(r"[a-z0-9][a-z0-9.-]{0,63}")
 
 
+def queue_first(plans, name):
+    """The plan says "queue_first": true. A plan that cannot be read says
+    nothing here; pick names it as bad in its turn."""
+    try:
+        with open(os.path.join(plans, name + ".json"), encoding="utf-8") as f:
+            return json.load(f).get("queue_first") is True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def queue(plans):
-    """The plans in the order of their number."""
+    """The plans in the order of their number, those that say
+    "queue_first": true before all others (in the order of their number
+    among themselves): a series that answers a question with a date, such as
+    line 2's on Metal and CUDA, opens the morning window, while the rest fill
+    the time after it."""
     found = [(int(m.group(1)), f[:-5]) for f in os.listdir(plans) for m in [NAME.match(f)] if m]
-    return [name for _, name in sorted(found)]
+    return [name for _, name in sorted(found, key=lambda x: (not queue_first(plans, x[1]), x[0]))]
 
 
 def done(plan, series_root, name):
@@ -158,7 +172,15 @@ def length(plan):
     each other within 0.3 to 1.5 minutes, and the preflight to the first unit
     took about 30 seconds. This gives 20 minutes a unit, so it errs on the
     safe side by about 3 minutes a unit: a series it lets start ends before
-    the window does."""
+    the window does.
+
+    A plan whose series is measured by attempts, not by levels held for a
+    time (line 2's), says how long it takes in "planned_seconds", a whole
+    number of seconds above zero, and that is its length: the levels would
+    give it three minutes and let it start at the end of a window."""
+    planned = plan.get("planned_seconds")
+    if isinstance(planned, int) and not isinstance(planned, bool) and planned > 0:
+        return planned
     total = 60
     for u in plan.get("units") or []:
         total += len(u.get("levels") or []) * (float(u.get("min_seconds", 30)) + 30) + 120

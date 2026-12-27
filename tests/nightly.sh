@@ -150,7 +150,13 @@ ok = [m.length({"units": [four]}) == 1260,
       m.fits("2026-12-09T09:39:01", "1260", "9")[0] is False,
       m.fits("2026-12-09T14:39:00", "1260", "14")[0] is True,
       m.fits("2026-12-09T14:40", "1260", "14")[0] is False,
-      m.fits("2026-12-09T09:40", "", "9") is None]
+      m.fits("2026-12-09T09:40", "", "9") is None,
+      # A plan measured by attempts says its own length; anything else in
+      # the field leaves the levels' formula.
+      m.length({"planned_seconds": 10800, "units": [four]}) == 10800,
+      m.length({"planned_seconds": True, "units": [four]}) == 1260,
+      m.length({"planned_seconds": 0, "units": [four]}) == 1260,
+      m.length({"planned_seconds": "10800", "units": [four]}) == 1260]
 print(ok, file=sys.stderr)
 sys.exit(0 if all(ok) else 1)
 PY
@@ -158,6 +164,29 @@ then
   pass "a series' planned length is 60 s and, a unit, (min_seconds + 30) a level and 120 s; it fits when it ends by the window's end"
 else
   fail "the planned length or the fit inside a window is computed wrong"
+fi
+
+# "queue_first": true puts a plan before every plan without it, in the order
+# of their numbers among themselves; pick then runs it first.
+if python3 -I - "$ROOT/mac/nightly.py" "$work/qf" <<'PY'
+import importlib.util, json, os, sys
+spec = importlib.util.spec_from_file_location("nightly", sys.argv[1])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+plans, series = os.path.join(sys.argv[2], "plans"), os.path.join(sys.argv[2], "series")
+os.makedirs(plans); os.makedirs(series)
+for n, extra in ((1, {}), (2, {}), (9, {"queue_first": True}), (12, {"queue_first": True}), (14, {"queue_first": "yes"})):
+    p = {"series": "m4pro-%d" % n, "units": [{"id": "u%d" % n}]}
+    p.update(extra)
+    json.dump(p, open(os.path.join(plans, "m4pro-%d.json" % n), "w"))
+ok = [m.queue(plans) == ["m4pro-9", "m4pro-12", "m4pro-1", "m4pro-2", "m4pro-14"],
+      m.pick(plans, series, "2026-12-29") == ["run", "m4pro-9", "4"]]
+print(ok, file=sys.stderr)
+sys.exit(0 if all(ok) else 1)
+PY
+then
+  pass "a plan that says queue_first runs before the others, by number among themselves; only true counts"
+else
+  fail "queue_first does not put a plan first in the queue, or a value other than true does"
 fi
 
 # mac/window_check.py on a made-up results tree. m4pro-80, -82 and -83 open
@@ -215,6 +244,42 @@ if [ "$(grep -c '^SKIP  y ' <<<"$wc_pass")" = 2 ] && grep -q '^SKIP  y out_token
   pass "window_check: a unit with fewer than two first series is skipped, not failed; 30-second levels, units not done and starts outside the windows are left out"
 else
   fail "window_check judges a unit on one first series, or reads 30-second levels, a unit not done or a series started by hand"
+fi
+
+# First series that agree to a tenth (200.0, 200.1, 200.0 tokens a second):
+# noise of 0.3 % in a later one passes, a drop of 3 % fails. The threshold is
+# their spread or 1 % of their median, whichever is larger.
+wc_tight() {
+python3 -I - "$1" "$2" <<'PY'
+import json, os, sys
+root, later = sys.argv[1], float(sys.argv[2])
+def unit(series, started, top):
+    d = os.path.join(root, series, "units", "n")
+    os.makedirs(d, exist_ok=True)
+    json.dump({"started": started}, open(os.path.join(d, "manifest.json"), "w"))
+    json.dump({"levels": [{"concurrency": 8, "calls_per_min": top, "out_tokens_per_s": top}], "min_seconds": 240.0},
+              open(os.path.join(d, "capacity.json"), "w"))
+    open(os.path.join(d, "done"), "w").close()
+unit("m4pro-70", "2026-12-14T06:05:30Z", 200.0)
+unit("m4pro-71", "2026-12-15T06:05:30Z", 200.1)
+unit("m4pro-72", "2026-12-16T06:05:30Z", 200.0)
+unit("m4pro-73", "2026-12-16T07:00:00Z", later)
+PY
+}
+wc_tight "$work/wc-noise" 199.4
+wc_tight "$work/wc-drop" 194.0
+wc_noise="$(python3 -I "$ROOT/mac/window_check.py" "$work/wc-noise")"; wc_noise_rc=$?
+wc_drop="$(python3 -I "$ROOT/mac/window_check.py" "$work/wc-drop")"; wc_drop_rc=$?
+if [ "$wc_noise_rc" = 0 ] && [ "$(grep -c '^PASS  n ' <<<"$wc_noise")" = 2 ] \
+   && grep -q 'their spread 0.1 and 1 % of the median 2.0, so a threshold of 2.0 ' <<<"$wc_noise"; then
+  pass "window_check: noise of 0.3 % below first series that agree to a tenth passes (threshold 1 % of the median)"
+else
+  fail "window_check fails a later series on 0.3 % of noise (exit $wc_noise_rc): $wc_noise"
+fi
+if [ "$wc_drop_rc" = 1 ] && [ "$(grep -c '^FAIL  n ' <<<"$wc_drop")" = 2 ]; then
+  pass "window_check: a drop of 3 % below the first series fails, exit 1"
+else
+  fail "window_check passes a later series 3 % below the first series (exit $wc_drop_rc): $wc_drop"
 fi
 
 # A made-up bench: the job's own files, made-up plans of one unit each, 21
@@ -411,7 +476,7 @@ PY
 bad_tree 90
 at 2026-12-10T06:05; rc=$?
 if [ "$rc" = 0 ] && [ "$(calls)" = 10 ] && [ "$(lastcalls 1)" = "m4pro-8 " ] && [ "$(field action)" = held ] && [ "$(field plan)" = m4pro-9 ] \
-   && [ "$(field one_series_a_window)" = window_check ] && field detail | grep -q '^one series a window is back: mac/window_check.py exit 1' \
+   && [ "$(field one_series_a_window)" = window_check ] && field detail | grep -q '^one series a window is back: mac/window_check.py exit 1, .*: q out_tokens_per_s in m4pro-92 ' \
    && [ "$(cat "$bench/state/window-done" 2>/dev/null)" = "2026-12-10 1" ] && grep -q 'FAIL  q out_tokens_per_s in m4pro-92' "$bench"/logs/nightly-2026-12.log; then
   pass "window_check's exit 1 starts nothing after the first series, closes the window, and the log and status say one series a window is back"
 else

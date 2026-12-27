@@ -165,13 +165,18 @@ while :; do
     fi
     # And only while the series after the first hold up against those that
     # opened their windows; otherwise one series a window again.
-    if "$PY" -I "$REPO/mac/window_check.py" "$RESULTS/series"; then
+    checked="$("$PY" -I "$REPO/mac/window_check.py" "$RESULTS/series")"
+    check_rc=$?
+    printf '%s\n' "$checked"
+    if [ "$check_rc" = 0 ]; then
       if [ -e "$held" ]; then rm -f "$held"; say "mac/window_check.py passes again: windows are filled again"; fi
     else
-      check_rc=$?
       [ -e "$held" ] || echo "$mark" >"$held"
       action=held
-      extra="one series a window is back: mac/window_check.py exit $check_rc, a later series below the first series' spread"
+      # The status names the unit and its numbers, so the day it happens
+      # can be read without the Mac's log.
+      worst="$(grep -m1 '^FAIL  ' <<<"$checked" | cut -c7- | cut -c1-400)"
+      extra="one series a window is back: mac/window_check.py exit $check_rc, a later series below the first series' median by more than the threshold: ${worst:-no FAIL line}"
       say "$name is not started: $extra; it stays so until the check passes"
       echo "$mark" >"$window"; push_status || status_ok=0; break
     fi
