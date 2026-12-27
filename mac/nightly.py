@@ -6,12 +6,21 @@
         SERIES   series/ in the results clone, what has been pushed
         TODAY    the UTC date, YYYY-MM-DD
     prints one line:
-        run NAME LEFT       the first plan not yet done whole, due today;
-                            LEFT plans after it are not yet done
-        wait NAME DATE      the first plan not yet done is not due before DATE,
-                            or its units are a plan's measured TODAY
+        run NAME LEFT       the first plan not yet done whole that may run
+                            today; LEFT plans after it are not yet done
+        wait NAME DATE      no plan not yet done may run today: NAME is the
+                            one that may run first, on DATE
         empty               every plan is done
         bad NAME WHY        a plan that cannot be run as it is
+
+    nightly.py length PLAN
+        prints the seconds a series of PLAN is planned to take, for the
+        window's fit check (see length below)
+
+    nightly.py fits NOW SECONDS LAST
+        exit 0 when NOW (UTC, YYYY-MM-DDTHH:MM[:SS]) plus SECONDS ends by
+        (LAST+1):00 UTC of NOW's day, the end of a window whose last starting
+        hour is LAST, else 1; prints the planned end and the window's end
 
     nightly.py inside NOW DAY FIRST LAST
         exit 0 when NOW (UTC, YYYY-MM-DDTHH:MM) falls on one of the ISO
@@ -33,11 +42,19 @@ With two windows a day, a plan whose units are another plan's unit for unit
 (a repeat) also waits while that plan has a unit that started TODAY, so the
 series of one plan are never measured on the same day.
 
+A plan that must wait (its not_before ahead, or its twin started today) is
+passed over, and the first later plan that may run today is taken: a window
+filled with series back to back would otherwise stall behind a repeat whose
+twin it measured an hour before. Only when no plan not yet done may run today
+is the answer wait, with the earliest date one of them may run. A plan that
+cannot be run as it is still stops the queue where it stands.
+
 Nothing here changes a plan, writes one, or reads anything but the plans and
 the results' done markers.
 """
 import datetime
 import json
+import math
 import os
 import re
 import sys
@@ -88,6 +105,8 @@ def pick(plans, series_root, today):
     if not is_date(today):
         return ["bad", "-", "today is not a date"]
     names = queue(plans)
+    tomorrow = (datetime.date.fromisoformat(today) + datetime.timedelta(days=1)).isoformat()
+    waits = []
     for i, name in enumerate(names):
         try:
             plan = json.load(open(os.path.join(plans, name + ".json"), encoding="utf-8"))
@@ -104,20 +123,66 @@ def pick(plans, series_root, today):
         nb = plan.get("not_before", "")
         if nb and not is_date(nb):
             return ["bad", name, "not_before is not a date"]
+        # A plan that must wait is passed over for the next that may run.
         if nb and today < nb:
-            return ["wait", name, nb]
+            waits.append((nb, i, name))
+            continue
+        twin_today = False
         for other in names:
             if other == name:
                 continue
             o = json.load(open(os.path.join(plans, other + ".json"), encoding="utf-8"))
             if o.get("units") == plan.get("units") and started_on(series_root, other, o, today):
-                tomorrow = (datetime.date.fromisoformat(today) + datetime.timedelta(days=1)).isoformat()
-                return ["wait", name, tomorrow]
+                twin_today = True
+        if twin_today:
+            waits.append((tomorrow, i, name))
+            continue
         left = sum(1 for later in names[i + 1:]
                    if not done(json.load(open(os.path.join(plans, later + ".json"), encoding="utf-8")),
                                series_root, later))
         return ["run", name, str(left)]
+    if waits:
+        first_day, _, name = min(waits)
+        return ["wait", name, first_day]
     return ["empty"]
+
+
+def length(plan):
+    """The seconds a series of PLAN is planned to take, from its start to its
+    end: 60 for the preflight, and for each unit (min_seconds + 30) for each
+    of its levels and 120 for loading the model and closing the unit.
+    min_seconds defaults to 30, as in mac/run_series.py.
+
+    Measured for calibration on the 240-second levels, four levels a unit:
+    a unit took 16.1 to 17.3 minutes from its start to its end, units follow
+    each other within 0.3 to 1.5 minutes, and the preflight to the first unit
+    took about 30 seconds. This gives 20 minutes a unit, so it errs on the
+    safe side by about 3 minutes a unit: a series it lets start ends before
+    the window does."""
+    total = 60
+    for u in plan.get("units") or []:
+        total += len(u.get("levels") or []) * (float(u.get("min_seconds", 30)) + 30) + 120
+    return int(math.ceil(total))
+
+
+def when(s):
+    for f in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M"):
+        try:
+            return datetime.datetime.strptime(s, f)
+        except ValueError:
+            pass
+    return None
+
+
+def fits(now, seconds, last):
+    """NOW plus SECONDS ends by (LAST+1):00 of NOW's day: [fits, the planned
+    end, the window's end], or None when an argument is not what it should be."""
+    t = when(now)
+    if t is None or not seconds.isdigit() or not last.isdigit():
+        return None
+    end = t + datetime.timedelta(seconds=int(seconds))
+    close = datetime.datetime(t.year, t.month, t.day) + datetime.timedelta(hours=int(last) + 1)
+    return [end <= close, end, close]
 
 
 def inside(now, day, first, last):
@@ -154,6 +219,17 @@ def main(argv):
     if len(argv) == 4 and argv[0] == "pick":
         print(" ".join(pick(argv[1], argv[2], argv[3])))
         return 0
+    if len(argv) == 2 and argv[0] == "length":
+        print(length(json.load(open(argv[1], encoding="utf-8"))))
+        return 0
+    if len(argv) == 4 and argv[0] == "fits":
+        got = fits(*argv[1:])
+        if got is None:
+            print("fits takes NOW (YYYY-MM-DDTHH:MM[:SS]), SECONDS and LAST as digits")
+            return 1
+        print("planned to end %sZ, the window ends %sZ" % (got[1].strftime("%Y-%m-%dT%H:%M:%S"),
+                                                         got[2].strftime("%Y-%m-%dT%H:%M")))
+        return 0 if got[0] else 1
     if len(argv) == 5 and argv[0] == "inside":
         return 0 if inside(*argv[1:]) else 1
     if len(argv) >= 2 and argv[0] == "status":
