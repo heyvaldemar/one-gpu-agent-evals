@@ -53,4 +53,5 @@
 "mac/trials/metal-cuda.json"	"\"8192\""	"\"4096\""	"the trial's server is not the series'"
 "mac/plans/m4pro-36.json"	"  \"trial\": \"mac/trials/metal-cuda.json\",\n"	""	"a series on the Mac starts without a trial"
 "workstation/plans/metal-cuda-qwen-1.json"	",\n      \"power_limit_w\": 450"	""	"the workstation would pass over the unit, for its limit is not the host's"
-"mac/plans/m4pro-35.json"	"\"planned_seconds\": 10700,"	"\"planned_seconds\": 9000,"	"a unit may take longer than the plan says"
+"mac/plans/m4pro-35.json"	"\"planned_seconds\": 10400,"	"\"planned_seconds\": 9000,"	"a unit may take longer than the plan says"
+"mac/plans/m4pro-35.json"	"\"planned_seconds\": 10400,"	"\"planned_seconds\": 14400,"	"no window on the Mac holds the series"

@@ -81,7 +81,7 @@
     "max_gpu_idle_pct": 10,
     "max_wait_s": 600
   },
-  "planned_seconds": 10700,
+  "planned_seconds": 10400,
   "queue_first": true,
   "trial": "mac/trials/metal-cuda.json",
   "units": [

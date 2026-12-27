@@ -17,7 +17,10 @@
 # start returns at once and writes nothing, so a start launchd makes up for
 # on waking does nothing. The Mac is its owner's working machine by day, so
 # also:
-#   - the first series of a window may start in any hour of it. After a
+#   - the first series of a window may start in any hour of it, unless its
+#     plan says how long it takes (planned_seconds): such a plan runs only if
+#     it ends by the window's end, in any place, and is passed over for the
+#     next one when it does not. After a
 #     series ends whole (exit 0, and pick no longer offers it) the job pauses
 #     COOL_MIN minutes (5 by default), picks again, and starts the next plan
 #     only if its planned length (mac/nightly.py length) ends by the window's
@@ -146,10 +149,15 @@ status_ok=1
 while :; do
   rc=""
   place=$((count + 1))
-  read -r action name extra <<<"$("$PY" -I "$REPO/mac/nightly.py" pick "$REPO/mac/plans" "$RESULTS/series" "$today")"
+  # One time for this pick and for the one that asks, after the series, if it
+  # is whole: the same plans are passed over in both.
+  picked="$(clock)"
+  read -r action name extra <<<"$("$PY" -I "$REPO/mac/nightly.py" pick "$REPO/mac/plans" "$RESULTS/series" "$today" "$picked" "$last")"
   case "$action" in
     run) ;;
     wait) say "next plan $name is not due before $extra: nothing more in this window"; echo "$mark" >"$window" ;;
+    full) say "$name takes $extra s and does not end in this window, and no other plan may run: nothing more in this window"
+      extra="$extra s"; echo "$mark" >"$window" ;;
     empty) say "every plan is done: nothing more in this window, the queue needs a plan"; echo "$mark" >"$window" ;;
     *) say "cannot pick a plan ($action $name): nothing more in this window"; action=bad; echo "$mark" >"$window" ;;
   esac
@@ -200,7 +208,7 @@ while :; do
   # Mac never grew quiet is not a failure to it. The series counts only
   # when the queue no longer offers this plan, so the next hour tries the
   # units still missing.
-  read -r again aname _ <<<"$("$PY" -I "$REPO/mac/nightly.py" pick "$REPO/mac/plans" "$RESULTS/series" "$today")"
+  read -r again aname _ <<<"$("$PY" -I "$REPO/mac/nightly.py" pick "$REPO/mac/plans" "$RESULTS/series" "$today" "$picked" "$last")"
   if [ "$again" = run ] && [ "$aname" = "$name" ]; then
     action=incomplete; say "$name is not whole after exit 0: the next hour of the window tries again"
     push_status || status_ok=0; break

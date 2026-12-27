@@ -13,6 +13,9 @@
 #   - a plan that must wait (not_before ahead, or a repeat whose plan started
 #     a unit the same day) is passed over for the first later plan that may
 #     run; wait comes only when none may, with the earliest date;
+#   - a plan that says its own length (planned_seconds) runs only if it ends
+#     by the window's end, the window's first series included; it is passed
+#     over for the next plan, and a next plan left incomplete still reads so;
 #   - a series' planned length is 60 s plus, a unit, (min_seconds + 30) a
 #     level and 120 s, and a series fits when it ends by the window's end;
 #   - outside the windows (Wednesday, starts 06:00 to 09:59 and 11:00 to
@@ -94,7 +97,7 @@ ok.append(m.pick(plans, series, "2026-12-14")[:2] == ["bad", "m4pro-11"])
 plan(11, units=[])
 ok.append(m.pick(plans, series, "2026-12-14") == ["run", "m4pro-11", "0"])
 # The real queue reads as one: every plan in mac/plans can be picked.
-ok.append(m.pick(sys.argv[3], os.path.join(base, "none"), "2026-12-14") == ["run", "m4pro-1", str(len(m.queue(sys.argv[3])) - 1)])
+ok.append(m.pick(sys.argv[3], os.path.join(base, "none"), "2026-12-14") == ["run", m.queue(sys.argv[3])[0], str(len(m.queue(sys.argv[3])) - 1)])
 print(ok, file=sys.stderr)
 sys.exit(0 if all(ok) else 1)
 PY
@@ -187,6 +190,42 @@ then
   pass "a plan that says queue_first runs before the others, by number among themselves; only true counts"
 else
   fail "queue_first does not put a plan first in the queue, or a value other than true does"
+fi
+
+# A plan that says its own length is held to the window's end by pick itself.
+if python3 -I - "$ROOT/mac/nightly.py" "$work/ql" <<'PY'
+import importlib.util, json, os, sys
+spec = importlib.util.spec_from_file_location("nightly", sys.argv[1])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+plans, series = os.path.join(sys.argv[2], "plans"), os.path.join(sys.argv[2], "series")
+os.makedirs(plans); os.makedirs(series)
+def plan(n, **kw):
+    json.dump(dict({"series": "m4pro-%d" % n, "units": [{"id": "u%d" % n}]}, **kw),
+              open(os.path.join(plans, "m4pro-%d.json" % n), "w"))
+plan(1)
+plan(9, queue_first=True, planned_seconds=10700)
+day = "2026-12-29"
+def pick(t, last="9"): return m.pick(plans, series, day, day + "T" + t, last)
+# 10700 s is 2:58:20: to the second it ends at 10:00 from 07:01:40.
+ok = [pick("06:05:00") == ["run", "m4pro-9", "1"],
+      pick("07:01:40") == ["run", "m4pro-9", "1"],
+      pick("07:01:41") == ["run", "m4pro-1", "0"],
+      pick("11:05:00", "14") == ["run", "m4pro-9", "1"],
+      # A plan that does not say its length may open a window at any hour.
+      pick("09:59:00") == ["run", "m4pro-1", "0"],
+      # With no time given, nothing is held to one.
+      m.pick(plans, series, day) == ["run", "m4pro-9", "1"],
+      pick("late")[0] == "bad", pick("06:05:00", "")[0] == "bad"]
+plan(1, not_before="2027-01-05")
+ok += [pick("08:05:00") == ["full", "m4pro-9", "10700"],
+       pick("06:05:00") == ["run", "m4pro-9", "1"]]
+print(ok, file=sys.stderr)
+sys.exit(0 if all(ok) else 1)
+PY
+then
+  pass "a plan that says its own length runs only if it ends by the window's end, and is passed over for the next one when it does not"
+else
+  fail "a plan that says its own length starts where the window cannot hold it, or one that fits is passed over"
 fi
 
 # mac/window_check.py on a made-up results tree. m4pro-80, -82 and -83 open
@@ -498,6 +537,43 @@ if [ "$rc" = 0 ] && [ "$(calls)" = 13 ] && [ "$(lastcalls 2)" = "m4pro-10 m4pro-
 else
   fail "the window stays at one series after window_check passes, or a plan ran before its not_before (exit $rc)"
 fi
+
+# The window's first series, planned at 2:58:20 and first in the queue. At
+# 08:05 it cannot end by 10:00: m4pro-20 opens the window in its place, and
+# when that leaves a unit undone it is called incomplete, not whole. In the
+# second window m4pro-21 fits and opens it.
+moved="$work/moved"
+cp -R "$bench/repo" "$moved" && repo0="$bench/repo"
+printf '{"series": "m4pro-21", "queue_first": true, "planned_seconds": 10700, "units": [{"id": "a", "model": "long"}]}\n' >"$moved/mac/plans/m4pro-21.json"
+printf '{"series": "m4pro-20", "units": [{"id": "a", "model": "short", "levels": [1, 2, 4, 8], "min_seconds": 240}]}\n' >"$moved/mac/plans/m4pro-20.json"
+mv "$repo0" "$work/kept" && mv "$moved" "$repo0"
+n0="$(calls)"
+echo skip >"$work/stub-rc"
+at 2026-12-14T08:05; rc=$?
+if [ "$rc" = 0 ] && [ "$(calls)" = "$((n0 + 1))" ] && [ "$(lastcalls 1)" = "m4pro-20 " ] && [ "$(field action)" = incomplete ] && [ "$(field place)" = 1 ]; then
+  pass "a first series that cannot end in its window is passed over for the next plan, and that one left incomplete reads as incomplete"
+else
+  fail "a first series starts where its window cannot hold it, or the plan run in its place reads as whole (exit $rc, $(lastcalls 1)$(field action))"
+fi
+echo 0 >"$work/stub-rc"; echo 175 >"$work/stub-min"
+at 2026-12-14T11:05; rc=$?
+if [ "$rc" = 0 ] && [ "$(sed -n "$((n0 + 2))p" "$work/calls")" = m4pro-21 ] && subjects 4 | grep -q '|window 2026-12-14 2: run m4pro-21 place 1|'; then
+  pass "a first series that ends inside its window opens it"
+else
+  fail "a first series that fits its window does not run (exit $rc, $(lastcalls 2))"
+fi
+rm -f "$bench/results/series/m4pro-21/units/a/done"
+mkdir -p "$bench/results/series/m4pro-20/units/a" && touch "$bench/results/series/m4pro-20/units/a/done"
+n0="$(calls)"
+at 2026-12-15T08:05; rc=$?
+if [ "$rc" = 0 ] && [ "$(calls)" = "$n0" ] && [ "$(field action)" = full ] && [ "$(field plan)" = m4pro-21 ] && [ "$(field detail)" = "10700 s" ] \
+   && [ "$(cat "$bench/state/window-done" 2>/dev/null)" = "2026-12-15 1" ]; then
+  pass "with nothing else to run, a window too short for the plan closes and says so"
+else
+  fail "a window too short for its only plan runs it, stays open or does not say why (exit $rc, $(field action) $(field detail))"
+fi
+rm -f "$work/stub-min"
+mv "$repo0" "$moved" && mv "$work/kept" "$repo0"
 
 if [ "$(git -C "$bench/repo" rev-parse HEAD)" = "$head0" ] && [ -z "$(git -C "$bench/repo" status --porcelain)" ] \
    && ! grep -Eq 'git[^|;&]*(pull|fetch|reset|checkout|merge|rebase|switch|clean)' "$ROOT/mac/nightly.sh"; then

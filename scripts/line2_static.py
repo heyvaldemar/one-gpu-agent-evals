@@ -199,8 +199,10 @@ def metal():
                 bad.append("%s does not serve with the release's GPU server's arguments, one slot of 8192" % f)
             if p["embed"]["args"] != embed or p["embed"]["model"] != embedder:
                 bad.append("%s does not serve the release's embedding model with its arguments, on the processor" % f)
-            if side == "mac" and p.get("planned_seconds", 0) < unit.get("deadline_s", 0) + 600:
-                bad.append("%s does not say how long it takes, or its unit may take longer" % f)
+            # The job starts at five past the hour in a window of four hours: a
+            # plan longer than 3:55 would be passed over for ever.
+            if side == "mac" and not unit.get("deadline_s", 0) + 600 <= p.get("planned_seconds", 0) <= 14100:
+                bad.append("%s does not say how long it takes, or its unit may take longer, or no window holds it" % f)
     if set(sides) != {(s, m) for s in ("mac", "workstation") for m in rule["models"]} or any(len(p) != rule["series"] for p in sides.values()):
         bad.append("there are not %d plans for each model of the rule on each machine" % rule["series"])
     for (side, model), plans in sides.items():
