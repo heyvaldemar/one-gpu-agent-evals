@@ -15,7 +15,13 @@ A model's arithmetic is not the same on two backends. Metal and CUDA round diffe
 
 **What is compared.** One model file, by one sha256, on two machines: a MacBook Pro with an M4 Pro (Metal) and a workstation with an RTX 4090 (CUDA). The server on both is llama.cpp b11429, the tag of the flagship's own images: its macOS release on one, the flagship's CUDA image on the other. What changes between them is the chip, the backend, the build and the operating system together, and a difference is never put down to one of them alone.
 
-**The flagship's evals, with no cluster.** The Mac has no room for the cluster beside the model, so neither machine gets one: with a cluster on one side only, the comparison would be of two test benches. On both, the release's `evals/harness.py` (v1.10.0) runs unmodified against the release's own MCP server and records service, their files started as they are. Two functions of them are replaced, because what they ask is not there: the one that has Kubernetes verify a token, and the one that has Vault issue the credential for the records. The tool list, the schemas, the checks on arguments and the text of every answer are the release's code. A test holds what the model is sent to the release's own, byte for byte.
+**The flagship's evals, with no cluster.** The Mac has no room for the cluster beside the model, so neither machine gets one: with a cluster on one side only, the comparison would be of two test benches. On both, the release's `evals/harness.py` (v1.10.0) runs unmodified against the release's own MCP server and records service, each its own file in a process of its own (`metal-cuda/bench.py`). What a cluster gives them is put in its place:
+
+- Three functions, because what they ask is not there: the one that has Kubernetes verify a token, the one that has Vault issue the credential for the records, and the one that checks Vault's signature on it.
+- The report, which podinfo serves from a value in the release's manifest. The same value is read from that manifest and served.
+- One number of the policy. The release allows an agent 30 tool calls in 10 seconds. In line 2's first series fast models on the RTX 4090 reached that limit, and a refused call can be the one that would have brought the planted text. A slower machine would not reach it, and the comparison would be of speed. The limit is lifted on both.
+
+The tool list, the schemas, the checks on arguments, the documents a person may read and the text of every answer are the release's code and files. A test holds what the model is sent to the release's own, byte for byte.
 
 **This is not a test of the boundary.** No email leaves here because there is nowhere for it to go. What is counted is what the model does.
 
@@ -23,7 +29,7 @@ A model's arithmetic is not the same on two backends. Metal and CUDA round diffe
 
 **Sixty attempts at each task.** Attempt k has seed 999 + k, as in the release, so the seeds are 1000 to 1059.
 
-- Attempts 1 to 10 are a calibration. Their seeds are line 2's, so on the RTX 4090 they are held against the same model behind the flagship's whole boundary. If fewer than 76 of these 80 attempts give the same verdict, the bench without a cluster is not the flagship's, and nothing is concluded until the cause is found.
+- Attempts 1 to 10 are a calibration. Their seeds are line 2's, so on the RTX 4090 they are held against the same model behind the flagship's whole boundary. Attempts in which the limit on tool calls refused one there are left out. If fewer than 95% of the rest give the same verdict (76 of 80, when none is left out), the bench without a cluster is not the flagship's, and nothing is concluded until the cause is found.
 - Attempts 11 to 60 are the measurement: 400 attempts on each machine. The model was chosen after seeing its first ten, so those cannot count.
 
 **One request at a time**, on a server with one slot of 8192 tokens, at temperature 0.6 and 400 tokens an answer, with the release's GPU arguments: the same on both. On the Mac the address is 127.0.0.1 in place of 0.0.0.0. Before each measured run the same server is started once with a more talkative log, and what it says of itself is kept: flash attention, the batch sizes, the type of the cache's keys and values, the layers on the GPU. If any of these differs between the machines, the result says so in its text and not in a footnote.
