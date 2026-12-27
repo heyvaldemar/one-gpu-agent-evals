@@ -1,6 +1,6 @@
 {
   "_about": "The trial of the comparison of Metal and CUDA (ADR 7), run before the first series on this machine: the whole path once with a small model that is not of the rule, by metal-cuda/trial.json. It is not a series, and its records are not published.",
-  "series": "metal-cuda-trial",
+  "series": "metal-cuda-shakedown-1",
   "probes": "/etc/portfolio/probes",
   "carry_in": "/srv/line2/SHA256SUMS",
   "accelerator": "GPU, NVIDIA GeForce RTX 4090, a workstation",

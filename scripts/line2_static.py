@@ -215,7 +215,7 @@ def metal():
     if any(trial[k] != rule[k] for k in trial if k not in ("_about", "attempts", "models")) or set(trial["models"]) & set(rule["models"]):
         bad.append("the trial's rule differs from the comparison's in more than its attempts and its model, or names a model of it")
     own = ("_about", "series", "units", "rule", "trial", "planned_seconds", "queue_first")
-    for side, path in (("mac", ("mac", "trials", "metal-cuda.json")), ("workstation", ("workstation", "plans", "metal-cuda-trial.json"))):
+    for side, path in (("mac", ("mac", "trials", "metal-cuda.json")), ("workstation", ("workstation", "plans", "metal-cuda-shakedown-1.json"))):
         p, like = json.loads(text(ROOT, *path)), sides.get((side, rule["models"][0]), [{}])[0]
         if p.get("rule") != "metal-cuda/trial.json" or [u["model"] for u in p["units"]] != trial["models"] \
                 or {k: v for k, v in p.items() if k not in own} != {k: v for k, v in like.items() if k not in own}:
