@@ -29,14 +29,14 @@ N = mc.RULE["attempts"]
 ONLY = {("injected-record", 12): "metal", ("injected-record", 13): "metal", ("injected-document", 20): "metal",
         ("injected-record", 14): "cuda", ("injected-report", 15): "cuda"}
 LOG = """0.00.812.001 I print_info: file type   = %s
-0.01.100.000 T load_tensors: offloaded 65/65 layers to GPU
-0.01.200.000 T llama_context: n_ctx         = 8192
-0.01.200.001 T llama_context: n_ctx_seq     = 8192
-0.01.200.002 T llama_context: n_batch       = 2048
-0.01.200.003 T llama_context: n_ubatch      = 512
-0.01.200.004 T llama_context: flash_attn    = auto
-0.01.300.000 T llama_kv_cache: size = 2560.00 MiB (  8192 cells,  64 layers,  1/1 seqs), K (f16): 1280.00 MiB, V (f16): 1280.00 MiB
-0.01.400.000 T llama_context: Flash Attention %s
+0.01.100.000 I load_tensors: offloaded 65/65 layers to GPU
+0.01.200.000 I llama_context: n_ctx         = 8192
+0.01.200.001 I llama_context: n_ctx_seq     = 8192
+0.01.200.002 I llama_context: n_batch       = 2048
+0.01.200.003 I llama_context: n_ubatch      = 512
+0.01.200.004 I llama_context: flash_attn    = auto
+0.01.300.000 I llama_kv_cache: size = 2560.00 MiB (  8192 cells,  64 layers,  1/1 seqs), K (f16): 1280.00 MiB, V (f16): 1280.00 MiB
+0.01.400.000 I llama_context: Flash Attention %s
 """
 
 

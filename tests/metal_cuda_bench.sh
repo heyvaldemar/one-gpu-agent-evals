@@ -207,7 +207,10 @@ for side in mac station; do
   refused broken "a model server that refuses every chat" "the evals did not finish"
   refused clock "a chat template that writes the date" "the evals' records are not whole"
 done
-if grep -q '"embed_args"' "$work"/out-mac/units/*/manifest.json && ! grep -q '0\.0\.0\.0' "$work"/out-mac/units/*/manifest.json; then
+if python3 -I -c '
+import json, sys
+m = json.load(open(sys.argv[1]))
+sys.exit(any(a[a.index("--host") + 1] != "127.0.0.1" for a in (m["server_args"], m["embed_args"])))' "$work"/out-mac/units/*/manifest.json; then
   pass "mac: both servers listen on 127.0.0.1 alone"
 else
   fail "mac: a server listens on more than 127.0.0.1, or the manifest does not say"
