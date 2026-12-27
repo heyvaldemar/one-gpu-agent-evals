@@ -132,6 +132,31 @@ if python3 -I "$ROOT/scripts/recompute.py" compare "${cmp_series[@]}" 2>"$work/c
 else
   fail "results/mac-vs-4090/TABLE.md is not the table its series give: $(tail -1 "$work/cmp.err")$(diff "$work/cmp.md" "$ROOT/results/mac-vs-4090/TABLE.md" | head -4)"
 fi
+# The line under that table says how long each machine held a level: equal
+# for the published series, and different, in words, when one machine's
+# series held theirs for 240 seconds (a copy of m4pro-1 with its capacity
+# files and their hashes rewritten so).
+/bin/cp -R "$ROOT/results/mac-vs-4090/m4pro-1" "$work/m4pro-long"
+python3 -I - "$work/m4pro-long" <<'PY3'
+import glob, hashlib, json, os, sys
+for f in glob.glob(os.path.join(sys.argv[1], "units", "*", "capacity.json")):
+    d = json.load(open(f, encoding="utf-8"))
+    d["min_seconds"] = 240.0
+    json.dump(d, open(f, "w", encoding="utf-8"), indent=1, sort_keys=True)
+    sums = os.path.join(os.path.dirname(f), "SHA256SUMS")
+    h = hashlib.sha256(open(f, "rb").read()).hexdigest()
+    lines = [(h + "  capacity.json") if l.endswith("  capacity.json") else l
+             for l in open(sums, encoding="utf-8").read().splitlines()]
+    open(sums, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+PY3
+python3 -I "$ROOT/scripts/recompute.py" compare "$ROOT/results/mac-vs-4090/gpt-oss-20b-1" "$work/m4pro-long" \
+  2>/dev/null >"$work/mix.md"
+if tail -1 "$work/cmp.md" | grep -q ": 30 s (.*: 30 s (.*equally long\.$" \
+   && tail -1 "$work/mix.md" | grep -q "MacBook Pro: 240 s; .*workstation: 30 s\. .*different lengths of time"; then
+  pass "the comparison says how long each machine held a level, and says so when the lengths differ"
+else
+  fail "the comparison's line on how long a level was held is missing, or calls different lengths equal: $(tail -1 "$work/mix.md")"
+fi
 # Every figure the README gives for line 1 is computed here from TABLE.md,
 # and must be in the README as written.
 if python3 -I - "$ROOT/results/line1/TABLE.md" "$ROOT/README.md" >"$work/readme.txt" 2>&1 <<'PY2'
