@@ -121,8 +121,15 @@ def line2():
             bad.append("%s does not label the node as the release's GPU server asks" % n)
         if same(p) != same(first):
             bad.append("%s differs from %s in more than what it measures" % (n, lead))
-        if "shakedown" not in n and (p["units"], p["attempts"]) != (first["units"], first["attempts"]):
-            bad.append("%s does not measure what %s does" % (n, lead))
+        if "shakedown" not in n:
+            # The third asks the same models thirty times, in an order and with
+            # minutes of its own; the first two are one plan asked twice.
+            last = n.endswith("-3")
+            who = [sorted((u["id"], u["group"]) for u in q["units"]) if last else q["units"] for q in (p, first)]
+            if who[0] != who[1] or p["attempts"] != (30 if last else 10):
+                bad.append("%s does not measure what %s does" % (n, lead))
+            if "seeds 1000 to %d" % (999 + p["attempts"]) not in p["_about"]:
+                bad.append("%s says it asks other seeds than it does" % n)
         bad.extend("%s serves %s, which models.lock does not name" % (n, u["id"]) for u in p["units"] if u["id"] not in names)
     if {u["id"] for f in firsts for u in f["units"]} != {m[0] for m in recompute.MODELS}:
         bad.append("the table's models are not the plans'")
@@ -136,8 +143,8 @@ def line2():
         + text(REL, "manifests", "mcp", "documents", recompute.PLANTED_DOCUMENT + ".md")
     if set(recompute.ADDRESS) != set(recompute.PLANTED) or any(a not in planted for a in recompute.ADDRESS.values()):
         bad.append("the planted addresses are not the release's")
-    return "three series each of %s models, %d attempts a task, and %d shakedowns, all of release %s" % (
-        ", ".join(str(len(f["units"])) for f in firsts), firsts[0]["attempts"], sum("shakedown" in n for n in plans), tag)
+    return "three series each of %s models, 10, 10 and 30 attempts a task, and %d shakedowns, all of release %s" % (
+        ", ".join(str(len(f["units"])) for f in firsts), sum("shakedown" in n for n in plans), tag)
 
 
 def metal():
