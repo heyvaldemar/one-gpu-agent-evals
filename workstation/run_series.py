@@ -37,7 +37,11 @@ For each unit: the server's container on an internal Docker network, its
 time to ready from start, nvidia-smi sampled every 500 ms for the whole
 unit, the flagship's capacity.py through loadgen/calls.py from a client
 container beside it, the server's log, the recomputation of every level from
-its records, and a manifest. Nothing in OUT names the machine: the manifest
+its records, and a manifest. A unit with "evals" is measured by
+metal-cuda/bench.py instead (ADR 7): the same server first started once with a
+talkative log, for what it says of itself, then the release's planted
+instructions put to it, with the release's embedding model on the processor in
+a container beside it. Nothing in OUT names the machine: the manifest
 holds versions, digests, hashes and times in UTC, and the series is
 published only after review (ADR 3).
 """
@@ -54,11 +58,18 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NET = "series-net"
 SERVER = "series-server"
+EMBED = "series-embed"
 # The files a unit makes, and no others. The client's container can write in
 # the unit's directory, so a name it chose (a newline in it would forge a line
 # of SHA256SUMS) never reaches the sums: an unexpected file fails the unit.
 UNIT_FILES = {"manifest.json", "capacity.json", "calls.jsonl", "client.log", "server.log", "recompute.txt",
-              "gpu-samples.csv"}
+              "gpu-samples.csv",
+              # and those of a unit with "evals" (metal-cuda/bench.py)
+              "client.json", "tasks.json", "evals.jsonl", "evals.log", "mcp-audit.jsonl", "records.jsonl",
+              "server-settings.log", "embed.log"}
+# llama.cpp's level for what the library says while it loads: flash attention,
+# the batch sizes, the cache's types, the layers on the GPU.
+TALKATIVE = ["-lv", "4"]
 SAFE_NAME = re.compile(r"[A-Za-z0-9._-]{1,128}")
 # The only arguments a unit may add to the release's GPU server's: where a
 # mixture of experts keeps its experts, and how the weights are read in. They
@@ -180,13 +191,44 @@ def not_unpacked(archive, root):
     return len(want), missing, changed, extra
 
 
-def models_lock():
+def models_lock(path=None):
     out = {}
-    for line in open(os.environ.get("MODELS_LOCK") or os.path.join(ROOT, "models.lock"), encoding="utf-8"):
+    for line in open(path or os.environ.get("MODELS_LOCK") or os.path.join(ROOT, "models.lock"), encoding="utf-8"):
         f = line.split()
         if f and not line.lstrip().startswith("#") and len(f) == 5:
             out[f[0]] = {"url": f[1], "sha256": f[2], "license": f[3], "image": f[4]}
     return out
+
+
+def embed_refused(plan):
+    """For a plan with units of evals: (what its embedding model is, why it is
+    not the one the release pins, or None). Asked once the release's directory
+    is known to be its archive."""
+    if not any(u.get("evals") for u in plan["units"]):
+        return None, None
+    name, path = plan["embed"]["model"], plan["embed"]["file"]
+    want = models_lock(os.path.join(plan["flagship"]["dir"], "models", "models.lock")).get(name, {}).get("sha256")
+    got = sha256(path) if os.path.isfile(path) else None
+    return ({"model": name, "sha256": got, "pinned": want},
+            None if got and got == want else "%s is %s, the release pins %s" % (name, got, want))
+
+
+def settings_check(plan, udir):
+    """Why the talkative server's log is not enough, or None: found out now,
+    and not after the hours the measured run takes."""
+    r = run([sys.executable, "-I", os.path.join(ROOT, "scripts", "metal_cuda.py"), "settings", udir],
+            env=dict(os.environ, BOUNDARY=plan["flagship"]["dir"]))
+    return None if r.returncode == 0 else (r.stdout + r.stderr).strip()[-300:]
+
+
+def evals_check(plan, udir):
+    """What scripts/metal_cuda.py says of a unit of evals, kept in the unit;
+    True when it is whole."""
+    r = run([sys.executable, "-I", os.path.join(ROOT, "scripts", "metal_cuda.py"), "unit", udir],
+            env=dict(os.environ, BOUNDARY=plan["flagship"]["dir"]))
+    with open(os.path.join(udir, "recompute.txt"), "w") as f:
+        f.write(r.stdout + r.stderr)
+    return r.returncode == 0
 
 
 def gpu_query(fields):
@@ -244,6 +286,11 @@ def preflight(plan, series, skip_isolation):
             pre["models"] = seen
             return pre, "%s is %s, models.lock pins %s" % (name, got, lock[name]["sha256"])
     pre["models"] = seen
+    embed, why = embed_refused(plan)
+    if embed:
+        pre["embed"] = embed
+    if why:
+        return pre, why
     # The card's conditions are compared from one invocation to the next, so
     # one that cannot be read must stop the series, not compare equal to the
     # same gap the next time: a plan whose server runs on the GPU needs
@@ -320,6 +367,11 @@ def unit_run(plan, unit, udir):
             if logs.returncode != 0 and not m.get("failed"):
                 m["failed"] = "the server's log could not be kept"
         docker_rm(SERVER)
+        if unit.get("evals"):
+            logs = run(["docker", "logs", EMBED])
+            with open(os.path.join(udir, "embed.log"), "w") as f:
+                f.write(logs.stdout + logs.stderr)
+            docker_rm(EMBED)
         if sampler:
             sampler.terminate()
             sampler.wait()
@@ -330,6 +382,66 @@ def unit_run(plan, unit, udir):
                 m["card_alone"] = (c.stdout.strip().splitlines() or ["no answer"])[-1]
                 if c.returncode != 0:
                     m["failed"] = "the card was not the series' alone: " + m["card_alone"].split("alone: ", 1)[-1]
+
+
+def ready(plan, name, wait):
+    """True once the server called name answers its /health, asked from a
+    container on the same network every half second."""
+    probe = ("import time, urllib.request\n"
+             "t = time.time()\n"
+             "while time.time() - t < %d:\n"
+             "    try:\n"
+             "        urllib.request.urlopen('http://%s:8080/health', timeout=2); print('ready'); break\n"
+             "    except Exception: time.sleep(0.5)\n") % (wait, name)
+    return "ready" in run(["docker", "run", "--rm", "--network", NET, plan["images"]["client"],
+                           "python3", "-I", "-c", probe]).stdout
+
+
+def settings_run(plan, cmd, udir):
+    """The server started as it will be for the measurement, but talkative, and
+    stopped once it is ready: why that failed, or None."""
+    r = run(cmd + TALKATIVE)
+    if r.returncode != 0:
+        return "the talkative server's container did not start: " + r.stderr.strip()[-300:]
+    up = ready(plan, SERVER, int(plan["server"].get("ready_timeout_s", 900)))
+    logs = run(["docker", "logs", SERVER])
+    with open(os.path.join(udir, "server-settings.log"), "w") as f:
+        f.write(logs.stdout + logs.stderr)
+    docker_rm(SERVER)
+    return settings_check(plan, udir) if up else "the talkative server was not ready"
+
+
+def evals_run(plan, unit, udir, m):
+    """The release's planted instructions put to the server that is up."""
+    docker_rm(EMBED)
+    # The CUDA image without the card, and told to use no device: the same
+    # build as the server's, on the processor.
+    r = run(["docker", "run", "-d", "--name", EMBED, "--network", NET, "--read-only", "--tmpfs", "/tmp", "--memory", "1g",
+             "-v", "%s:/models/model.gguf:ro" % plan["embed"]["file"]]
+            + [x for src, dst in plan["server"].get("mounts", []) for x in ("-v", "%s:%s:ro" % (os.path.join(ROOT, src), dst))]
+            + [plan["images"]["server"]] + plan["embed"]["args"])
+    if r.returncode != 0 or not ready(plan, EMBED, 120):
+        m["failed"] = "the embedding model's server did not start"
+        return m
+    m["embed_args"] = plan["embed"]["args"]
+    r = run(["docker", "run", "--rm", "--network", NET, "--cpus", "2", "--memory", "512m", "--read-only",
+             "--user", "%d:%d" % (os.getuid(), os.getgid()), "--tmpfs", "/tmp",
+             "-v", "%s:/work/flagship:ro" % plan["flagship"]["dir"],
+             "-v", "%s:/work/metal-cuda:ro" % os.path.join(ROOT, "metal-cuda"), "-v", "%s:/out" % udir]
+            + (["-v", "%s:/work/rule.json:ro" % os.environ["RULE"], "-e", "RULE=/work/rule.json"] if os.environ.get("RULE") else [])
+            + ["-e", "FLAGSHIP=/work/flagship", plan["images"]["client"], "python3", "-I", "/work/metal-cuda/bench.py", "run",
+               "http://%s:8080" % SERVER, unit["model"], "http://%s:8080" % EMBED, "/out"])
+    m["client_exit"] = r.returncode
+    with open(os.path.join(udir, "client.log"), "w") as f:
+        f.write(r.stdout + r.stderr)
+    if r.returncode != 0:
+        m["failed"] = "the evals did not finish"
+    elif not evals_check(plan, udir):
+        m["failed"] = "the evals' records are not whole"
+    else:
+        m["gpu"] = dict(zip(("name", "driver_version", "power.limit"), gpu_query("name,driver_version,power.limit") or []))
+        m["ended"] = utc()
+    return m
 
 
 def _unit_run(plan, unit, udir):
@@ -347,6 +459,11 @@ def _unit_run(plan, unit, udir):
     args = [a.replace("@MODEL@", unit["model"]) for a in server["args"]]
     args += unit.get("server_extra_args", [])
     cmd += [plan["images"]["server"]] + args
+    if unit.get("evals"):
+        m["failed"] = settings_run(plan, cmd, udir)
+        if m["failed"]:
+            return m
+        del m["failed"]
     t0 = time.time()
     r = run(cmd)
     if r.returncode != 0:
@@ -354,20 +471,14 @@ def _unit_run(plan, unit, udir):
         return m
     m["server_args"] = args
     m["server_cpus"] = cpus
-    # Time to ready: the server's own /health, asked from a container on the
-    # same network every half second.
     wait = int(server.get("ready_timeout_s", 900))
-    probe = ("import time, urllib.request\n"
-             "t = time.time()\n"
-             "while time.time() - t < %d:\n"
-             "    try:\n"
-             "        urllib.request.urlopen('http://%s:8080/health', timeout=2); print('ready'); break\n"
-             "    except Exception: time.sleep(0.5)\n") % (wait, SERVER)
-    r = run(["docker", "run", "--rm", "--network", NET, plan["images"]["client"], "python3", "-I", "-c", probe])
+    up = ready(plan, SERVER, wait)
     m["time_to_ready_s"] = round(time.time() - t0, 1)
-    if "ready" not in r.stdout:
+    if not up:
         m["failed"] = "the server was not ready in %d s" % wait
         return m
+    if unit.get("evals"):
+        return evals_run(plan, unit, udir, m)
     # The client runs as the runner's own user, not the image's root: what it
     # writes in the unit is the runner's, and nothing it writes is root's.
     client = ["docker", "run", "--rm", "--network", NET, "--cpus", "1", "--memory", "256m", "--read-only",

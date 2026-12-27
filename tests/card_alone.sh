@@ -6,6 +6,8 @@
 #   - the card's memory moving inside the measured window (a second user)
 #     fails, and moving only outside it (the server loading) does not;
 #   - a unit with no measured call, or too few samples in its window, fails;
+#   - a unit of evals has no calls.jsonl: its window is the harness's own, from
+#     client.json, and a second user inside it fails the unit all the same;
 #   - samples that are not nvidia-smi's (a Mac's) are not checked;
 #   - every unit published under results/line1 passes.
 # tests/card-alone-plants.tsv breaks the check in turn; this test must notice.
@@ -102,6 +104,15 @@ if ! check "$work/short" && grep -q "samples inside the measured window" "$work/
   pass "too few samples inside the measured window fails the unit"
 else
   fail "a window with too few samples: $(cat "$work/out.txt")"
+fi
+for d in clean second; do
+  cp -R "$work/$d" "$work/evals-$d" && /bin/rm -f "$work/evals-$d/calls.jsonl"
+  printf '{"start_unix": 1795000010.0, "end_unix": 1795000110.0}\n' >"$work/evals-$d/client.json"
+done
+if check "$work/evals-clean" && ! check "$work/evals-second" && grep -q "moved by 600 MiB inside the measured window" "$work/out.txt"; then
+  pass "a unit of evals is held to the harness's own window"
+else
+  fail "a unit of evals: $(cat "$work/out.txt")"
 fi
 mkdir -p "$work/mac"
 printf 'unix, input_w, battery_w, gpu_util, gpu_mem\n1795000000.0, 60, 0, 50, 4000\n' >"$work/mac/gpu-samples.csv"
