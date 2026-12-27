@@ -1,26 +1,38 @@
 #!/usr/bin/env bash
-# tests/nightly.sh - the Mac's series by night (mac/nightly.sh, mac/nightly.py
-# and the LaunchAgent that starts it), with no Mac: a made-up bench, a stub in
-# place of series-job.sh and a bare repository in place of the results'
-# remote. It must hold that:
+# tests/nightly.sh - the Mac's series by night (mac/nightly.sh, mac/nightly.py,
+# mac/window_check.py and the LaunchAgent that starts it), with no Mac: a
+# made-up bench, stubs in place of series-job.sh, of the pause and of pmset,
+# a clock in a file that the stubs move on, and a bare repository in place of
+# the results' remote. It must hold that:
 #   - the queue is mac/plans in the order of its numbers; a plan is done when
 #     every unit has its done marker in the results clone, and one begun and
 #     not finished is the one run again;
 #   - a plan's not_before keeps it waiting until that UTC date, and a plan
 #     that cannot be run as it is (a series not its file's name, a date that
 #     is not one) is named, never run;
+#   - a plan that must wait (not_before ahead, or a repeat whose plan started
+#     a unit the same day) is passed over for the first later plan that may
+#     run; wait comes only when none may, with the earliest date;
+#   - a series' planned length is 60 s plus, a unit, (min_seconds + 30) a
+#     level and 120 s, and a series fits when it ends by the window's end;
 #   - outside the windows (Wednesday, starts 06:00 to 09:59 and 11:00 to
 #     14:59 UTC) an hourly start runs nothing, pushes nothing and writes
 #     nothing;
-#   - inside one, one series runs, then status/nightly.json is pushed under
-#     the runner's author, in UTC; a failed series, or one that exits 0 with
-#     a unit not done, is tried again the next hour of the window, and once
-#     one is whole the window does nothing more; the second window runs the
-#     next plan, on the same day;
-#   - a series starts only with the battery at 75 % or more, waits for the
-#     next hour below it, and a Mac with no battery has no floor;
-#   - a plan whose units are another plan's waits while that plan has a unit
-#     that started the same day, so one plan's series fall on different days;
+#   - inside one, a failed series, or one that exits 0 with a unit not done,
+#     is tried again the next hour of the window; after a whole series the job
+#     pauses 5 minutes and runs the next plan, two, three or more in a window,
+#     each with its status pushed under the runner's author, in UTC, with its
+#     place in the window; it starts none that would end after the window's
+#     end, and then the window does nothing more;
+#   - a series starts only with the battery at 75 % or more, before every
+#     series: below it the job stops without closing the window and the next
+#     hour carries on filling it; a Mac with no battery has no floor;
+#   - mac/window_check.py passes a later series' value not worse than the
+#     first series' median by more than their spread, fails one that is,
+#     skips a unit with fewer than two first series, and reads only
+#     240-second levels, done units, the top level and starts in a window;
+#   - its failure starts nothing more in that window and brings back one
+#     series a window, in the status too, until it passes again;
 #   - a start already running, or a series already running, stops a second;
 #   - the job never moves the bench's repository;
 #   - the LaunchAgent starts it every hour, by no local hour, at its normal
@@ -28,7 +40,7 @@
 # tests/nightly-plants.tsv breaks these in turn; this test must notice.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-work="$(mktemp -d)"
+work="$(mktemp -d "${TMPDIR:-/tmp}/nightly.XXXXXX")"
 trap '/bin/rm -rf "$work"' EXIT
 failed=0
 pass() { printf 'PASS  %s\n' "$*"; }
@@ -61,11 +73,16 @@ finish(1)
 finish(2, units=("a",))
 ok.append(m.pick(plans, series, "2026-12-07") == ["run", "m4pro-2", "2"])
 finish(2)
-plan(9, not_before="2026-12-14")
-ok.append(m.pick(plans, series, "2026-12-13") == ["wait", "m4pro-9", "2026-12-14"])
-ok.append(m.pick(plans, series, "2026-12-14") == ["run", "m4pro-9", "1"])
+# A plan not yet due is passed over for the next; with none due, the
+# earliest date, not the first plan's.
+plan(9, not_before="2026-12-15")
+ok.append(m.pick(plans, series, "2026-12-13") == ["run", "m4pro-10", "0"])
+plan(10, not_before="2026-12-14")
+ok.append(m.pick(plans, series, "2026-12-13") == ["wait", "m4pro-10", "2026-12-14"])
+ok.append(m.pick(plans, series, "2026-12-14") == ["run", "m4pro-10", "0"])
+ok.append(m.pick(plans, series, "2026-12-15") == ["run", "m4pro-9", "1"])
 finish(9); finish(10)
-ok.append(m.pick(plans, series, "2026-12-14") == ["empty"])
+ok.append(m.pick(plans, series, "2026-12-15") == ["empty"])
 plan(11, series="m4pro-12")
 ok.append(m.pick(plans, series, "2026-12-14")[:2] == ["bad", "m4pro-11"])
 plan(11, not_before="14.12.2026")
@@ -82,9 +99,9 @@ print(ok, file=sys.stderr)
 sys.exit(0 if all(ok) else 1)
 PY
 then
-  pass "the queue: plans by number, done when every unit is, a begun one run again, not_before kept, a bad plan named"
+  pass "the queue: plans by number, done when every unit is, a begun one run again, not_before kept and passed over, wait at the earliest date, a bad plan named"
 else
-  fail "the queue picks the wrong plan, runs one before its date, or runs one that cannot be run as it is"
+  fail "the queue picks the wrong plan, runs one before its date, stalls behind one not yet due, or runs one that cannot be run as it is"
 fi
 
 # Repeats: m4pro-2 is m4pro-1 unit for unit, m4pro-3 is not.
@@ -103,53 +120,231 @@ def finish(n, uid, started):
     open(os.path.join(d, "done"), "w").close()
     json.dump({"started": started}, open(os.path.join(d, "manifest.json"), "w"))
 finish(1, "a", "2026-12-09T06:05:30Z")
-ok = [m.pick(plans, series, "2026-12-09") == ["wait", "m4pro-2", "2026-12-10"],
+# The repeat is passed over for the plan after it, and runs the next day.
+ok = [m.pick(plans, series, "2026-12-09") == ["run", "m4pro-3", "0"],
       m.pick(plans, series, "2026-12-10") == ["run", "m4pro-2", "1"]]
+finish(3, "b", "2026-12-09T06:40:10Z")
+# With nothing else left, the repeat waits for the next day.
+ok.append(m.pick(plans, series, "2026-12-09") == ["wait", "m4pro-2", "2026-12-10"])
 finish(2, "a", "2026-12-10T06:05:30Z")
-ok.append(m.pick(plans, series, "2026-12-10") == ["run", "m4pro-3", "0"])
+ok.append(m.pick(plans, series, "2026-12-10") == ["empty"])
 print(ok, file=sys.stderr)
 sys.exit(0 if all(ok) else 1)
 PY
 then
-  pass "a repeat waits for the next day while the plan it repeats has a unit that started today; another plan does not"
+  pass "a repeat waits for the next day while the plan it repeats has a unit that started today, and the plan after it runs meanwhile"
 else
-  fail "two series of one plan can run on the same day, or a plan that repeats none waits"
+  fail "two series of one plan can run on the same day, a plan that repeats none waits, or the queue stalls behind a waiting repeat"
 fi
 
-# A made-up bench: the job's own files, made-up plans, a results clone whose
-# remote is a bare repository, and a stub series-job.sh that records its call.
+# The planned length and the fit inside a window.
+if python3 -I - "$ROOT/mac/nightly.py" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("nightly", sys.argv[1])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+four = {"id": "a", "levels": [1, 2, 4, 8], "min_seconds": 240}
+ok = [m.length({"units": [four]}) == 1260,
+      # 60 + 2 x (4 x 270 + 120) + (2 x (30 + 30) + 120), min_seconds 30 by default
+      m.length({"units": [four, dict(four, id="b"), {"id": "c", "levels": [1, 2]}]}) == 2700,
+      m.fits("2026-12-09T09:39", "1260", "9")[0] is True,
+      m.fits("2026-12-09T09:39:01", "1260", "9")[0] is False,
+      m.fits("2026-12-09T14:39:00", "1260", "14")[0] is True,
+      m.fits("2026-12-09T14:40", "1260", "14")[0] is False,
+      m.fits("2026-12-09T09:40", "", "9") is None,
+      # A plan measured by attempts says its own length; anything else in
+      # the field leaves the levels' formula.
+      m.length({"planned_seconds": 10800, "units": [four]}) == 10800,
+      m.length({"planned_seconds": True, "units": [four]}) == 1260,
+      m.length({"planned_seconds": 0, "units": [four]}) == 1260,
+      m.length({"planned_seconds": "10800", "units": [four]}) == 1260]
+print(ok, file=sys.stderr)
+sys.exit(0 if all(ok) else 1)
+PY
+then
+  pass "a series' planned length is 60 s and, a unit, (min_seconds + 30) a level and 120 s; it fits when it ends by the window's end"
+else
+  fail "the planned length or the fit inside a window is computed wrong"
+fi
+
+# "queue_first": true puts a plan before every plan without it, in the order
+# of their numbers among themselves; pick then runs it first.
+if python3 -I - "$ROOT/mac/nightly.py" "$work/qf" <<'PY'
+import importlib.util, json, os, sys
+spec = importlib.util.spec_from_file_location("nightly", sys.argv[1])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+plans, series = os.path.join(sys.argv[2], "plans"), os.path.join(sys.argv[2], "series")
+os.makedirs(plans); os.makedirs(series)
+for n, extra in ((1, {}), (2, {}), (9, {"queue_first": True}), (12, {"queue_first": True}), (14, {"queue_first": "yes"})):
+    p = {"series": "m4pro-%d" % n, "units": [{"id": "u%d" % n}]}
+    p.update(extra)
+    json.dump(p, open(os.path.join(plans, "m4pro-%d.json" % n), "w"))
+ok = [m.queue(plans) == ["m4pro-9", "m4pro-12", "m4pro-1", "m4pro-2", "m4pro-14"],
+      m.pick(plans, series, "2026-12-29") == ["run", "m4pro-9", "4"]]
+print(ok, file=sys.stderr)
+sys.exit(0 if all(ok) else 1)
+PY
+then
+  pass "a plan that says queue_first runs before the others, by number among themselves; only true counts"
+else
+  fail "queue_first does not put a plan first in the queue, or a value other than true does"
+fi
+
+# mac/window_check.py on a made-up results tree. m4pro-80, -82 and -83 open
+# their windows, m4pro-81 and -84 follow one; m4pro-85 started outside both.
+wc_tree() {
+python3 -I - "$1" "$2" <<'PY'
+import json, os, sys
+root, later_out = sys.argv[1], float(sys.argv[2])
+def unit(series, uid, started, top, low=(30.0, 40.0), held=240, done=True):
+    d = os.path.join(root, series, "units", uid)
+    os.makedirs(d, exist_ok=True)
+    json.dump({"started": started}, open(os.path.join(d, "manifest.json"), "w"))
+    levels = [{"concurrency": 1, "calls_per_min": low[0], "out_tokens_per_s": low[1]},
+              {"concurrency": 8, "calls_per_min": top[0], "out_tokens_per_s": top[1]}]
+    json.dump({"levels": levels, "min_seconds": float(held)}, open(os.path.join(d, "capacity.json"), "w"))
+    if done:
+        open(os.path.join(d, "done"), "w").close()
+# x: first series 100, 103, 101 tokens a second (median 101, spread 3) and
+# 70, 72, 71 calls a minute (median 71, spread 2).
+unit("m4pro-80", "x", "2026-12-14T06:05:30Z", (70.0, 100.0))
+unit("m4pro-80", "y", "2026-12-14T06:30:00Z", (20.0, 50.0))
+unit("m4pro-80", "z", "2026-12-14T06:50:00Z", (20.0, 100.0), held=30)
+unit("m4pro-80", "w", "2026-12-14T07:10:00Z", (20.0, 100.0))
+unit("m4pro-81", "x", "2026-12-14T07:40:00Z", (69.5, later_out), low=(5.0, 5.0))
+unit("m4pro-81", "y", "2026-12-14T08:00:00Z", (2.0, 10.0))
+unit("m4pro-81", "z", "2026-12-14T08:20:00Z", (2.0, 10.0), held=30)
+unit("m4pro-81", "w", "2026-12-14T08:40:00Z", (2.0, 10.0), done=False)
+unit("m4pro-82", "x", "2026-12-15T06:05:30Z", (72.0, 103.0))
+unit("m4pro-82", "z", "2026-12-15T06:30:00Z", (20.0, 100.0), held=30)
+unit("m4pro-82", "w", "2026-12-15T06:50:00Z", (20.0, 100.0))
+unit("m4pro-83", "x", "2026-12-16T11:05:30Z", (71.0, 101.0))
+unit("m4pro-84", "x", "2026-12-16T12:00:00Z", (80.0, 110.0), low=(5.0, 5.0))
+unit("m4pro-85", "x", "2026-12-16T03:00:00Z", (1.0, 1.0))
+PY
+}
+wc_tree "$work/wc-pass" 98.5
+wc_tree "$work/wc-fail" 97
+wc_pass="$(python3 -I "$ROOT/mac/window_check.py" "$work/wc-pass")"; wc_pass_rc=$?
+wc_fail="$(python3 -I "$ROOT/mac/window_check.py" "$work/wc-fail")"; wc_fail_rc=$?
+if [ "$wc_pass_rc" = 0 ] && [ "$(grep -c '^PASS  ' <<<"$wc_pass")" = 4 ] && [ "$(grep -c '^FAIL  ' <<<"$wc_pass")" = 0 ] \
+   && grep -q '^PASS  x out_tokens_per_s in m4pro-81 (2026-12-14 window 1, place 2): 98.5; .*median 101.0, their spread 3.0 ' <<<"$wc_pass" \
+   && grep -q '^PASS  x out_tokens_per_s in m4pro-84 (2026-12-16 window 2, place 2): 110.0;' <<<"$wc_pass"; then
+  pass "window_check: a later value no worse than the first series' median by more than their spread passes, a higher one too"
+else
+  fail "window_check fails a later series inside the first series' spread, or one above their median (exit $wc_pass_rc): $wc_pass"
+fi
+if [ "$wc_fail_rc" = 1 ] && [ "$(grep -c '^FAIL  ' <<<"$wc_fail")" = 1 ] \
+   && grep -q '^FAIL  x out_tokens_per_s in m4pro-81 (2026-12-14 window 1, place 2): 97.0; .*median 101.0, their spread 3.0 ' <<<"$wc_fail"; then
+  pass "window_check: a later value worse than the first series' median by more than their spread fails, exit 1"
+else
+  fail "window_check passes a later series below the first series' spread (exit $wc_fail_rc): $wc_fail"
+fi
+if [ "$(grep -c '^SKIP  y ' <<<"$wc_pass")" = 2 ] && grep -q '^SKIP  y out_tokens_per_s in m4pro-81 .*1 first series, too few to judge' <<<"$wc_pass" \
+   && ! grep -Eq '^[A-Z]+  [zw] |m4pro-85' <<<"$wc_pass$wc_fail"; then
+  pass "window_check: a unit with fewer than two first series is skipped, not failed; 30-second levels, units not done and starts outside the windows are left out"
+else
+  fail "window_check judges a unit on one first series, or reads 30-second levels, a unit not done or a series started by hand"
+fi
+
+# First series that agree to a tenth (200.0, 200.1, 200.0 tokens a second):
+# noise of 0.3 % in a later one passes, a drop of 3 % fails. The threshold is
+# their spread or 1 % of their median, whichever is larger.
+wc_tight() {
+python3 -I - "$1" "$2" <<'PY'
+import json, os, sys
+root, later = sys.argv[1], float(sys.argv[2])
+def unit(series, started, top):
+    d = os.path.join(root, series, "units", "n")
+    os.makedirs(d, exist_ok=True)
+    json.dump({"started": started}, open(os.path.join(d, "manifest.json"), "w"))
+    json.dump({"levels": [{"concurrency": 8, "calls_per_min": top, "out_tokens_per_s": top}], "min_seconds": 240.0},
+              open(os.path.join(d, "capacity.json"), "w"))
+    open(os.path.join(d, "done"), "w").close()
+unit("m4pro-70", "2026-12-14T06:05:30Z", 200.0)
+unit("m4pro-71", "2026-12-15T06:05:30Z", 200.1)
+unit("m4pro-72", "2026-12-16T06:05:30Z", 200.0)
+unit("m4pro-73", "2026-12-16T07:00:00Z", later)
+PY
+}
+wc_tight "$work/wc-noise" 199.4
+wc_tight "$work/wc-drop" 194.0
+wc_noise="$(python3 -I "$ROOT/mac/window_check.py" "$work/wc-noise")"; wc_noise_rc=$?
+wc_drop="$(python3 -I "$ROOT/mac/window_check.py" "$work/wc-drop")"; wc_drop_rc=$?
+if [ "$wc_noise_rc" = 0 ] && [ "$(grep -c '^PASS  n ' <<<"$wc_noise")" = 2 ] \
+   && grep -q 'their spread 0.1 and 1 % of the median 2.0, so a threshold of 2.0 ' <<<"$wc_noise"; then
+  pass "window_check: noise of 0.3 % below first series that agree to a tenth passes (threshold 1 % of the median)"
+else
+  fail "window_check fails a later series on 0.3 % of noise (exit $wc_noise_rc): $wc_noise"
+fi
+if [ "$wc_drop_rc" = 1 ] && [ "$(grep -c '^FAIL  n ' <<<"$wc_drop")" = 2 ]; then
+  pass "window_check: a drop of 3 % below the first series fails, exit 1"
+else
+  fail "window_check passes a later series 3 % below the first series (exit $wc_drop_rc): $wc_drop"
+fi
+
+# A made-up bench: the job's own files, made-up plans of one unit each, 21
+# minutes planned (four 240-second levels), a results clone whose remote is
+# a bare repository, and stubs: series-job.sh records its call, takes
+# stub-min minutes (30 unless a test says) on the clock, and marks the unit
+# done; the pause records its seconds and moves the clock on; pmset prints
+# the charge in a file.
 bench="$work/bench"
-mkdir -p "$bench/repo/mac/plans" "$bench/repo/scripts" "$bench/stub"
-cp "$ROOT/mac/nightly.sh" "$ROOT/mac/nightly.py" "$ROOT/mac/names_check.sh" "$bench/repo/mac/"
+clockf="$work/clock"
+mkdir -p "$bench/repo/mac/plans" "$bench/repo/scripts" "$bench/stub/bin"
+cp "$ROOT/mac/nightly.sh" "$ROOT/mac/nightly.py" "$ROOT/mac/window_check.py" "$ROOT/mac/names_check.sh" "$bench/repo/mac/"
 cp "$ROOT/scripts/private_check.py" "$bench/repo/scripts/"
-printf '{"series": "m4pro-1", "units": [{"id": "a"}]}\n' >"$bench/repo/mac/plans/m4pro-1.json"
-printf '{"series": "m4pro-2", "units": [{"id": "a", "model": "second"}]}\n' >"$bench/repo/mac/plans/m4pro-2.json"
-printf '{"series": "m4pro-3", "not_before": "2999-01-01", "units": [{"id": "a"}]}\n' >"$bench/repo/mac/plans/m4pro-3.json"
+for n in 1 2 3 4 5 6 7 8 9 10 11; do
+  printf '{"series": "m4pro-%d", "units": [{"id": "a", "model": "m%d", "levels": [1, 2, 4, 8], "min_seconds": 240}]}\n' "$n" "$n" \
+    >"$bench/repo/mac/plans/m4pro-$n.json"
+done
+printf '{"series": "m4pro-12", "not_before": "2999-01-01", "units": [{"id": "a", "levels": [1, 2, 4, 8], "min_seconds": 240}]}\n' \
+  >"$bench/repo/mac/plans/m4pro-12.json"
 git -C "$bench/repo" init -q && git -C "$bench/repo" add -A \
   && git -C "$bench/repo" -c user.name=t -c user.email=t@t.invalid commit -q -m plans
 git init -q --bare "$work/remote.git"
 git clone -q "$work/remote.git" "$bench/results" 2>/dev/null
 git -C "$bench/results" -c user.name=t -c user.email=t@t.invalid commit -q --allow-empty -m start
 git -C "$bench/results" push -q origin HEAD 2>/dev/null
+cat >"$work/advance.py" <<'PY'
+import datetime, sys
+t = datetime.datetime.fromisoformat(open(sys.argv[1]).read().strip())
+open(sys.argv[1], "w").write((t + datetime.timedelta(seconds=int(sys.argv[2]))).strftime("%Y-%m-%dT%H:%M:%S") + "\n")
+PY
 cat >"$bench/stub/series-job.sh" <<EOF
 #!/bin/bash
 echo "\$1" >>"$work/calls"
 rc="\$(cat "$work/stub-rc" 2>/dev/null || echo 0)"
+python3 -I "$work/advance.py" "$clockf" "\$(( \$(cat "$work/stub-min" 2>/dev/null || echo 30) * 60 ))"
+# charge-after: the charge a series leaves the battery at
+[ ! -e "$work/charge-after" ] || mv "$work/charge-after" "$work/charge"
 # skip: exit 0 with the unit not done, as a unit skipped for a busy Mac
 [ "\$rc" = skip ] && exit 0
 [ "\$rc" != 0 ] || { mkdir -p "$bench/results/series/\$1/units/a" && touch "$bench/results/series/\$1/units/a/done"; }
 exit "\$rc"
 EOF
-chmod +x "$bench/stub/series-job.sh"
+cat >"$bench/stub/sleep" <<EOF
+#!/bin/bash
+echo "\$1" >>"$work/sleeps"
+python3 -I "$work/advance.py" "$clockf" "\$1"
+EOF
+cat >"$bench/stub/bin/pmset" <<EOF
+#!/bin/bash
+printf "Now drawing from 'AC Power'\n -InternalBattery-0 (id=4653155)\t%s%%; charging; 1:02 remaining present: true\n" "\$(cat "$work/charge")"
+EOF
+chmod +x "$bench/stub/series-job.sh" "$bench/stub/sleep" "$bench/stub/bin/pmset"
 head0="$(git -C "$bench/repo" rev-parse HEAD)"
 # NOW in UTC; the shell runs in a zone eight hours off UTC, so a time written
 # by the zone shows. 2026-12-09 is a Wednesday.
 # CHARGE is the battery's charge the job reads, 80 unless a test sets it;
-# empty is a Mac with no battery.
-at() { TZ=Etc/GMT+8 BENCH="$bench" PY=python3 SERIES_JOB="$bench/stub/series-job.sh" NIGHTLY_NOW="$1" NIGHTLY_CHARGE="${CHARGE-80}" bash "$bench/repo/mac/nightly.sh"; }
-pushed() { git -C "$work/remote.git" show HEAD:status/nightly.json 2>/dev/null; }
+# empty is a Mac with no battery. at_pmset reads it from the pmset stub.
+at() { printf '%s\n' "$1" >"$clockf"; TZ=Etc/GMT+8 BENCH="$bench" PY=python3 SERIES_JOB="$bench/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" NIGHTLY_CHARGE="${CHARGE-80}" bash "$bench/repo/mac/nightly.sh"; }
+at_pmset() { printf '%s\n' "$1" >"$clockf"; TZ=Etc/GMT+8 PATH="$bench/stub/bin:$PATH" BENCH="$bench" PY=python3 SERIES_JOB="$bench/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" bash "$bench/repo/mac/nightly.sh"; }
+pushed() { git -C "$work/remote.git" show "${1:-HEAD}:status/nightly.json" 2>/dev/null; }
 calls() { wc -l <"$work/calls" 2>/dev/null | tr -d ' ' || echo 0; }
-field() { python3 -I -c 'import json,sys; print(json.loads(sys.argv[1]).get(sys.argv[2], ""))' "$(pushed)" "$1" 2>/dev/null; }
+lastcalls() { tail -"$1" "$work/calls" 2>/dev/null | tr '\n' ' '; }
+sleeps() { tr '\n' ' ' <"$work/sleeps" 2>/dev/null; }
+field() { python3 -I -c 'import json,sys; print(json.loads(sys.argv[1]).get(sys.argv[2], ""))' "$(pushed "${2:-HEAD}")" "$1" 2>/dev/null; }
+subjects() { git -C "$work/remote.git" log -"$1" --format=%s 2>/dev/null | tr '\n' '|'; }
 
 for t in 2026-12-20T07:05 2026-12-20T12:05 2026-12-13T07:05 2026-12-09T05:59 2026-12-09T10:05 2026-12-16T15:05 2026-12-16T16:05; do at "$t"; done
 if [ ! -e "$work/calls" ] && [ -z "$(pushed)" ] && [ ! -e "$bench/logs" ]; then
@@ -188,56 +383,120 @@ if [ ! -e "$work/calls" ]; then pass "a series already running stops the window'
 
 echo 1 >"$work/stub-rc"
 at 2026-12-09T06:05; rc1=$?
-if [ "$rc1" = 1 ] && [ "$(calls)" = 1 ] && [ "$(field series_job_exit)" = 1 ]; then
-  pass "a failed series is reported as failed in the status"
+if [ "$rc1" = 1 ] && [ "$(calls)" = 1 ] && [ "$(field series_job_exit)" = 1 ] && [ "$(field place)" = 1 ] && [ ! -e "$work/sleeps" ]; then
+  pass "a failed series is reported as failed in the status, at place 1, and nothing follows it"
 else
-  fail "a failed series is not reported as such (exit $rc1)"
+  fail "a failed series is not reported as such, or the job went on after it (exit $rc1)"
 fi
 echo skip >"$work/stub-rc"
 at 2026-12-09T07:05; rc=$?
-if [ "$rc" = 0 ] && [ "$(calls)" = 2 ] && [ "$(field action)" = incomplete ] && [ ! -e "$bench/state/window-done" ]; then
+if [ "$rc" = 0 ] && [ "$(calls)" = 2 ] && [ "$(field action)" = incomplete ] && [ ! -e "$bench/state/window-done" ] && [ ! -e "$work/sleeps" ]; then
   pass "exit 0 with a unit not done leaves the window open and says the series is incomplete"
 else
   fail "a series with a unit not done closed the window, or its status calls it whole (exit $rc)"
 fi
+
+# 08:05, no battery: m4pro-1 to 08:35, pause to 08:40, m4pro-2 (21 minutes
+# planned) fits and runs to 09:10, pause, m4pro-3 to 09:45, pause to 09:50,
+# and m4pro-4 would end at 10:11.
 echo 0 >"$work/stub-rc"
 CHARGE='' at 2026-12-09T08:05; rc=$?
 author="$(git -C "$work/remote.git" log -1 --format='%an <%ae>' 2>/dev/null)"
-if [ "$rc" = 0 ] && [ "$(calls)" = 3 ] && [ ! -e "$bench/state/nightly.lock" ] \
-   && [ "$(field action)" = run ] && [ "$(field plan)" = m4pro-1 ] && [ "$(field series_job_exit)" = 0 ] \
+if [ "$rc" = 0 ] && [ "$(calls)" = 5 ] && [ "$(lastcalls 3)" = "m4pro-1 m4pro-2 m4pro-3 " ] && [ ! -e "$bench/state/nightly.lock" ] \
+   && [ "$(subjects 4)" = "window 2026-12-09 1: full m4pro-4 place 4|window 2026-12-09 1: run m4pro-3 place 3|window 2026-12-09 1: run m4pro-2 place 2|window 2026-12-09 1: run m4pro-1 place 1|" ] \
+   && [ "$(field place HEAD~1)" = 3 ] && [ "$(field series_job_exit HEAD~1)" = 0 ] && [ "$(field plan HEAD~1)" = m4pro-3 ] \
    && python3 -I -c 'import calendar,json,sys,re,time; d=json.loads(sys.argv[1]); sys.exit(0 if re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", d["at"]) and abs(calendar.timegm(time.strptime(d["at"], "%Y-%m-%dT%H:%M:%SZ")) - time.time()) < 600 else 1)' "$(pushed)" \
    && [ "$author" = "m4pro-runner <m4pro-runner@users.noreply.invalid>" ]; then
-  pass "the next hour of the window runs the failed series again, then pushes its status in UTC under the runner's author"
+  pass "the next hour runs the failed series again, then two more back to back in the same window, each pushing its status with its place, in UTC, under the runner's author"
 else
-  fail "a failed series is not tried again within its window, or the status, its time or its author is wrong (exit $rc)"
+  fail "a window does not fill with series back to back, or a status, its place, its time or its author is wrong (exit $rc, calls $(lastcalls 5), $(subjects 4))"
+fi
+if [ "$(sleeps)" = "300 300 300 " ]; then
+  pass "after each whole series the job pauses 5 minutes before it picks the next"
+else
+  fail "the pause between series is not taken, or not 5 minutes ($(sleeps))"
+fi
+if [ "$(field action)" = full ] && [ "$(field plan)" = m4pro-4 ] && [ "$(field filled)" = 3 ] \
+   && [ "$(cat "$bench/state/window-done" 2>/dev/null)" = "2026-12-09 1" ] && grep -q 'planned to end 2026-12-09T10:11:00Z' "$bench"/logs/nightly-2026-12.log; then
+  pass "no series starts that would end after 10:00 UTC: the window is full and closes"
+else
+  fail "a series started that the window cannot hold, or the window stays open after it is full"
 fi
 before="$(git -C "$work/remote.git" rev-parse HEAD)"
 at 2026-12-09T09:05; at 2026-12-09T09:59
-if [ "$(calls)" = 3 ] && [ "$(git -C "$work/remote.git" rev-parse HEAD)" = "$before" ]; then
-  pass "one series a window: the later hours do nothing once it is done"
+if [ "$(calls)" = 5 ] && [ "$(git -C "$work/remote.git" rev-parse HEAD)" = "$before" ]; then
+  pass "once a window is closed, its later hours do nothing"
 else
-  fail "the window ran more than one series, or pushed again after its series"
+  fail "a closed window ran a series again, or pushed again"
 fi
 
 CHARGE=60 at 2026-12-09T11:05; rc=$?
-if [ "$rc" = 0 ] && [ "$(calls)" = 3 ] && [ "$(field action)" = charging ] && [ "$(field window)" = 2 ] && [ "$(field plan)" = m4pro-2 ]; then
+if [ "$rc" = 0 ] && [ "$(calls)" = 5 ] && [ "$(field action)" = charging ] && [ "$(field window)" = 2 ] && [ "$(field plan)" = m4pro-4 ] && [ "$(field place)" = 1 ]; then
   pass "below 75 % the second window's series waits, and the status says it is charging"
 else
   fail "a series started on a battery below 75 %, or the status does not say it waits (exit $rc)"
 fi
-at 2026-12-09T12:05; rc=$?
-at 2026-12-09T13:05
-if [ "$rc" = 0 ] && [ "$(calls)" = 4 ] && [ "$(tail -1 "$work/calls")" = m4pro-2 ] && [ "$(field window)" = 2 ] && [ "$(field action)" = run ]; then
-  pass "the second window runs the next plan on the same day once the battery is back, and only one"
+# 12:05: m4pro-4 runs and leaves the battery at 70 %; m4pro-5 fits but waits.
+echo 80 >"$work/charge"; echo 70 >"$work/charge-after"
+at_pmset 2026-12-09T12:05; rc=$?
+if [ "$rc" = 0 ] && [ "$(calls)" = 6 ] && [ "$(lastcalls 1)" = "m4pro-4 " ] && [ "$(field action)" = charging ] \
+   && [ "$(field plan)" = m4pro-5 ] && [ "$(field place)" = 2 ] && [ "$(field detail)" = "battery 70% below 75%" ] \
+   && [ "$(cat "$bench/state/window-done" 2>/dev/null)" != "2026-12-09 2" ]; then
+  pass "the battery's floor, read from pmset, is held before every series: below it between series the job stops without closing the window"
 else
-  fail "the second window runs nothing after the first window's series, or more than one (exit $rc)"
+  fail "a series after the first started on a battery below 75 %, or the window closed while it charged (exit $rc)"
+fi
+# 13:05: the window carries on at place 2: m4pro-5, -6 and -7, and m4pro-8
+# would end at 15:11.
+echo 80 >"$work/charge"
+at_pmset 2026-12-09T13:05; rc=$?
+if [ "$rc" = 0 ] && [ "$(calls)" = 9 ] && [ "$(lastcalls 3)" = "m4pro-5 m4pro-6 m4pro-7 " ] \
+   && [ "$(subjects 4)" = "window 2026-12-09 2: full m4pro-8 place 5|window 2026-12-09 2: run m4pro-7 place 4|window 2026-12-09 2: run m4pro-6 place 3|window 2026-12-09 2: run m4pro-5 place 2|" ]; then
+  pass "a later hourly start in the same window carries on filling it from the place it reached, to the window's end"
+else
+  fail "a later hourly start forgets the window's series, or overfills it (exit $rc, calls $(lastcalls 4), $(subjects 4))"
 fi
 
-at 2026-12-16T06:05
-if [ "$(calls)" = 4 ] && [ "$(field action)" = wait ] && [ "$(field plan)" = m4pro-3 ] && [ "$(field detail)" = 2999-01-01 ]; then
-  pass "a plan not yet due waits, and the status says until when"
+# A results tree in which a series after the first fell below the first
+# series' spread: m4pro-92 at place 2 gives 90 tokens a second against 100
+# and 102.
+bad_tree() {
+python3 -I - "$bench/results/series" "$1" <<'PY'
+import json, os, sys
+for series, started, out in (("m4pro-90", "2026-12-01T06:05:00Z", 100.0), ("m4pro-91", "2026-12-02T06:05:00Z", 102.0),
+                             ("m4pro-92", "2026-12-02T07:30:00Z", float(sys.argv[2]))):
+    d = os.path.join(sys.argv[1], series, "units", "q")
+    os.makedirs(d, exist_ok=True)
+    json.dump({"started": started}, open(os.path.join(d, "manifest.json"), "w"))
+    json.dump({"min_seconds": 240.0, "levels": [{"concurrency": 8, "calls_per_min": 50.0, "out_tokens_per_s": out}]},
+              open(os.path.join(d, "capacity.json"), "w"))
+    open(os.path.join(d, "done"), "w").close()
+PY
+}
+bad_tree 90
+at 2026-12-10T06:05; rc=$?
+if [ "$rc" = 0 ] && [ "$(calls)" = 10 ] && [ "$(lastcalls 1)" = "m4pro-8 " ] && [ "$(field action)" = held ] && [ "$(field plan)" = m4pro-9 ] \
+   && [ "$(field one_series_a_window)" = window_check ] && field detail | grep -q '^one series a window is back: mac/window_check.py exit 1, .*: q out_tokens_per_s in m4pro-92 ' \
+   && [ "$(cat "$bench/state/window-done" 2>/dev/null)" = "2026-12-10 1" ] && grep -q 'FAIL  q out_tokens_per_s in m4pro-92' "$bench"/logs/nightly-2026-12.log; then
+  pass "window_check's exit 1 starts nothing after the first series, closes the window, and the log and status say one series a window is back"
 else
-  fail "a plan ran before its not_before, or the status does not say it waits"
+  fail "a series after the first started though window_check failed, or the status does not say why (exit $rc)"
+fi
+at 2026-12-10T11:05; rc=$?
+if [ "$rc" = 0 ] && [ "$(calls)" = 11 ] && [ "$(lastcalls 1)" = "m4pro-9 " ] && [ "$(field action)" = held ] \
+   && [ "$(field one_series_a_window HEAD~1)" = window_check ] && [ "$(field action HEAD~1)" = run ]; then
+  pass "one series a window holds in the next window while window_check still fails"
+else
+  fail "the next window filled again though window_check still fails (exit $rc)"
+fi
+bad_tree 101
+at 2026-12-11T06:05; rc=$?
+if [ "$rc" = 0 ] && [ "$(calls)" = 13 ] && [ "$(lastcalls 2)" = "m4pro-10 m4pro-11 " ] && [ "$(field action)" = wait ] \
+   && [ "$(field plan)" = m4pro-12 ] && [ "$(field detail)" = 2999-01-01 ] && [ -z "$(field one_series_a_window)" ] \
+   && [ ! -e "$bench/state/one-series-a-window" ] && grep -q 'passes again' "$bench"/logs/nightly-2026-12.log; then
+  pass "once window_check passes again, two series fill the window and a plan not yet due waits, the status saying until when"
+else
+  fail "the window stays at one series after window_check passes, or a plan ran before its not_before (exit $rc)"
 fi
 
 if [ "$(git -C "$bench/repo" rev-parse HEAD)" = "$head0" ] && [ -z "$(git -C "$bench/repo" status --porcelain)" ] \
@@ -268,14 +527,15 @@ ok = (p.get("Label") == "local.one-gpu-agent-evals.nightly"
       and isinstance(when, dict) and set(when) == {"Minute"}
       and (default("WINDOW_DAY"), default("WINDOW_FIRST"), default("WINDOW_LAST")) == ("123456", "6", "9")
       and (default("WINDOW2_FIRST"), default("WINDOW2_LAST"), default("MIN_CHARGE")) == ("11", "14", "75")
+      and default("COOL_MIN") == "5"
       and p.get("RunAtLoad") is False and "ProcessType" not in p and "KeepAlive" not in p
       and all(v.startswith("/Users/Shared/bench/") for k, v in p.items() if k.endswith("Path")))
 sys.exit(0 if ok else 1)
 PY2
 then
-  pass "the LaunchAgent starts the job hourly, the windows are Monday to Saturday 06 to 09 and 11 to 14 UTC with a 75 % floor, at normal priority, not at load"
+  pass "the LaunchAgent starts the job hourly, the windows are Monday to Saturday 06 to 09 and 11 to 14 UTC with a 75 % floor and a 5-minute pause, at normal priority, not at load"
 else
-  fail "the LaunchAgent names a local hour, starts at load, keeps the job alive or lowers its priority, or the window moved"
+  fail "the LaunchAgent names a local hour, starts at load, keeps the job alive or lowers its priority, or the window, the floor or the pause moved"
 fi
 
 exit "$failed"
