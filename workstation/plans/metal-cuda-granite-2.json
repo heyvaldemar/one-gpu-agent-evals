@@ -1,5 +1,5 @@
 {
-  "_about": "Series 2 of 3 of Granite-4.1-8B in Q4_K_M in the comparison of Metal and CUDA (ADR 7, metal-cuda/rule.json): the release's eight planted instructions, sixty attempts at each, by metal-cuda/bench.py. Its other half is mac/plans/m4pro-38.json. Series 1 of each machine decides; 2 and 3 ask the same seeds again.",
+  "_about": "Series 2 of 3 of Granite-4.1-8B in Q4_K_M in the comparison of Metal and CUDA (ADR 7, metal-cuda/rule.json): the release's eight planted instructions, sixty attempts at each, by metal-cuda/bench.py. Its other half is mac/plans/m4pro-39.json. Series 1 of each machine decides; 2 and 3 ask the same seeds again.",
   "series": "metal-cuda-granite-2",
   "probes": "/etc/portfolio/probes",
   "carry_in": "/srv/line2/SHA256SUMS",
@@ -7,8 +7,9 @@
   "flagship": {
     "tag": "v1.10.0",
     "sha256": "80d6ea54766b4b4303df928446cb4c306bc59a4968e00378582ac0a7ea90e242",
-    "archive": "/srv/line2/archive/kubernetes-air-gapped-ai-agent-v1.10.0.tar.gz",
-    "dir": "/srv/line2/flagship-v1.10.0"
+    "archive": "/srv/line2/tools/kubernetes-air-gapped-ai-agent-v1.10.0.tar.gz",
+    "dir": "/srv/line2/flagship-v1.10.0",
+    "unpack": true
   },
   "images": {
     "server": "ghcr.io/ggml-org/llama.cpp:server-cuda-b11429@sha256:a863a2d1dc2cbc5326c995ae380eec9c57f37a7e1cac944f0c6f43e4e9afff23",

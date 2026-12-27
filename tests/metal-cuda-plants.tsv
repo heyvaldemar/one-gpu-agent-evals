@@ -47,3 +47,8 @@
 "scripts/metal_cuda.py"	"        if few < RULE[\"series\"]:"	"        if False:"	"a comparison short of its series does not say so"
 "metal-cuda/rule.json"	"\"margin_points\": 10,"	"\"margin_points\": 15,"	"the threshold moved"
 "metal-cuda/rule.json"	"\"task_alpha\": 0.05,"	"\"task_alpha\": 0.0,"	"no task can diverge any more"
+"workstation/run_series.py"	"if plan[\"flagship\"].get(\"unpack\") and not os.path.lexists(plan[\"flagship\"][\"dir\"]):"	"if not os.path.lexists(plan[\"flagship\"][\"dir\"]):"	"the release is unpacked for a plan that does not ask"
+"workstation/run_series.py"	"if plan[\"flagship\"].get(\"unpack\") and not os.path.lexists(plan[\"flagship\"][\"dir\"]):"	"if plan[\"flagship\"].get(\"unpack\"):"	"the release is unpacked over a folder that is there"
+"workstation/run_series.py"	"        if os.path.lexists(new):\n            shutil.rmtree(new)\n"	""	"what a stopped run left is in the way"
+"workstation/run_series.py"	"bad = sum(not_unpacked(archive, new)[1:], [])"	"bad = []"	"what was unpacked is not held to the archive before it gets its name"
+"workstation/run_series.py"	"                    t.extract(m, new, filter=\"data\")"	"                    t.extract(m, new, filter=\"fully_trusted\")"	"an archive may write outside the folder it is unpacked in"

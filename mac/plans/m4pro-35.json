@@ -82,6 +82,7 @@
     "max_wait_s": 600
   },
   "planned_seconds": 10800,
+  "queue_first": true,
   "units": [
     {
       "id": "qwen3-32b-iq4xs",

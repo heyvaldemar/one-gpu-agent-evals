@@ -82,6 +82,7 @@
     "max_wait_s": 600
   },
   "planned_seconds": 2700,
+  "queue_first": true,
   "units": [
     {
       "id": "granite-4.1-8b",

@@ -52,6 +52,52 @@ PY
 then pass "the interval, the test by task, its correction and the words of the result are the rule's, on numbers worked out by hand"
 else fail "the arithmetic is not the rule's"; fi
 
+# The workstation's runner puts the release where the plan wants it, once.
+if python3 -I - "$ROOT" "$work" <<'PY'
+import hashlib, io, os, sys, tarfile
+root, work = sys.argv[1:]
+sys.path.insert(0, os.path.join(root, "workstation"))
+import run_series as rs
+wrong = []
+def want(what, ok):
+    if not ok: wrong.append(what)
+def archive(name, files):
+    path = os.path.join(work, name)
+    with tarfile.open(path, "w:gz") as t:
+        for n, text, mode in files:
+            m = tarfile.TarInfo("release-1/" + n); m.size, m.mode = len(text), mode
+            t.addfile(m, io.BytesIO(text))
+    return path
+def asked(path, where, **more):
+    # The model is not in models.lock, so the check stops right after the release.
+    plan = {"flagship": dict({"tag": "t", "sha256": rs.sha256(path), "archive": path, "dir": where}, **more), "models_dir": work,
+            "units": [{"id": "none", "model": "no-such-model"}]}
+    return rs.preflight(plan, {"dir": work}, "a test")
+good = archive("good.tar.gz", [("a.txt", b"one", 0o644), ("bin/run", b"two", 0o755)])
+there = os.path.join(work, "release")
+os.makedirs(there + ".new/bin"); open(there + ".new/bin/left", "w").write("a run was stopped here")
+pre, why = asked(good, there)
+want("a plan that does not ask for it is refused, and nothing is unpacked", "is not its archive unpacked" in why and not os.path.lexists(there))
+pre, why = asked(good, there, unpack=True)
+want("the release is unpacked whole", "no line for no-such-model" in why and rs.not_unpacked(good, there) == (2, [], [], []) and "unpacked_at" in pre["flagship"])
+want("a program in it can be run, and what a stopped run left is gone", os.access(os.path.join(there, "bin/run"), os.X_OK) and not os.path.lexists(there + ".new"))
+open(os.path.join(there, "a.txt"), "w").write("changed")
+pre, why = asked(good, there, unpack=True)
+want("a folder that is there and is not the release is refused and left as it is", "is not its archive unpacked" in why and open(os.path.join(there, "a.txt")).read() == "changed")
+bad = archive("bad.tar.gz", [("a.txt", b"one", 0o644), ("../out.txt", b"three", 0o644)])
+pre, why = asked(bad, os.path.join(work, "other"), unpack=True)
+want("an archive that writes outside its folder is refused", "could not be unpacked" in why and not os.path.lexists(os.path.join(work, "other")) and not os.path.lexists(os.path.join(work, "out.txt")))
+twice = archive("twice.tar.gz", [("a.txt", b"one", 0o644), ("b", b"x", 0o644)])
+real = rs.not_unpacked
+rs.not_unpacked = lambda a, r: (2, ["b"], [], []) if r.endswith(".new") else real(a, r)
+pre, why = asked(twice, os.path.join(work, "third"), unpack=True)
+want("a release that did not unpack whole never gets its name", "does not unpack whole" in why and not os.path.lexists(os.path.join(work, "third")))
+print("; ".join(wrong))
+sys.exit(1 if wrong else 0)
+PY
+then pass "the workstation's runner unpacks the release beside its place, holds it to the archive, and never touches a folder that is there"
+else fail "the workstation's runner does not unpack the release as it should"; fi
+
 python3 "$ROOT/tests/metal_cuda_series.py" "$work/series" || { fail "the made-up series were not made"; exit 1; }
 # table DIR: the text of the series under DIR.
 table() {

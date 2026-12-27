@@ -191,6 +191,31 @@ def not_unpacked(archive, root):
     return len(want), missing, changed, extra
 
 
+def unpack(archive, root):
+    """The release where a plan with "unpack" wants it and nothing is yet.
+    Unpacked beside the place, held to the archive file for file, and given its
+    name only when it is whole, so that a run stopped half way leaves nothing a
+    later one could take for the release. Returns why it is not there, or None."""
+    new = root + ".new"
+    try:
+        if os.path.lexists(new):
+            shutil.rmtree(new)
+        os.makedirs(new)
+        os.chmod(new, 0o755)
+        with tarfile.open(archive) as t:
+            for m in t:
+                m.name = m.name.partition("/")[2]
+                if m.name:
+                    t.extract(m, new, filter="data")
+        bad = sum(not_unpacked(archive, new)[1:], [])
+        if bad:
+            return "it does not unpack whole: %s" % ", ".join(bad[:3])
+        os.rename(new, root)
+    except (tarfile.TarError, OSError) as e:
+        return "it could not be unpacked: %s" % e
+    return None
+
+
 def models_lock(path=None):
     out = {}
     for line in open(path or os.environ.get("MODELS_LOCK") or os.path.join(ROOT, "models.lock"), encoding="utf-8"):
@@ -266,6 +291,11 @@ def preflight(plan, series, skip_isolation):
     pre["flagship"] = {"tag": plan["flagship"]["tag"], "archive_sha256": got}
     if got != plan["flagship"]["sha256"]:
         return pre, "the flagship's archive is %s, the plan pins %s" % (got, plan["flagship"]["sha256"])
+    if plan["flagship"].get("unpack") and not os.path.lexists(plan["flagship"]["dir"]):
+        why = unpack(archive, plan["flagship"]["dir"])
+        if why:
+            return pre, "the flagship's archive: " + why
+        pre["flagship"]["unpacked_at"] = utc()
     count, missing, changed, extra = not_unpacked(archive, plan["flagship"]["dir"])
     pre["flagship"]["unpacked"] = {"files": count, "missing": len(missing), "changed": len(changed), "extra": len(extra)}
     if missing or changed or extra:
