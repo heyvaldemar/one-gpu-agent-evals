@@ -23,3 +23,5 @@
 "scripts/recompute.py"	"    if len(inside) < MIN_READINGS:\n        inside = []\n"	""	"a power figure stands on a single reading"
 "scripts/recompute.py"	"                v[\"fresh\"] = prev is not None and (inp, bat) != prev\n"	"                v[\"fresh\"] = True\n"	"every Mac sample counts as a new reading, though the reading changes once a minute"
 "scripts/recompute.py"	"            spread([x[\"power\"] for x in powered], \"%.0f W\") if powered else unread, kind,"	"            spread([x[\"power\"] for x in powered], \"%.0f W\"), kind,"	"a Mac row with no power says not measured instead of why it is not shown"
+"scripts/recompute.py"	"    same = len({frozenset(held[m]) for m in machines}) == 1"	"    same = True"	"the comparison calls levels of different length equal"
+"scripts/recompute.py"	"    print(\"Each level was held for at least: %s. %s\" % ("	"    print(\"\" and \"Each level was held for at least: %s. %s\" % ("	"the comparison leaves out how long a level was held"

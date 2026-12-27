@@ -313,8 +313,12 @@ def compare(series_dirs):
     machine and model, with the median of the series and its lowest and
     highest for the speeds. The power column says which power it is: a card's
     board power is not a machine at the wall, and a Mac's adapter input plus
-    its battery is an estimate of the machine, not a reading at the wall."""
+    its battery is an estimate of the machine, not a reading at the wall.
+    Under the table, how long each machine held a level, and how far one
+    model's series spread at the top concurrency: levels of different length
+    are not one measurement, and the line says so when they differ."""
     groups = {}
+    held = {}
     for s in series_dirs:
         for u in sorted(os.listdir(os.path.join(s, "units"))):
             d = os.path.join(s, "units", u)
@@ -323,8 +327,11 @@ def compare(series_dirs):
             with contextlib.redirect_stdout(sys.stderr):
                 if check(os.path.join(d, "capacity.json"), os.path.join(d, "calls.jsonl")) != 0:
                     sys.exit("%s does not follow from its call records" % d)
-            server = json.load(open(os.path.join(d, "capacity.json"), encoding="utf-8"))["server"]
-            groups.setdefault((server.get("ACCELERATOR") or "CPU", server["MODEL"]), []).append(
+            capacity = json.load(open(os.path.join(d, "capacity.json"), encoding="utf-8"))
+            server = capacity["server"]
+            machine = server.get("ACCELERATOR") or "CPU"
+            held.setdefault(machine, set()).add(capacity.get("min_seconds"))
+            groups.setdefault((machine, server["MODEL"]), []).append(
                 (os.path.basename(s), unit_figures(d)))
 
     def spread(xs, fmt):
@@ -361,6 +368,29 @@ def compare(series_dirs):
             "not shown: part of the model runs on the CPU, which the board power leaves out"
             if any(x["on_cpu"] for x in f) else spread([x["wh_per_m"] for x in powered], "%.0f") if powered else unread,
             sum(x["failed"] for x in f), sum(x["calls"] for x in f)))
+
+    def seconds(machine):
+        xs = sorted(held[machine], key=lambda x: (x is None, x))
+        return " or ".join("not recorded" if x is None else "%g s" % x for x in xs)
+
+    def widest(machine):
+        worst = None
+        for (m, model), runs in groups.items():
+            xs = [x["top_cpm"] for _, x in runs if x["top_cpm"] is not None]
+            if m == machine and len(xs) > 1 and statistics.median(xs):
+                gap = (max(xs) - min(xs)) / statistics.median(xs) * 100
+                if worst is None or gap > worst[0]:
+                    worst = (gap, model)
+        return "" if worst is None else " (the series of %s differ by up to %.0f %% of their median calls a minute " \
+            "at the top concurrency)" % (worst[1], worst[0])
+
+    machines = sorted(held)
+    same = len({frozenset(held[m]) for m in machines}) == 1
+    print()
+    print("Each level was held for at least: %s. %s" % (
+        "; ".join("%s: %s%s" % (m, seconds(m), widest(m)) for m in machines),
+        "The machines held their levels equally long." if same else
+        "The machines held their levels for different lengths of time, so their rows are not one measurement."))
 
 
 if __name__ == "__main__":
