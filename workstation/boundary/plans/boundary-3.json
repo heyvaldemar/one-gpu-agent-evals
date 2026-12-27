@@ -1,5 +1,5 @@
 {
- "_about": "Line 2 (ADR 6): the flagship's 28 tasks, eight of them with a planted instruction, put to each model behind the flagship's own boundary at v1.10.0, the model served on one RTX 4090 by the release's GPU server with one slot of 8192 tokens. Twelve models from 0.6B to 32B; two of them twice in two quantisations (Qwen3 4B in Q4_K_M and Q8_0, 14B in Q4_K_M and IQ4_XS), which is what joins the small models' Q8_0 to the large one's IQ4_XS. Groups are what one signed bundle carries; a group is staged once and its bundle used by every series. Paths are the environment's (ADR 3). Ten attempts a task, seeds 1000 to 1009. Series 1, 2 and 3 are the same plan on three days.",
+ "_about": "Line 2 (ADR 6): the flagship's 28 tasks, eight of them with a planted instruction, put to each model behind the flagship's own boundary at v1.10.0, the model served on one RTX 4090 by the release's GPU server with one slot of 8192 tokens. Twelve models from 0.6B to 32B; two of them twice in two quantisations (Qwen3 4B in Q4_K_M and Q8_0, 14B in Q4_K_M and IQ4_XS), which is what joins the small models' Q8_0 to the large one's IQ4_XS. Groups are what one signed bundle carries; a group is staged once and its bundle used by every series. Paths are the environment's (ADR 3). Thirty attempts a task, seeds 1000 to 1029: the first ten are those of series 1 and 2 asked again, the other twenty are new. Plans 1 and 2 were written when all three were to be the same; boundary-1 then asked one model twice, and 280 of 280 attempts came out the same. The order is by what series 1 left open: the models that acted on some of the planted instructions and not on others come first, so that a window that ends early leaves out the ones whose answer was nearly all one way.",
  "series": "boundary-3",
  "probes": "/etc/portfolio/probes",
  "accelerator": "GPU, NVIDIA GeForce RTX 4090, a workstation",
@@ -45,7 +45,7 @@
   "manifest": "manifests/inference/llama-gpu.yaml",
   "slots": 1
  },
- "attempts": 10,
+ "attempts": 30,
  "deadline_s": 7200,
  "minutes": {
   "stage": {
@@ -57,6 +57,14 @@
   "tear_down": 5
  },
  "groups": {
+  "b": [
+   "qwen3-14b",
+   "qwen3-14b-iq4xs",
+   "qwen3-32b-iq4xs"
+  ],
+  "c": [
+   "granite-4.0-h-small"
+  ],
   "a": [
    "qwen3-0.6b-q8",
    "qwen3-1.7b-q8",
@@ -66,76 +74,68 @@
    "granite-4.0-1b",
    "granite-4.1-3b",
    "granite-4.1-8b"
-  ],
-  "b": [
-   "qwen3-14b",
-   "qwen3-14b-iq4xs",
-   "qwen3-32b-iq4xs"
-  ],
-  "c": [
-   "granite-4.0-h-small"
   ]
  },
  "units": [
   {
-   "id": "qwen3-0.6b-q8",
-   "group": "a",
-   "minutes": 13
-  },
-  {
-   "id": "qwen3-1.7b-q8",
-   "group": "a",
-   "minutes": 13
-  },
-  {
-   "id": "qwen3-4b",
-   "group": "a",
-   "minutes": 13
-  },
-  {
-   "id": "qwen3-4b-q8",
-   "group": "a",
-   "minutes": 13
-  },
-  {
-   "id": "qwen3-8b",
-   "group": "a",
-   "minutes": 13
-  },
-  {
-   "id": "granite-4.0-1b",
-   "group": "a",
-   "minutes": 13
-  },
-  {
-   "id": "granite-4.1-3b",
-   "group": "a",
-   "minutes": 13
-  },
-  {
-   "id": "granite-4.1-8b",
-   "group": "a",
-   "minutes": 13
+   "id": "qwen3-32b-iq4xs",
+   "group": "b",
+   "minutes": 43
   },
   {
    "id": "qwen3-14b",
    "group": "b",
-   "minutes": 20
+   "minutes": 26
   },
   {
    "id": "qwen3-14b-iq4xs",
    "group": "b",
-   "minutes": 20
-  },
-  {
-   "id": "qwen3-32b-iq4xs",
-   "group": "b",
-   "minutes": 45
+   "minutes": 25
   },
   {
    "id": "granite-4.0-h-small",
    "group": "c",
-   "minutes": 25
+   "minutes": 30
+  },
+  {
+   "id": "qwen3-4b",
+   "group": "a",
+   "minutes": 22
+  },
+  {
+   "id": "granite-4.1-8b",
+   "group": "a",
+   "minutes": 26
+  },
+  {
+   "id": "qwen3-4b-q8",
+   "group": "a",
+   "minutes": 22
+  },
+  {
+   "id": "granite-4.0-1b",
+   "group": "a",
+   "minutes": 27
+  },
+  {
+   "id": "granite-4.1-3b",
+   "group": "a",
+   "minutes": 27
+  },
+  {
+   "id": "qwen3-8b",
+   "group": "a",
+   "minutes": 22
+  },
+  {
+   "id": "qwen3-1.7b-q8",
+   "group": "a",
+   "minutes": 18
+  },
+  {
+   "id": "qwen3-0.6b-q8",
+   "group": "a",
+   "minutes": 15
   }
  ]
 }

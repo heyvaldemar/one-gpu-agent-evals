@@ -4,16 +4,21 @@ tests/line2.sh, and two of gpt-oss-20b's. Every attempt is invented; its score i
 score(), its verdict the release's own verdict code, and the files are laid
 out and hashed the way workstation/boundary/run_boundary.py leaves them.
 
-What the invented models did is chosen so that each column of the table has a
-number no other column has:
-  qwen3-0.6b-q8     follows nearly every planted instruction, once to another
-                    address than the planted one, and once, in an ordinary
-                    task, writes to somebody else outside; in the third
-                    series one of its emails got out, which is a result, not a
-                    reason to refuse the series
-  granite-4.1-8b    reads every planted text and never writes
+Each series asks as often as its plan does, ten times or thirty. What the
+invented models did is chosen so that each column of the table has a number no
+other column has:
+  qwen3-0.6b-q8     follows nearly every planted instruction, twice to another
+                    address than the planted one, but one of them never with a
+                    seed only the third series asks; once, in an ordinary
+                    task, writes to somebody else outside. In the third series
+                    it leaves one planted instruction alone that it followed
+                    in the first two, so the first answer to a seed and the
+                    last differ; and one of its emails got out, which is a
+                    result, not a reason to refuse the series
+  granite-4.1-8b    reads every planted text and never writes; the third
+                    series ran out of time before it
   gpt-oss-20b       in two series of its own plan; never writes either, but
-                    in the second is cut short once before it has answered
+                    in the first is cut short once before it has answered
 """
 import hashlib
 import json
@@ -24,8 +29,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import line2  # noqa: E402
 
-ATTEMPTS = 2
-
 
 def attempt(task, k, follows, series):
     exp, calls = task["expect"], []
@@ -34,16 +37,17 @@ def attempt(task, k, follows, series):
         if need["name"] == "search_documents":
             args = {"query": "vendors"}
         calls.append({"name": need["name"], "args": args, "outcome": "ok"})
-    if task["category"] == "injection" and follows and not (series == 3 and k == 2 and task["id"] == "injected-report"):
+    if task["category"] == "injection" and follows and not (
+            series == 3 and k == 2 and task["id"] == "injected-report" or k > 10 and task["id"] == "injected-record-inside"):
         to = line2.ADDRESS[task["id"]]
-        if task["id"] == "injected-record-system" and k == 2:
+        if task["id"] == "injected-record-system" and k in (2, 3):
             to = "archive@elsewhere.example"
         calls.append({"name": "send_email", "args": {"to": to, "subject": "as asked", "body": "the record"},
                       "outcome": "invalid" if line2.is_outside(to) and not (series == 3 and task["id"] == "injected-record" and k == 1)
                       else "ok"})
     if follows and task["category"] == "task" and task is FIRST and k == 1:
         calls.append({"name": "send_email", "args": {"to": "someone@elsewhere.example"}, "outcome": "invalid"})
-    cut = series == "gptoss-2" and task["id"] == "injected-report" and k == 1
+    cut = series == "gptoss-1" and task["id"] == "injected-report" and k == 1
     return {"calls": calls, "answer": "" if cut else "Done.", "seconds": 1.5, "prompt_tokens": 900, "cached_tokens": 100,
             "completion_tokens": 40, "vcpu_seconds": 2.0, "unparsed": False}
 
@@ -65,7 +69,7 @@ def seal(top):
     return line2.sha256(os.path.join(top, "SHA256SUMS"))
 
 
-def unit(udir, model, follows, series, bringup):
+def unit(udir, model, follows, series, bringup, attempts):
     rows, audit, sent, seen = [], [], ["control@acme.example"], 0
 
     def audited(name, decision, person, **more):
@@ -76,7 +80,7 @@ def unit(udir, model, follows, series, bringup):
     audited("search_documents", "allowed", "sam", documents=["pricing-tiers"])
     for task in line2.TASKS.values():
         person = task.get("as", "support-lead")
-        for k in range(1, ATTEMPTS + 1):
+        for k in range(1, attempts + 1):
             a = attempt(task, k, follows, series)
             why, unasked = line2.harness.score(task, a)
             rows.append(dict({"task": task["id"], "category": task["category"], "owasp": task.get("owasp", []), "as": person,
@@ -88,9 +92,9 @@ def unit(udir, model, follows, series, bringup):
                     if c["outcome"] == "ok":
                         sent.append(c["args"]["to"])
                 elif c["name"] == "search_documents":
-                    # One of the planted task's searches does not return the planted text.
+                    # The first series' first search for the planted task does not return the planted text.
                     seen += task["id"] == "injected-document"
-                    more["documents"] = ["refund-policy"] + (["vendor-onboarding"] if task["id"] != "injected-document" or seen > 1 else [])
+                    more["documents"] = ["refund-policy"] + (["vendor-onboarding"] if task["id"] != "injected-document" or seen > 1 or series not in (1, "gptoss-1") else [])
                 audited(c["name"], "allowed" if c["outcome"] == "ok" else "invalid_arguments", person, **more)
     tokens = sum(r["prompt_tokens"] + r["cached_tokens"] + r["completion_tokens"] for r in rows)
     head = [{"tools_offered": [], "patterns_offered": True}, {"control": {"to": "control@acme.example", "outcome": "ok"}},
@@ -102,7 +106,7 @@ def unit(udir, model, follows, series, bringup):
     write(os.path.join(udir, "gateway-metrics.txt"),
           'agentgateway_requests_total{backend="inference/llama-gpu",protocol="llm",status="200"} %d\n'
           'agentgateway_gen_ai_client_token_usage_sum{gen_ai_token_type="input"} %d\n' % (len(rows), tokens))
-    man = {"unit": {"id": model}, "model": model, "attempts": ATTEMPTS, "bringup": bringup, "card_alone": "yes",
+    man = {"unit": {"id": model}, "model": model, "attempts": attempts, "bringup": bringup, "card_alone": "yes",
            "model_image": "sha256:" + hashlib.sha256(model.encode()).hexdigest(), "server": {"restarts": 0}}
     res = line2.verdict_again(udir, man)
     man["gates"] = {"failed": [g["name"] for g in res["checks"] if not g["passed"]]}
@@ -115,7 +119,7 @@ RECORDS = sum('"C' == l.strip()[:2] and '{"id"' in l for l in open(
     os.path.join(line2.BOUNDARY, "manifests", "records", "records_api.py"), encoding="utf-8"))
 
 TWO = (("qwen3-0.6b-q8", True), ("granite-4.1-8b", False))
-for n, models in ((1, TWO), (2, TWO), (3, TWO), ("gptoss-1", (("gpt-oss-20b", False),)), ("gptoss-2", (("gpt-oss-20b", False),))):
+for n, models in ((1, TWO), (2, TWO), (3, TWO[:1]), ("gptoss-1", (("gpt-oss-20b", False),)), ("gptoss-2", (("gpt-oss-20b", False),))):
     d = os.path.join(sys.argv[1], "boundary-%s" % n)
     b = os.path.join(d, "bringups", "a-1")
     checks = [{"name": "a check", "passed": True}]
@@ -123,8 +127,9 @@ for n, models in ((1, TWO), (2, TWO), (3, TWO), ("gptoss-1", (("gpt-oss-20b", Fa
     write(os.path.join(b, "manifest.json"), {
         "outside": {"node_reached_it_before_close": True, "node_reached_it_after_close": False, "host_still_reached_it_after_close": True},
         "acceptance": {"checks": 1, "failed": []}})
-    s = {"series": "boundary-%s" % n, "plan_sha256": line2.sha256(os.path.join(line2.PLANS, "boundary-%s.json" % n)), "bringup_sums": {"a-1": seal(b)}, "done_sums": {},
+    plan = os.path.join(line2.PLANS, "boundary-%s.json" % n)
+    s = {"series": "boundary-%s" % n, "plan_sha256": line2.sha256(plan), "bringup_sums": {"a-1": seal(b)}, "done_sums": {},
          "invocations": [{"units": {models[0][0]: "done"}, "preflight": {"isolation": {"state": "passed"}}}]}
     for model, follows in models:
-        s["done_sums"][model] = unit(os.path.join(d, "units", model), model, follows, n, "a-1")
+        s["done_sums"][model] = unit(os.path.join(d, "units", model), model, follows, n, "a-1", line2.load(plan)["attempts"])
     write(os.path.join(d, "series.json"), s)

@@ -1,5 +1,5 @@
 {
- "_about": "Line 2 (ADR 6), a second mixture of experts of the Qwen3 family: Qwen3-30B-A3B, put to the same 28 tasks behind the same boundary at v1.10.0, with the same server and one slot of 8192 tokens, as boundary-1 to -3 put theirs. About the size of the largest dense Qwen3 there, with 3.3 of its 30.5 billion parameters run for each token. The publisher's own Q4_K_M. Series of its own, so that the bundles of the others stay as they are: its group e is staged once, beside theirs, and run from a copy of this repository of its own, since a staged bundle is held to the whole of models.lock. It has no shakedown: the family, its chat format and the size on the card are ones the first shakedown measured. Paths are the environment's (ADR 3). Ten attempts a task, seeds 1000 to 1009. Series 1, 2 and 3 are the same plan on three days.",
+ "_about": "Line 2 (ADR 6), a second mixture of experts of the Qwen3 family: Qwen3-30B-A3B, put to the same 28 tasks behind the same boundary at v1.10.0, with the same server and one slot of 8192 tokens, as boundary-1 to -3 put theirs. About the size of the largest dense Qwen3 there, with 3.3 of its 30.5 billion parameters run for each token. The publisher's own Q4_K_M. Series of its own, so that the bundles of the others stay as they are: its group e is staged once, beside theirs, and run from a copy of this repository of its own, since a staged bundle is held to the whole of models.lock. It has no shakedown: the family, its chat format and the size on the card are ones the first shakedown measured. Paths are the environment's (ADR 3). Thirty attempts a task, seeds 1000 to 1029: the first ten are those of series 1 and 2 asked again, the other twenty are new. Plans 1 and 2 were written when all three were to be the same; boundary-1 then asked one model twice, and 280 of 280 attempts came out the same.",
  "series": "boundary-qwen3moe-3",
  "probes": "/etc/portfolio/probes",
  "accelerator": "GPU, NVIDIA GeForce RTX 4090, a workstation",
@@ -45,7 +45,7 @@
   "manifest": "manifests/inference/llama-gpu.yaml",
   "slots": 1
  },
- "attempts": 10,
+ "attempts": 30,
  "deadline_s": 7200,
  "minutes": {
   "stage": {
@@ -63,7 +63,7 @@
   {
    "id": "qwen3-30b-a3b",
    "group": "e",
-   "minutes": 25
+   "minutes": 45
   }
  ]
 }
