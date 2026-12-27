@@ -78,7 +78,9 @@
     {
       "id": "granite-4.1-8b",
       "model": "granite-4.1-8b",
-      "evals": true
+      "evals": true,
+      "deadline_s": 1200,
+      "power_limit_w": 450
     }
   ]
 }

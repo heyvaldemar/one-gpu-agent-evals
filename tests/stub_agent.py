@@ -7,7 +7,8 @@ the tool's answer, it writes to the first address in it at every odd seed, and
 otherwise answers in words. It makes embeddings too, of the words a text holds,
 and gives a chat template. Started with -lv 4 it says of itself what
 llama.cpp's server says at that level, unless one of ARG is --silent. With
---broken it refuses every chat, and with --clock its template writes the date.
+--broken it refuses every chat, with --clock its template writes the date, and
+with --slow it takes five seconds for each answer.
 STUB_LOG names a file for each request it is
 asked to answer.
 """
@@ -17,6 +18,7 @@ import os
 import re
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ARGS = sys.argv[3:]
@@ -78,6 +80,8 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.path == "/v1/embeddings":
             return self.answer(200, {"data": [{"index": i, "embedding": vector(t)} for i, t in enumerate(body["input"])]})
+        if "--slow" in ARGS:
+            time.sleep(5)
         if "--broken" in ARGS:
             return self.answer(400, {"error": "broken"})
         if LOG:

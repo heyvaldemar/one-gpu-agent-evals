@@ -13,6 +13,7 @@
   "z": 1.959963984540054,
   "task_alpha": 0.05,
   "calibration_least_same_share": 0.95,
+  "calibration_least_attempts": 60,
   "models": ["qwen3-32b-iq4xs", "granite-4.1-8b"],
   "decided_by_series": 1,
   "series": 3

@@ -13,7 +13,10 @@
 #   - on each: an embedding model that is not the one the release pins stops
 #     the series before any unit; a server whose log is silent on its settings
 #     fails its unit before the measurement; a model server that refuses fails
-#     it, and so does one whose template writes the date into the prompt.
+#     it, and so does one whose template writes the date into the prompt;
+#   - a harness that hangs is ended at its limit, and none of its services stays;
+#   - the trial's rule runs whole on each, and on the Mac before the series that
+#     names it, which does not start after a trial that failed.
 #
 # The station's runner needs Docker. BOUNDARY names the unpacked release,
 # flagship v1.10.0. tests/metal-cuda-bench-plants.tsv breaks each in turn; this
@@ -30,7 +33,7 @@ stubs=()
 cleanup() {
   local p
   for p in ${stubs[@]+"${stubs[@]}"}; do kill "$p" 2>/dev/null; done
-  docker rm -f series-server series-embed >/dev/null 2>&1
+  docker rm -f series-server series-embed series-client series-probe >/dev/null 2>&1
   /bin/rm -rf "$work"
 }
 trap cleanup EXIT
@@ -133,6 +136,14 @@ PY
 then pass "a wrong word is nobody, a wrong credential is refused, and the limit on tool calls is the one thing of the policy that changed"
 else fail "the stand-ins let in a caller they should not, or the policy changed in more than its limit"; fi
 
+python3 -I "$ROOT/tests/stub_agent.py" 18094 127.0.0.1 --slow & stubs+=($!)
+mkdir "$work/hangs"; sleep 1
+if DEADLINE_S=2 FLAGSHIP="$BOUNDARY" python3 -I "$ROOT/metal-cuda/bench.py" run http://127.0.0.1:18094 stub http://127.0.0.1:18094 "$work/hangs" >"$work/hangs.txt" 2>&1; then
+  fail "a harness past its limit counts as a run"
+elif grep -q "did not end in 2 s" "$work/hangs.txt" && ! pgrep -f "bench.py serve" >/dev/null && [ ! -e "$work/hangs/client.json" ]; then
+  pass "a harness past its limit is ended, and none of its services stays"
+else fail "a harness past its limit: $(tail -2 "$work/hangs.txt" | tr '\n' ' ')"; fi
+
 # 2. The two runners. The embedding model of the test is not the release's, so
 # the release here is a copy whose models.lock names the test's file.
 top="$work/rel/kubernetes-air-gapped-ai-agent-test"
@@ -179,6 +190,9 @@ for side, p in plans.items():
                          ("-broken", {"server": dict(p["server"], args=p["server"]["args"] + ["--broken"])}),
                          ("-clock", {"server": dict(p["server"], args=p["server"]["args"] + ["--clock"])})):
         json.dump(dict(p, **change), open("%s/%s%s.json" % (work, side, name), "w"), indent=1)
+    json.dump(dict(p, rule="metal-cuda/trial.json"), open("%s/%s-trial.json" % (work, side), "w"), indent=1)
+    json.dump(dict(p, trial="%s/%s-trial.json" % (work, side)), open("%s/%s-tried.json" % (work, side), "w"), indent=1)
+    json.dump(dict(p, trial="%s/%s-broken.json" % (work, side)), open("%s/%s-untried.json" % (work, side), "w"), indent=1)
 PY
 # shellcheck disable=SC2329  # both are called by the name in $side
 mac() { MAC_SERIES_TEST="a Linux runner is not a Mac" MODELS_LOCK="$work/models.lock" python3 -I "$ROOT/mac/run_series.py" "$@"; }
@@ -204,6 +218,10 @@ for side in mac station; do
   refused silent "a server whose log is silent on its settings" "own log does not give"
   if compgen -G "$out-silent/units/*/evals.jsonl" >/dev/null; then fail "$side: the silent server was measured all the same"
   else pass "$side: the silent server was never measured"; fi
+  if (unset RULE; "$side" "$work/$side-trial.json" "$out-trial") >"$work/$side-trial.txt" 2>&1 \
+     && grep -q '^PASS  24 attempts' "$out-trial/units/qwen3-32b-iq4xs/recompute.txt"; then
+    pass "$side: the trial's rule runs whole, three attempts a task"
+  else fail "$side: the trial's rule does not run: $(tail -2 "$work/$side-trial.txt" | tr '\n' ' ')"; fi
   refused broken "a model server that refuses every chat" "the evals did not finish"
   refused clock "a chat template that writes the date" "the evals' records are not whole"
 done
@@ -215,6 +233,14 @@ sys.exit(any(a[a.index("--host") + 1] != "127.0.0.1" for a in (m["server_args"],
 else
   fail "mac: a server listens on more than 127.0.0.1, or the manifest does not say"
 fi
-if [ -z "$(docker ps -aq --filter name=series-server --filter name=series-embed)" ]; then pass "station: no server is left running"
+mkdir "$work/tried" "$work/untried"
+if mac "$work/mac-tried.json" "$work/tried/out" >"$work/tried.txt" 2>&1 && compgen -G "$work/tried/trial-*/units/*/done" >/dev/null \
+   && [ -f "$work/tried/out/units/qwen3-32b-iq4xs/done" ] && [ "$(find "$work/tried/out" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')" = 2 ]; then
+  pass "mac: a series runs its trial first, and keeps the trial's records out of its own"
+else fail "mac: a series and its trial: $(tail -2 "$work/tried.txt" | tr '\n' ' ')"; fi
+if mac "$work/mac-untried.json" "$work/untried/out" >"$work/untried.txt" 2>&1; then fail "mac: a series ran after a trial that failed"
+elif grep -q "its trial is not whole" "$work/untried.txt" && [ -z "$(ls "$work/untried/out/units")" ]; then pass "mac: a series does not start after a trial that failed"
+else fail "mac: a trial that failed: $(tail -2 "$work/untried.txt" | tr '\n' ' ')"; fi
+if [ -z "$(docker ps -aq --filter name=series-)" ]; then pass "station: no server is left running"
 else fail "station: a server is left running"; fi
 exit "$failed"

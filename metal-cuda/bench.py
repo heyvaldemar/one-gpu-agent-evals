@@ -26,7 +26,8 @@ OUT gets tasks.json (the rule's tasks, as the release has them), evals.jsonl
 records.jsonl and client.json (what ran, by sha256, and when). The exit code
 is the harness's.
 
-RULE names another rule.json, for the tests only.
+RULE names another rule.json: a trial's, or a test's. DEADLINE_S is the most
+seconds the harness may take: a run that hangs is ended, and is not a run.
 """
 import hashlib
 import importlib.util
@@ -195,17 +196,23 @@ def run(model_url, model, embed_url, out):
                     RECORDS_URL=records_url, REPORT_URL=report_url + "/", EMBED_URL=embed_url))
                 procs.append(proc)
                 said["start_unix"] = time.time()
-                r = subprocess.run([sys.executable, "-I", released("harness")], stdout=lines, stderr=log, env=dict(
+                limit = int(os.environ.get("DEADLINE_S") or 0) or None
+                r = subprocess.run([sys.executable, "-I", released("harness")], stdout=lines, stderr=log, timeout=limit, env=dict(
                     env, MODEL_URL=model_url, MODEL_NAME=model, MODEL_TOKEN_FILE=os.path.join(work, "none"),
                     MCP_URL=mcp_url + "/mcp", TOKEN_FILE=os.path.join(work, "agent"), PEOPLE_DIR=people,
                     TASKS=os.path.join(out, "tasks.json"), ATTEMPTS=str(rule["attempts"]),
                     TEMPERATURE=rule["temperature"], MAX_TOKENS=str(rule["max_tokens"]), OFFER_PATTERNS="on"))
                 said["end_unix"] = time.time()
                 said["harness_exit"] = r.returncode
+        except subprocess.TimeoutExpired:
+            sys.exit("the harness did not end in %d s" % limit)
         finally:
             for proc in procs:
                 proc.terminate()
-                proc.wait()
+                try:
+                    proc.wait(10)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
     with open(os.path.join(out, "client.json"), "w", encoding="utf-8") as f:
         json.dump(said, f, indent=1, sort_keys=True)
     return said["harness_exit"]

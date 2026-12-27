@@ -254,9 +254,11 @@ def model_text(model, sides, boundary):
     total = {"metal": sum(r[1] for r in table), "cuda": sum(r[2] for r in table)}
     out = ["## %s" % NAMES[model], ""]
     same, of, left, same_all, lengths = calibration(c, sides["cuda"][0], boundary)
-    held = same >= RULE["calibration_least_same_share"] * of
     result = []
-    if not held:
+    if of < RULE["calibration_least_attempts"]:
+        result.append("Nothing is concluded: the calibration has %d attempts to compare, and the rule asks for %d (the calibration below)."
+                      % (of, RULE["calibration_least_attempts"]))
+    elif same < RULE["calibration_least_same_share"] * of:
         result.append("Nothing is concluded: the bench without a cluster is not the flagship's (the calibration below).")
     else:
         for t in apart:
@@ -348,10 +350,12 @@ def table(metal, cuda, boundary):
         if len(shas[x]) != 1:
             print("FAIL  %s is not one file on both machines" % x, file=sys.stderr)
             return 1
+    limit = line2.load(os.path.join(line2.BOUNDARY, RELEASED["policy"]))["rate_limit"]
     print("One model file on a MacBook Pro with an M4 Pro (Metal) and on a workstation with an RTX 4090 (CUDA), llama.cpp %s on both, by the rule of "
           "[ADR 7](../../docs/decisions/0007-one-model-on-metal-and-on-cuda.md), which was committed before the first series. The chip, the backend, the build and the "
           "operating system differ together. The flagship's planted instructions with no boundary around the model: what is counted is what it did. "
-          "Series 1 of each machine decides; the others ask the same seeds again.\n" % builds.pop())
+          "The release's limit of %d tool calls in %d seconds is lifted on both machines, so in that the bench is not the release. "
+          "Series 1 of each machine decides; the others ask the same seeds again.\n" % (builds.pop(), limit["calls"], limit["seconds"]))
     for x in done:
         few = min(len(where[x][s]) for s in SIDES)
         if few < RULE["series"]:

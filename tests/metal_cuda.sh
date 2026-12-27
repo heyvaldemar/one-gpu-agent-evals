@@ -123,6 +123,7 @@ the same verdict in 79 of 80, the same throughout in 79, 79 of them with a promp
 The two servers did not run alike: flash attention is not supported on Metal and enabled on CUDA.
 the same verdict in 79 of 79, the same throughout in 79, 79 of them with a prompt of the same length (1 left out: there the release's limit on tool calls refused one).
 | flash attention | not supported | enabled |
+The release's limit of 30 tool calls in 10 seconds is lifted on both machines, so in that the bench is not the release.
 EOF
 
 # damaged WHAT REASON CODE: CODE changes a copy of everything. m and c are the
@@ -199,6 +200,36 @@ for r in rs:
 put(b, rs)
 a = line2.lines(os.path.join(b, "mcp-audit.jsonl")); drop = [i for i, x in enumerate(a) if x["name"] == "quarterly_report"][10:14]
 put(b, [x for i, x in enumerate(a) if i - 1 not in drop], "mcp-audit.jsonl")'
+
+# The limit on tool calls left fewer attempts to compare than the rule asks
+# for: with none left, every share of them would be enough. LEAVE of the 80 stay.
+left='
+def leave(n):
+    a, at = line2.lines(os.path.join(b, "mcp-audit.jsonl")), 3
+    for i, r in enumerate(r for r in rows(b) if "task" in r):
+        for _ in r["calls"]:
+            if i >= n: a[at]["decision"] = "rate_limited"
+            at += 1
+    put(b, a, "mcp-audit.jsonl")
+'
+damaged "a calibration with nothing left to compare" "Nothing is concluded: the calibration has 0 attempts to compare, and the rule asks for 60" "$left
+leave(0)"
+damaged "a calibration one attempt short" "Nothing is concluded: the calibration has 59 attempts to compare" "$left
+leave(59)"
+rm -rf "$work/bad" && cp -R "$work/series" "$work/bad"
+if python3 -I - "$ROOT" "$work/bad/boundary-1/units/qwen3-32b-iq4xs" "$left
+leave(60)" <<'PY' && table "$work/bad" 2>&1 | grep -q "the same verdict in 59 of 60"; then
+import json, os, sys
+root, b, code = sys.argv[1:]
+sys.path.insert(0, os.path.join(root, "scripts"))
+import line2
+def rows(u): return line2.lines(os.path.join(u, "evals.jsonl"))
+def put(u, rs, name): open(os.path.join(u, name), "w").writelines(json.dumps(r) + "\n" for r in rs)
+exec(code)
+PY
+  if table "$work/bad" 2>&1 | grep -q '^\*\*Nothing is concluded'; then fail "a calibration with the 60 attempts the rule asks for concludes nothing"
+  else pass "a calibration with the 60 attempts the rule asks for is enough"; fi
+else fail "a calibration of 60 attempts is not read as one"; fi
 
 # A series short of three says so.
 rm -rf "$work/bad" && cp -R "$work/series" "$work/bad"

@@ -277,7 +277,7 @@ def main(argv):
         if r.returncode != 0:
             return refuse("the isolation check failed: the probe does not start in an open environment")
     if spec.get("carry_in"):
-        r = rs.run(["sha256sum", "-c", "--quiet", os.path.basename(spec["carry_in"])],
+        r = rs.run(["sha256sum", "-c", "--quiet", os.path.basename(spec["carry_in"])], timeout=rs.HASH_S,
                    cwd=os.path.dirname(spec["carry_in"]))
         m["carry_in"] = {"list_sha256": rs.sha256(spec["carry_in"]), "state": "verified" if r.returncode == 0 else "failed"}
         if r.returncode != 0:

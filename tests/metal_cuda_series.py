@@ -118,7 +118,7 @@ def names(side):
     got = {}
     for f in sorted(os.listdir(mc.PLANS[side]), key=lambda f: [int(n) for n in mc.re.findall(r"\d+", f)]):
         p = line2.load(os.path.join(mc.PLANS[side], f))
-        if any(u.get("evals") for u in p["units"]):
+        if any(u.get("evals") for u in p["units"]) and "rule" not in p:
             got.setdefault(p["units"][0]["model"], []).append(p["series"])
     return got
 

@@ -1,5 +1,5 @@
 {
-  "_about": "Series 3 of 3 of Granite-4.1-8B in Q4_K_M in the comparison of Metal and CUDA (ADR 7, metal-cuda/rule.json): the release's eight planted instructions, sixty attempts at each, by metal-cuda/bench.py. Its other half is workstation/plans/metal-cuda-granite-3.json. Series 1 of each machine decides; 2 and 3 ask the same seeds again. planned_seconds is an estimate until the first series is measured.",
+  "_about": "Series 3 of 3 of Granite-4.1-8B in Q4_K_M in the comparison of Metal and CUDA (ADR 7, metal-cuda/rule.json): the release's eight planted instructions, sixty attempts at each, by metal-cuda/bench.py. Its other half is workstation/plans/metal-cuda-granite-3.json. Series 1 of each machine decides; 2 and 3 ask the same seeds again. planned_seconds is from this model's measured speed on this Mac, with at least a fifth to spare in deadline_s.",
   "series": "m4pro-40",
   "accelerator": "GPU, Apple M4 Pro with a 20-core GPU (Metal), a MacBook Pro",
   "flagship": {
@@ -81,13 +81,15 @@
     "max_gpu_idle_pct": 10,
     "max_wait_s": 600
   },
-  "planned_seconds": 2700,
+  "planned_seconds": 3000,
   "queue_first": true,
+  "trial": "mac/trials/metal-cuda.json",
   "units": [
     {
       "id": "granite-4.1-8b",
       "model": "granite-4.1-8b",
-      "evals": true
+      "evals": true,
+      "deadline_s": 2100
     }
   ]
 }

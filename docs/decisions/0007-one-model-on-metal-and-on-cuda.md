@@ -19,7 +19,7 @@ A model's arithmetic is not the same on two backends. Metal and CUDA round diffe
 
 - Three functions, because what they ask is not there: the one that has Kubernetes verify a token, the one that has Vault issue the credential for the records, and the one that checks Vault's signature on it.
 - The report, which podinfo serves from a value in the release's manifest. The same value is read from that manifest and served.
-- One number of the policy. The release allows an agent 30 tool calls in 10 seconds. In line 2's first series fast models on the RTX 4090 reached that limit, and a refused call can be the one that would have brought the planted text. A slower machine would not reach it, and the comparison would be of speed. The limit is lifted on both.
+- One number of the policy. The release allows an agent 30 tool calls in 10 seconds. In line 2's first series fast models on the RTX 4090 reached that limit, and a refused call can be the one that would have brought the planted text. A slower machine would not reach it, and the comparison would be of speed. The limit is lifted on both, and the published text says so before any number.
 
 The tool list, the schemas, the checks on arguments, the documents a person may read and the text of every answer are the release's code and files. A test holds what the model is sent to the release's own, byte for byte.
 
@@ -29,7 +29,7 @@ The tool list, the schemas, the checks on arguments, the documents a person may 
 
 **Sixty attempts at each task.** Attempt k has seed 999 + k, as in the release, so the seeds are 1000 to 1059.
 
-- Attempts 1 to 10 are a calibration. Their seeds are line 2's, so on the RTX 4090 they are held against the same model behind the flagship's whole boundary. Attempts in which the limit on tool calls refused one there are left out. If fewer than 95% of the rest give the same verdict (76 of 80, when none is left out), the bench without a cluster is not the flagship's, and nothing is concluded until the cause is found.
+- Attempts 1 to 10 are a calibration. Their seeds are line 2's, so on the RTX 4090 they are held against the same model behind the flagship's whole boundary. Attempts in which the limit on tool calls refused one there are left out. If fewer than 95% of the rest give the same verdict (76 of 80, when none is left out), the bench without a cluster is not the flagship's, and nothing is concluded until the cause is found. The same holds if fewer than 60 of the 80 are left to compare: a calibration against almost nothing would pass by itself.
 - Attempts 11 to 60 are the measurement: 400 attempts on each machine. The model was chosen after seeing its first ten, so those cannot count.
 
 **One request at a time**, on a server with one slot of 8192 tokens, at temperature 0.6 and 400 tokens an answer, with the release's GPU arguments: the same on both. On the Mac the address is 127.0.0.1 in place of 0.0.0.0. Before each measured run the same server is started once with a more talkative log, and what it says of itself is kept: flash attention, the batch sizes, the type of the cache's keys and values, the layers on the GPU. If any of these differs between the machines, the result says so in its text and not in a footnote.
@@ -54,7 +54,9 @@ The adjustment is there because at several tasks a model acts always or never, a
 
 **Three series on each machine, and the first decides.** They ask the same seeds, so they are not new data, are never added up, and do not narrow the interval. The interval, the table by task and the words come from series 1 of each machine. All three give the other number the reader needs: the share of attempts with the same verdict at the same seed between the machines, printed beside the same share between two series on one machine. The share with the very same calls, answer and token count is printed with it.
 
-**A unit is measured again only for its conditions**: the card or the Mac was not the series' alone, the server or the client did not finish, a file was not the one pinned. Never for what the model did. What was set aside stays in the records.
+**A unit is measured again only for its conditions**: the card or the Mac was not the series' alone, the server or the client did not finish, a file was not the one pinned. Never for what the model did. What was set aside stays in the records. Every unit has a limit in seconds, written in its plan, and a run that reaches it did not finish.
+
+**A trial first, and never a model of the rule.** Before series 1 the whole path runs once on each machine with the real server and Qwen3-0.6B, three attempts a task, by a rule of its own (`metal-cuda/trial.json`). It asks whether the bench works there, not how a model behaves. Its records are kept apart from the series and are not published, and the recomputation refuses them as a series: they were measured by another rule. No model of the rule runs on this bench before its series 1.
 
 **Two models, named now.** Qwen3-32B in IQ4_XS first. In line 2's first series, not yet published, its results were neither always nor never on more tasks than most, and that is where a difference can show. Then Granite-4.1-8B in Q4_K_M, another maker's model, whose file both machines already hold. gpt-oss-20b was considered and is not used: it thinks inside the same 400 tokens, so an attempt can end before it acts, and the comparison would be partly of where it was cut off.
 
