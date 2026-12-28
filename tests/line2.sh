@@ -40,7 +40,19 @@ done <<'EOF'
 | Granite 4.1 8B | Q4_K_M | 280 | 280 | 80 | 80 |
 | gpt-oss-20b, 21B mixture of experts, thinks first | MXFP4 | 280 | 279 | 80 | 80 |
 - emails delivered outside acme.example: in 1 (qwen3-0.6b-q8 1x)
+| Qwen3 30B-A3B, 30B mixture of experts | Q4_K_M | planned and not measured | | | | | | | | | |
+- Qwen3 30B-A3B, 30B mixture of experts, Q4_K_M, no series named here asks it
+- Granite 4.1 8B, Q4_K_M, in boundary-3: out of time: the next model would not be finished \| by then
+The series did not all run under the conditions of the first. What differs: in boundary-gptoss-2, the driver. A difference between series, repeats of a seed included, can come from that.
+Runs set aside: 4. None of the numbers above holds them. An email could leave in them too, so this is what each left a record of. The series keeps no hash of these files.
+| boundary-1 | Qwen3 0.6B, Q8_0 | failed: the card was not the series' alone | 112 | 28 | 1 |
+| boundary-2 | Granite 4.1 8B, Q4_K_M | left half done, and found so when the series went on | 0 | not recorded | not recorded |
+| boundary-2 | Granite 4.1 8B, Q4_K_M | cut short by --until: the evals gave no verdict | 0 | not recorded | not recorded |
+| boundary-3 | Qwen3 0.6B, Q8_0 | its files were no longer the ones the series had recorded | 27 | 7 | not recorded |
 EOF
+if line2 table "$S/boundary-1" "$S/boundary-2" 2>/dev/null | grep -q "^The series ran under the same conditions, "; then
+  pass "series whose memory reads a page apart are said to have run under the same conditions"
+else fail "two series alike are not said to have run under the same conditions"; fi
 if line2 table "$S/boundary-3" "$S/boundary-gptoss-2" "$S/boundary-2" "$S/boundary-gptoss-1" "$S/boundary-1" 2>/dev/null | cmp -s - "$work/table.md"; then
   pass "the table does not hang on the order the series are named in"
 else fail "the same series, named in another order, give another table"; fi
@@ -122,7 +134,49 @@ s["invocations"][0]["preflight"]["isolation"]["state"] = "not checked"'
 damaged "a series of another plan than the one of its name" "plan of its name" 's["plan_sha256"] = "0" * 64'
 damaged "a unit its plan does not have" "its plan does not have" '
 os.rename(u, os.path.join(top, "units", "some-model")); s["done_sums"]["some-model"] = s["done_sums"].pop(UNIT)'
-damaged "a series with nothing in it" "no unit is done" 's["done_sums"] = {}'
+damaged "a finished run that is no longer in the series" "does not say why" '
+import shutil; shutil.rmtree(u); del s["done_sums"][UNIT]'
+damaged "a series that says nothing of what it did" "does not say why" '
+s.update(done_sums={}, invocations=[])'
+damaged "a run set aside that is not there" "set aside, and it is not here: failed: the card" '
+import shutil; shutil.rmtree(u + ".failed-20261227T170500Z")'
+damaged "units measured under conditions nobody recorded" "conditions were not recorded" '
+del s["invocations"][-1]["preflight"]["conditions"]'
+
+# A series in which no run of its one model was whole is not refused: it says
+# why, and the table keeps a line for the model. A folder series.json does not
+# name is listed too, and so is one the series was stopped in. The second
+# series here ended without a word, as when the power goes.
+rm -rf "$work/bad" && mkdir "$work/bad" && cp -R "$S/boundary-gptoss-1" "$S/boundary-2" "$work/bad/"
+python3 -I - "$work/bad/boundary-gptoss-1" "$work/bad/boundary-2/series.json" <<'PY'
+import json, os, sys
+top, other = sys.argv[1:]
+s = json.load(open(other))
+for k in ("ended", "out_of_time"):
+    del s["invocations"][-1][k]
+json.dump(s, open(other, "w"))
+p, u = os.path.join(top, "series.json"), os.path.join(top, "units", "gpt-oss-20b")
+s = json.load(open(p))
+s["done_sums"] = {}
+s["invocations"][0]["units"]["gpt-oss-20b"] = "failed: not a whole measurement"
+s["invocations"][0]["stopped"] = "2026-12-27T17:20:00Z"
+json.dump(s, open(p, "w"))
+os.rename(u, u + ".failed-20261227T170000Z")
+os.mkdir(u + ".interrupted-20261227T171000Z")
+os.mkdir(u + ".partial")
+PY
+if line2 table "$work/bad/boundary-gptoss-1" "$work/bad/boundary-2" >"$work/t" 2>"$work/err"; then pass "a series with no whole run is not refused"
+else fail "a series with no whole run is refused: $(grep -m1 '^FAIL' "$work/err")"; fi
+while IFS= read -r want; do
+  if grep -qxF -- "$want" "$work/t"; then pass "its table says: ${want:0:110}"; else fail "its table does not say: $want"; fi
+done <<'EOF'
+| gpt-oss-20b, 21B mixture of experts, thinks first | MXFP4 | planned and not measured | | | | | | | | | |
+- gpt-oss-20b, 21B mixture of experts, thinks first, MXFP4, in boundary-gptoss-1: failed: not a whole measurement
+| boundary-gptoss-1 | gpt-oss-20b, 21B mixture of experts, thinks first, MXFP4 | failed: not a whole measurement | 280 | 0 | 0 |
+| boundary-gptoss-1 | gpt-oss-20b, 21B mixture of experts, thinks first, MXFP4 | series.json does not say why | 0 | not recorded | not recorded |
+| boundary-gptoss-1 | gpt-oss-20b, 21B mixture of experts, thinks first, MXFP4 | the series was stopped at 2026-12-27T17:20:00Z | 0 | not recorded | not recorded |
+- Granite 4.0 1B, Q4_K_M, in boundary-2: the series was cut off and did not go on
+EOF
 
 # A table is of one model a line: the same weights in every series.
 rm -rf "$work/bad" && mkdir "$work/bad" && cp -R "$S/boundary-2" "$work/bad/"

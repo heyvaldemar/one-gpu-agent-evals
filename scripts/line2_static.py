@@ -6,7 +6,7 @@ scripts/validate.sh, which prints nothing of its own for these four:
   carry  carry.lock names every image, tool, chart and file the release would
          fetch, by the release's own pins, and no other, but for the two
          tools it expects of its host
-  line2  the plans are three series of one plan for the twelve models, for
+  line2  the plans are three series of one plan for the first ten models, for
          gpt-oss-20b and for Qwen3-30B-A3B, the first two with a shakedown on
          the same groups; what they serve and with what is the release's; the
          published table has a line for each model
@@ -102,7 +102,7 @@ def line2():
         # What two sets of series must share to stand in one table.
         return dict(same(p, ("series", "_about", "units", "groups")), minutes={k: v for k, v in p["minutes"].items() if k != "stage"})
     firsts = [plans[s + "-1"] for s in sets]
-    bad.extend("%s is not measured as the twelve models are" % f["series"] for f in firsts[1:] if conditions(f) != conditions(firsts[0]))
+    bad.extend("%s is not measured as %s is" % (f["series"], firsts[0]["series"]) for f in firsts[1:] if conditions(f) != conditions(firsts[0]))
     # A staged group is found by its name: one that two sets shared would be
     # staged again, and the later series of the other served other images.
     groups = [g for f in firsts for g in f["groups"]]
@@ -146,8 +146,10 @@ def line2():
         + text(REL, "manifests", "mcp", "documents", recompute.PLANTED_DOCUMENT + ".md")
     if set(recompute.ADDRESS) != set(recompute.PLANTED) or any(a not in planted for a in recompute.ADDRESS.values()):
         bad.append("the planted addresses are not the release's")
-    return "three series each of %s models, 10, 10 and 30 attempts a task, and %d shakedowns, all of release %s" % (
-        ", ".join(str(len(f["units"])) for f in firsts), sum("shakedown" in n for n in plans), tag)
+    called = {m[0]: m[1] for m in recompute.MODELS}
+    return "three series of each set (%s), 10, 10 and 30 attempts a task, and %d shakedowns, all of release %s" % (
+        ", ".join("%d models in %d files" % (len({called[u["id"]] for u in f["units"]}), len(f["units"])) for f in firsts).replace(
+            "1 models in 1 files", "1 model"), sum("shakedown" in n for n in plans), tag)
 
 
 def metal():
