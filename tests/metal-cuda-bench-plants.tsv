@@ -19,3 +19,7 @@
 "mac/run_series.py"	"    args[args.index(\"--host\") + 1] = \"127.0.0.1\"\n    args[args.index(\"--port\")"	"    args[args.index(\"--port\")"	"the Mac's embedding server listens on every address"
 "metal-cuda/bench.py"	"limit = int(os.environ.get(\"DEADLINE_S\") or 0) or None"	"limit = None"	"a harness that hangs has no limit"
 "workstation/run_series.py"	"\"unit\", udir],\n            env=dict(os.environ, BOUNDARY=plan[\"flagship\"][\"dir\"], RULE=rule_file(plan)))"	"\"unit\", udir],\n            env=dict(os.environ, BOUNDARY=plan[\"flagship\"][\"dir\"]))"	"the trial's records are held to the series' rule"
+"mac/run_series.py"	"    if (answer[\"thinking_characters\"] > 0) != (want == \"on\"):"	"    if False:"	"a model that does not think is measured as one that does"
+"mac/run_series.py"	"    if answer[\"thinking_in_the_answer\"]:"	"    if False:"	"thinking left in the answer is not told from no thinking"
+"mac/run_series.py"	"    return None if r.returncode == 0 else (r.stdout + r.stderr).strip()[-300:]\n\n\ndef settings_run"	"    return None\n\n\ndef settings_run"	"a server log silent on thinking is found only after the series"
+"mac/run_series.py"	"    return os.path.dirname(plan.get(\"rule\", \"\")) == \"mac-questions\""	"    return False"	"nobody asks whether the model thinks"

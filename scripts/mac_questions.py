@@ -252,6 +252,10 @@ def table(asked, dirs):
 def main(argv):
     if len(argv) >= 3 and argv[0] == "table" and argv[1] in ASKED["questions"]:
         return table(argv[1], argv[2:])
+    if len(argv) == 3 and argv[0] == "thought" and argv[2] in ("on", "off"):
+        if thought(argv[1]) == argv[2]:
+            return 0
+        sys.exit("the server's own log does not say that thinking is " + argv[2])
     sys.exit(__doc__)
 
 
