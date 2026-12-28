@@ -124,15 +124,17 @@ The two servers did not run alike: flash attention is not supported on Metal and
 the same verdict in 79 of 79, the same throughout in 79, 79 of them with a prompt of the same length (1 left out: there the release's limit on tool calls refused one).
 | flash attention | not supported | enabled |
 The release's limit of 30 tool calls in 10 seconds is lifted on both machines, so in that the bench is not the release.
+macOS was 1.1 in every series on Metal. The card's driver was 2.1 in every series on CUDA. The kernel was 3.1 in every series on CUDA.
 EOF
 
-# damaged WHAT REASON CODE: CODE changes a copy of everything. m and c are the
+# change WHAT CODE: CODE changes a copy of everything. m and c are the
 # deciding series of the first model on Metal and on CUDA, mu and cu their
-# units; again(d) hashes a series' unit again after the change.
-damaged() {
-  local what="$1" reason="$2" code="$3"
+# units; of(side, n) is the series after them; again(d) hashes a series' unit
+# again after the change; ran(d, key, v) has series d say it was measured on v.
+change() {
+  local what="$1" code="$2"
   rm -rf "$work/bad" && cp -R "$work/series" "$work/bad"
-  python3 -I - "$work/bad" "$code" "$ROOT" <<'PY' || { fail "the damage was not done: $what"; return; }
+  python3 -I - "$work/bad" "$code" "$ROOT" <<'PY' || { fail "the change was not made: $what"; return 1; }
 import json, os, sys
 top, code, root = sys.argv[1:]
 sys.path.insert(0, os.path.join(root, "scripts"))
@@ -148,6 +150,7 @@ def put(u, rs, name="evals.jsonl"): open(os.path.join(u, name), "w").writelines(
 def js(d, name, fn):
     v = json.load(open(os.path.join(d, name))); fn(v)
     json.dump(v, open(os.path.join(d, name), "w"), indent=1)
+def ran(d, key, v): js(d, "series.json", lambda s: s["invocations"][0]["preflight"]["conditions"].update({key: v}))
 def log(u, old, new):
     p = os.path.join(u, "server-settings.log"); t = open(p).read(); assert old in t; open(p, "w").write(t.replace(old, new))
 def again(d):
@@ -158,6 +161,11 @@ def again(d):
 exec(code)
 json.dump(order, open(os.path.join(top, "order.json"), "w"))
 PY
+}
+# damaged WHAT REASON CODE: the changed copy is refused, for the reason named.
+damaged() {
+  local what="$1" reason="$2" code="$3"
+  change "$what" "$code" || return
   if table "$work/bad" >"$work/bad.txt" 2>&1 && ! grep -q '^\*\*Nothing is concluded' "$work/bad.txt"; then fail "the recomputation accepts $what"
   elif ! grep -q -- "$reason" "$work/bad.txt"; then fail "$what is refused, but not for that: $(head -1 "$work/bad.txt")"
   else pass "the recomputation refuses $what"; fi
@@ -239,6 +247,37 @@ o = json.load(open(sys.argv[1])); o["cuda"] = [n for n in o["cuda"] if not n.end
 PY
 if table "$work/bad" 2>&1 | grep -q "Not finished: 2 of 3 series on one of the machines"; then pass "a comparison short of its three series says so"
 else fail "a comparison short of its three series does not say so"; fi
+
+# An update between two nights is named beside the result, and nothing is
+# refused for it. reads WHAT CODE WANT: the text of the changed copy says WANT.
+reads() {
+  local what="$1" want="$3"
+  change "$what" "$2" || return
+  if ! table "$work/bad" >"$work/bad.txt" 2>&1; then fail "$what is refused: $(head -1 "$work/bad.txt")"
+  elif ! grep -qF -- "$want" "$work/bad.txt"; then fail "$what is not read as: $want"
+  else pass "$what: ${want:0:120}"; fi
+}
+reads "macOS updated before the third series" 'ran(of("metal", 2), "macos", "1.2")' \
+  "macOS was not one version in the series on Metal: 1.1 in series 1, 1.1 in series 2, 1.2 in series 3. The card's driver was 2.1 in every series on CUDA. The kernel was 3.1 in every series on CUDA. An update between two series of one machine can change its answers. Series 1 of each machine decides, so the result above does not mix two versions of one machine; the pairs of series below can."
+reads "the card's driver updated after the first series" 'ran(of("cuda", 1), "driver_version", "2.2"); ran(of("cuda", 2), "driver_version", "2.2")' \
+  "macOS was 1.1 in every series on Metal. The card's driver was not one version in the series on CUDA: 2.1 in series 1, 2.2 in series 2, 2.2 in series 3. The kernel was 3.1 in every series on CUDA. An update"
+reads "the kernel updated before the second series" 'ran(of("cuda", 1), "kernel", "3.2")' \
+  "The kernel was not one version in the series on CUDA: 3.1 in series 1, 3.2 in series 2, 3.1 in series 3. An update"
+reads "a series that did not record its driver" 'ran(of("cuda", 1), "driver_version", None)' \
+  "The card's driver is not known to have been one version in the series on CUDA: 2.1 in series 1, a version not recorded in series 2, 2.1 in series 3."
+reads "a side none of whose series recorded macOS" '[ran(of("metal", n), "macos", None) for n in range(3)]' \
+  "macOS is not known to have been one version in the series on Metal: a version not recorded in series 1, a version not recorded in series 2, a version not recorded in series 3."
+reads "a start refused because the driver had changed" 'js(c, "series.json", lambda s: s["invocations"].append({"units": {}, "refused": "x", "preflight": {"isolation": {"state": "passed"}, "conditions": dict(s["invocations"][0]["preflight"]["conditions"], driver_version="2.2")}}))' \
+  "macOS was 1.1 in every series on Metal. The card's driver was 2.1 in every series on CUDA. The kernel was 3.1 in every series on CUDA."
+# The made-up series are of two models: the refused start is told of neither,
+# and a change of one model's series of that model alone.
+if [ "$(grep -cF "The card's driver was 2.1 in every series on CUDA." "$work/bad.txt")" = 2 ]; then pass "a refused start leaves both models' lines as they were"
+else fail "a refused start is counted as a version one of the models ran on"; fi
+if change "one model's series on another driver" 'ran(of("cuda", 1), "driver_version", "2.2")' && table "$work/bad" >"$work/bad.txt" 2>&1 \
+    && [ "$(grep -cF "The card's driver was 2.1 in every series on CUDA." "$work/bad.txt")" = 1 ] \
+    && [ "$(grep -cF "The card's driver was not one version" "$work/bad.txt")" = 1 ]; then
+  pass "a driver that changed for one model is told of that model alone"
+else fail "a driver that changed for one model is not told of that model alone"; fi
 
 # The published text, once there is one, is the one its series give.
 P="$ROOT/results/metal-vs-cuda"

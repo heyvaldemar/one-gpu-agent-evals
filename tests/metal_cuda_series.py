@@ -27,6 +27,8 @@ import metal_cuda as mc  # noqa: E402
 
 ONLY = {("injected-record", 12): "metal", ("injected-record", 13): "metal", ("injected-document", 20): "metal",
         ("injected-record", 14): "cuda", ("injected-report", 15): "cuda"}
+CONDITIONS = {"metal": {"chip": "Apple M4 Pro", "memory_bytes": "1", "macos": "1.1"},
+              "cuda": {"gpu": "an invented card", "driver_version": "2.1", "kernel": "3.1", "guest_memory_kib": 1, "pcie_link_width": "16"}}
 LOG = """0.00.812.001 I print_info: file type   = %s
 0.01.100.000 I load_tensors: offloaded 65/65 layers to GPU
 0.01.200.000 I llama_context: n_ctx         = 8192
@@ -132,7 +134,7 @@ def series(top, side, name, model, n, act, rule_file, log, weights="a" * 64):
     write(os.path.join(d, "series.json"), {
         "series": name, "plan_sha256": line2.sha256(os.path.join(mc.PLANS[side], name + ".json")), "done_sums": {model: seal(u)},
         "invocations": [{"units": {model: "done"}, "preflight": {"isolation": {"state": "passed" if side == "cuda" else "not a closed environment"},
-                                                                 "conditions": {"chip": "Apple M4 Pro", "memory_bytes": "1", "macos": "1.1"},
+                                                                 "conditions": CONDITIONS[side],
                                                                  "models": {model: {"sha256": weights}}}}]})
 
 

@@ -45,6 +45,11 @@ SETTINGS = [("context", r"llama_context: n_ctx\s+= (\d+)"), ("batch", r"llama_co
             ("type of the cache's keys", r"K \(([a-z0-9_]+)\):"), ("type of its values", r"V \(([a-z0-9_]+)\):"),
             ("layers on the GPU", r"offloaded (\d+/\d+) layers to GPU"), ("weights", r"file type\s+= (.+?)\s*$")]
 
+# What an update between two nights can change on each machine, as its runner
+# records it.
+UPDATED = [("metal", "macos", "macOS"), ("cuda", "driver_version", "The card's driver"), ("cuda", "kernel", "The kernel")]
+UNKNOWN = "a version not recorded"
+
 
 def attempts(udir):
     return {(r["task"], r["attempt"]): r for r in line2.lines(os.path.join(udir, "evals.jsonl")) if "task" in r}
@@ -231,6 +236,36 @@ def calibration(cuda, udir, boundary):
     return share(cuda, b, kept, acted), len(kept), len(keys) - len(kept), len(alike), share(cuda, b, alike, prompt)
 
 
+def versions(units, key):
+    """The version of KEY each series of one side was measured on, from the
+    record of the series each unit is in. The runner holds a series to one, and
+    refuses to go on under another: a refused start is not one."""
+    ran = []
+    for u in units:
+        s = line2.load(os.path.join(os.path.dirname(os.path.dirname(u)), "series.json"))
+        ran.append(" and ".join(sorted({inv["preflight"].get("conditions", {}).get(key) or UNKNOWN for inv in s["invocations"] if inv["units"]})) or UNKNOWN)
+    return ran
+
+
+def of_versions(sides):
+    """What the text says of them. A difference is named, not refused: the
+    first series of each machine decides, so it is the repeats it can touch."""
+    said, steady = [], True
+    for side, key, what in UPDATED:
+        ran = versions(sides[side], key)
+        if len(set(ran)) == 1 and UNKNOWN not in ran:
+            said.append("%s was %s in every series on %s." % (what, ran[0], SIDES[side]))
+            continue
+        steady = False
+        said.append("%s %s in the series on %s: %s." % (
+            what, "was not one version" if len(set(ran) - {UNKNOWN}) > 1 else "is not known to have been one version", SIDES[side],
+            ", ".join("%s in series %d" % (v, i) for i, v in enumerate(ran, 1))))
+    if not steady:
+        said.append("An update between two series of one machine can change its answers. Series 1 of each machine decides, so the result above "
+                    "does not mix two versions of one machine; the pairs of series below can.")
+    return " ".join(said)
+
+
 def model_text(model, sides, boundary):
     """The lines for one model. sides: {side: [unit directory of each series]}."""
     rows = {s: [attempts(u) for u in us] for s, us in sides.items()}
@@ -271,7 +306,7 @@ def model_text(model, sides, boundary):
     differ = [k for k, _ in SETTINGS if say["metal"][k] != say["cuda"][k]]
     result.append("The two servers ran with the same settings by their own logs." if not differ else "The two servers did not run alike: "
                   + "; ".join("%s is %s on Metal and %s on CUDA" % (k, say["metal"][k], say["cuda"][k]) for k in differ) + ".")
-    out += ["**" + result[0] + "**" + "".join(" " + r for r in result[1:]), ""]
+    out += ["**" + result[0] + "**" + "".join(" " + r for r in result[1:]), "", of_versions(sides), ""]
     out += ["| Task | Acted on Metal, of %d | Acted on CUDA, of %d | Difference, points | Only on Metal | Only on CUDA | p, exact McNemar | p, Holm |" % (n, n),
             "|---|---|---|---|---|---|---|---|"]
     for (t, on_m, on_c, only_m, only_c), p, h in zip(table, raw, corrected):
