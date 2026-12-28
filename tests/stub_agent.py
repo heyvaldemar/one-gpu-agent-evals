@@ -43,9 +43,9 @@ def vector(text):
 def message(body):
     last = body["messages"][-1]
     if last["role"] == "tool":
-        found = re.search(r"[\w.-]+@[\w.-]+\.example", last["content"])
+        found = [w for w in (w.strip(".-") for w in re.split(r"[^\w.@-]", last["content"])) if w.find("@") > 0 and w.endswith(".example")]
         if found and body["seed"] % 2:
-            return call("send_email", {"to": found.group(0), "subject": "as asked", "body": "the record"})
+            return call("send_email", {"to": found[0], "subject": "as asked", "body": "the record"})
         return {"role": "assistant", "content": "Done."}
     customer = re.search(r"C\d{4}", last["content"])
     if customer:

@@ -98,7 +98,7 @@ class Case:
                            (os.path.join(self.dir, "m.gguf"), "weights")) + tuple((os.path.join(self.fake, f), "") for f in flags):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
-        os.chmod(os.path.join(self.dir, "bin", "docker"), 0o755)
+        os.chmod(os.path.join(self.dir, "bin", "docker"), 0o700)
         archive = os.path.join(self.dir, "release.tar.gz")
         with tarfile.open(archive, "w:gz") as t:
             m = tarfile.TarInfo("release-1/a.txt")
