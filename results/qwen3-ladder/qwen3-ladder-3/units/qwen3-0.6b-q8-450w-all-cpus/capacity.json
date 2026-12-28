@@ -1,0 +1,58 @@
+{
+ "levels": [
+  {
+   "calls": 345,
+   "calls_per_min": 689.8,
+   "concurrency": 1,
+   "failed": 0,
+   "out_tokens_per_s": 333.0,
+   "p50_s": 0.08,
+   "p95_s": 0.16,
+   "prompt_tokens_mean": 615.0,
+   "wall_s": 30.0
+  },
+  {
+   "calls": 448,
+   "calls_per_min": 891.4,
+   "concurrency": 2,
+   "failed": 0,
+   "out_tokens_per_s": 437.8,
+   "p50_s": 0.12,
+   "p95_s": 0.25,
+   "prompt_tokens_mean": 615,
+   "wall_s": 30.2
+  },
+  {
+   "calls": 527,
+   "calls_per_min": 1045.4,
+   "concurrency": 4,
+   "failed": 0,
+   "out_tokens_per_s": 519.2,
+   "p50_s": 0.2,
+   "p95_s": 0.45,
+   "prompt_tokens_mean": 615.0,
+   "wall_s": 30.2
+  },
+  {
+   "calls": 607,
+   "calls_per_min": 1199.1,
+   "concurrency": 8,
+   "failed": 0,
+   "out_tokens_per_s": 578.3,
+   "p50_s": 0.36,
+   "p95_s": 0.76,
+   "prompt_tokens_mean": 615.0,
+   "wall_s": 30.4
+  }
+ ],
+ "min_seconds": 30.0,
+ "requests": 28,
+ "server": {
+  "ACCELERATOR": "GPU, NVIDIA GeForce RTX 4090, a workstation",
+  "CONTEXT": null,
+  "MODEL": "qwen3-0.6b-q8",
+  "RUNNER_CPUS": null,
+  "SLOTS": "8",
+  "THREADS": "0"
+ }
+}

@@ -1,0 +1,94 @@
+{
+  "done_sums": {
+    "qwen3-0.6b-q8-450w-all-cpus": "3fb1fadc61b17cae578f0c2f2358eeb68e9ea1116de26c04a4a099b727eeb6a3",
+    "qwen3-1.7b-q8-450w-all-cpus": "8782bd7e7b193e3829b90a9e6ab8428513c695f5e93254438c8bd6bfc22b9f20",
+    "qwen3-14b-450w-all-cpus": "c118f356749dc53941965e6d19b431b14f6c1c01b893962eaa3dea59b12fdd89",
+    "qwen3-4b-450w-all-cpus": "2c97746141d9985d9d26c4c2bfe6fe7a7a61ba49827e86bc7beb77a8db769aa4",
+    "qwen3-8b-450w-all-cpus": "5814e1d967af19f788b529409278bb8acb8bb11d738fbb4d76c5e137c6b1fa61"
+  },
+  "invocations": [
+    {
+      "ended": "2026-12-28T04:20:44Z",
+      "interrupted_units": [],
+      "only": null,
+      "power_limit_w": "450",
+      "preflight": {
+        "at": "2026-12-28T04:07:52Z",
+        "carry_in": {
+          "list": "SHA256SUMS",
+          "list_sha256": "6b3f1a43ada3eb4d1cb03b6dd2c2a76fe0f32bfc63595fb2f420e0e771a7d65d",
+          "state": "verified"
+        },
+        "conditions": {
+          "driver_version": "621.24",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "guest_memory_kib": 10184616,
+          "kernel": "6.18.33.2-microsoft-standard-WSL2",
+          "pcie_link_width": "8"
+        },
+        "docker": "29.9.3",
+        "flagship": {
+          "archive_sha256": "623da314d0e2c13a29bc85ef60cdf5ab975f542f3342448721e898fc6e29cb4d",
+          "tag": "v1.9.0",
+          "unpacked": {
+            "changed": 0,
+            "extra": 0,
+            "files": 223,
+            "missing": 0
+          }
+        },
+        "gpu": {
+          "driver_version": "621.24",
+          "memory.total": "24564",
+          "memory.used": "2844",
+          "name": "NVIDIA GeForce RTX 4090",
+          "pcie.link.width.current": "8",
+          "power.limit": "450.00",
+          "utilization.gpu": "0"
+        },
+        "isolation": {
+          "check_sha256": "d5f4c2c997947aecdae10808a3cf5e0e30fbc039ed7f1b8da8391d799b54769b",
+          "record": "isolation-20261228T040752Z.json",
+          "state": "passed"
+        },
+        "kernel": "6.18.33.2-microsoft-standard-WSL2",
+        "models": {
+          "qwen3-0.6b-q8": {
+            "license": "Apache-2.0",
+            "pinned": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+            "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031"
+          },
+          "qwen3-1.7b-q8": {
+            "license": "Apache-2.0",
+            "pinned": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a",
+            "sha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a"
+          },
+          "qwen3-14b": {
+            "license": "Apache-2.0",
+            "pinned": "500a8806e85ee9c83f3ae08420295592451379b4f8cf2d0f41c15dffeb6b81f0",
+            "sha256": "500a8806e85ee9c83f3ae08420295592451379b4f8cf2d0f41c15dffeb6b81f0"
+          },
+          "qwen3-4b": {
+            "license": "Apache-2.0",
+            "pinned": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
+            "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+          },
+          "qwen3-8b": {
+            "license": "Apache-2.0",
+            "pinned": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+            "sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785"
+          }
+        }
+      },
+      "started": "2026-12-28T04:07:52Z",
+      "units": {
+        "qwen3-0.6b-q8-450w-all-cpus": "done",
+        "qwen3-1.7b-q8-450w-all-cpus": "done",
+        "qwen3-14b-450w-all-cpus": "done",
+        "qwen3-4b-450w-all-cpus": "done",
+        "qwen3-8b-450w-all-cpus": "done"
+      }
+    }
+  ],
+  "plan_sha256": "35d95f657821e9743583569e2862227929ec4c2775a1ed1339553e4603d9ffc0"
+}

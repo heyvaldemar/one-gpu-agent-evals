@@ -96,7 +96,7 @@ import hashlib, json, os, re, sys
 root = sys.argv[1]; bad = []
 # A Mac series' plan is in mac/plans, the station's in workstation/plans.
 for where, count in (("results/line1", 3), ("results/mac-vs-4090", 9), ("results/power-curve", 3),
-                     ("results/quant-bridge", 3), ("results/granite-curve", 3)):
+                     ("results/quant-bridge", 3), ("results/granite-curve", 3), ("results/qwen3-ladder", 3)):
     top = os.path.join(root, where); seen = 0
     for s in sorted(os.listdir(top)):
         if not os.path.isdir(os.path.join(top, s)):
@@ -136,7 +136,7 @@ fi
 # The station's lines of three series each: results/<line>/TABLE.md is what
 # recompute.py units gives from the series under it, each unit done, whole
 # and recomputed from its calls.
-for line in power-curve quant-bridge granite-curve; do
+for line in power-curve quant-bridge granite-curve qwen3-ladder; do
   if python3 -I "$ROOT/scripts/recompute.py" units "$ROOT/results/$line/$line-1" "$ROOT/results/$line/$line-2" \
       "$ROOT/results/$line/$line-3" 2>"$work/$line.err" >"$work/$line.md" \
       && cmp -s "$work/$line.md" "$ROOT/results/$line/TABLE.md"; then
