@@ -51,7 +51,7 @@ jobs:
   lint:
     name: Static checks and the recomputation
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -145,7 +145,9 @@ jobs:
   # file or a flagship tree that is not the pinned one, a card that cannot be
   # read, an isolation check that fails. A job of its own: each plant runs the
   # whole test again, about a minute and a half, and there are two dozen of
-  # them: some 40 minutes in all.
+  # them: about 21 minutes in all on 28 December 2026. The Mac's runner, its
+  # nights and the wall-power logger are the job after it, mac: together the
+  # two ran past one job's 60 minutes.
   series:
     name: The series runner, and the breaks it exists for
     runs-on: ubuntu-latest
@@ -166,6 +168,25 @@ jobs:
         run: |
           ./tests/series.sh | tee -a "$GITHUB_STEP_SUMMARY"
           PLANTS=tests/series-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/series.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The Mac's series runner (ADR 5), its windows by night and the wall-power
+  # logger, each held to its breaks: about 17, 23 and a few minutes on 28
+  # December 2026, some 45 in all.
+  mac:
+    name: The Mac's series runner and its nights, and the breaks they exist for
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Tools, pinned and checked
+        run: echo "$(./scripts/install-tools.sh)" >> "$GITHUB_PATH"
+
+      - name: The flagship's release, verified as a stranger would
+        run: echo "FLAGSHIP=$(./scripts/sources.sh path flagship)" >> "$GITHUB_ENV"
 
       - name: The Mac's series runner (ADR 5), and the breaks it exists for
         run: |
@@ -237,7 +258,7 @@ jobs:
   e2e:
     name: The CPU row on kind, recomputed from its records
     runs-on: ubuntu-latest
-    needs: [repo, lint, series]
+    needs: [repo, lint, series, mac]
     if: github.event_name != 'schedule' || needs.repo.outputs.public == 'true'
     # Up takes about three minutes with the weights' download, the series
     # about two; the plants run the series again on the same cluster, once
