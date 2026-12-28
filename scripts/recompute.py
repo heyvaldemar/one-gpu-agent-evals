@@ -6,6 +6,7 @@ each call.
     recompute.py table DIR                    one table from every series under DIR
     recompute.py set DIR                      line 1's table from a set of series under DIR
     recompute.py compare SERIES...            machines side by side, from the series named
+    recompute.py units SERIES...              one line's units side by side, from its series
 
 A series measured on a workstation is not signed by CI. What CI can do is
 take the record of every call (loadgen/calls.py) and compute each level's
@@ -393,7 +394,86 @@ def compare(series_dirs):
         "The machines held their levels for different lengths of time, so their rows are not one measurement."))
 
 
+def units(series_dirs):
+    """One line of the station: one plan measured as several series, each
+    unit a row with the median of the series and its lowest and highest.
+    Every series must hold the same units, each done, whole and recomputed
+    from its calls. A card's memory in use counts every process on it, and
+    what else ran changed from one series to the next, so the row gives what
+    each series' server added: its peak less the first reading, taken before
+    the server started. Under the table, how long a level was held and how far one
+    unit's series spread at the top concurrency, so that a difference smaller
+    than that is not read as one."""
+    names = [os.path.basename(s.rstrip("/")) for s in series_dirs]
+    held = {n: sorted(os.listdir(os.path.join(s, "units"))) for n, s in zip(names, series_dirs)}
+    if len(names) < 2 or any(held[n] != held[names[0]] for n in names):
+        sys.exit("the series named do not hold the same units: %s" % held)
+    seconds, rows = set(), []
+    for u in held[names[0]]:
+        runs, unit = [], None
+        for s in series_dirs:
+            d = os.path.join(s, "units", u)
+            if not os.path.isfile(os.path.join(d, "done")):
+                sys.exit("%s is not done" % d)
+            with contextlib.redirect_stdout(sys.stderr):
+                if check(os.path.join(d, "capacity.json"), os.path.join(d, "calls.jsonl")) != 0:
+                    sys.exit("%s does not follow from its call records" % d)
+            m = json.load(open(os.path.join(d, "manifest.json"), encoding="utf-8"))["unit"]
+            if unit is not None and m != unit:
+                sys.exit("%s is not the same unit in every series" % u)
+            unit = m
+            seconds.add(json.load(open(os.path.join(d, "capacity.json"), encoding="utf-8")).get("min_seconds"))
+            f = unit_figures(d)
+            first = samples(os.path.join(d, "gpu-samples.csv"))
+            before = first[0][1]["memory_bytes"] if first else None
+            f["added"] = f["memory"] - before if f["memory"] is not None and before is not None else None
+            runs.append(f)
+        rows.append((u, unit, runs))
+
+    def spread(xs, fmt):
+        xs = [x for x in xs if x is not None]
+        if not xs:
+            return "not measured"
+        if len(xs) == 1:
+            return fmt % xs[0]
+        return (fmt + " (" + fmt + "-" + fmt + ")") % (statistics.median(xs), min(xs), max(xs))
+
+    unread = "not shown: fewer than %d readings inside the window" % MIN_READINGS
+    print("Measured on a workstation with an RTX 4090, series %s, each unit whole and recomputed from its call "
+          "records; figures are the median of the series with the lowest and highest in brackets." % ", ".join(names))
+    print()
+    print("| Model | Power limit | Output tokens/s, one call | Output tokens/s at the top concurrency "
+          "| Calls a minute there | p95 there | Card memory the server added "
+          "| Board power there | Wh per 1M output tokens | Failed |")
+    print("|---|---|---|---|---|---|---|---|---|---|")
+    worst = None
+    for u, m, f in rows:
+        cpm = [x["top_cpm"] for x in f]
+        mid = statistics.median(cpm)
+        if mid and (worst is None or (max(cpm) - min(cpm)) / mid * 100 > worst[0]):
+            worst = ((max(cpm) - min(cpm)) / mid * 100, u)
+        powered = [x for x in f if x["power"] is not None]
+        print("| %s | %d W | %s | %s at %d | %s | %s | %s | %s | %s | %d of %d |" % (
+            m["model"], m["power_limit_w"], spread([x["one_out"] for x in f], "%.1f"),
+            spread([x["top_out"] for x in f], "%.1f"), f[0]["top"], spread(cpm, "%.1f"),
+            spread([x["top_p95"] for x in f], "%.2f s"),
+            spread([x["added"] / 1e9 if x["added"] is not None else None for x in f], "%.1f GB"),
+            spread([x["power"] for x in powered], "%.0f W") if powered else unread,
+            "not shown: part of the model runs on the CPU, which the board power leaves out"
+            if any(x["on_cpu"] for x in f) else spread([x["wh_per_m"] for x in powered], "%.0f") if powered else unread,
+            sum(x["failed"] for x in f), sum(x["calls"] for x in f)))
+    held_for = " or ".join("not recorded" if x is None else "%g s" % x
+                           for x in sorted(seconds, key=lambda x: (x is None, x)))
+    print()
+    print("Each level was held for at least %s. At the top concurrency one unit's series differ by up to %.0f %% "
+          "of their median calls a minute (%s). Power is the card's board power read by nvidia-smi, not the "
+          "machine at the wall." % (held_for, worst[0] if worst else 0, worst[1] if worst else "none"))
+
+
 if __name__ == "__main__":
+    if len(sys.argv) >= 3 and sys.argv[1] == "units":
+        units(sys.argv[2:])
+        sys.exit(0)
     if len(sys.argv) >= 3 and sys.argv[1] == "compare":
         compare(sys.argv[2:])
         sys.exit(0)

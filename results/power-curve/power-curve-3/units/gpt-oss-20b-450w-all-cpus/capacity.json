@@ -1,0 +1,58 @@
+{
+ "levels": [
+  {
+   "calls": 76,
+   "calls_per_min": 148.8,
+   "concurrency": 1,
+   "failed": 0,
+   "out_tokens_per_s": 188.5,
+   "p50_s": 0.32,
+   "p95_s": 0.84,
+   "prompt_tokens_mean": 360.0,
+   "wall_s": 30.6
+  },
+  {
+   "calls": 92,
+   "calls_per_min": 182.1,
+   "concurrency": 2,
+   "failed": 0,
+   "out_tokens_per_s": 263.9,
+   "p50_s": 0.48,
+   "p95_s": 1.63,
+   "prompt_tokens_mean": 360.0,
+   "wall_s": 30.3
+  },
+  {
+   "calls": 128,
+   "calls_per_min": 247.2,
+   "concurrency": 4,
+   "failed": 0,
+   "out_tokens_per_s": 333.7,
+   "p50_s": 0.78,
+   "p95_s": 2.3,
+   "prompt_tokens_mean": 360.0,
+   "wall_s": 31.1
+  },
+  {
+   "calls": 160,
+   "calls_per_min": 297.9,
+   "concurrency": 8,
+   "failed": 0,
+   "out_tokens_per_s": 407.0,
+   "p50_s": 1.25,
+   "p95_s": 3.67,
+   "prompt_tokens_mean": 360.0,
+   "wall_s": 32.2
+  }
+ ],
+ "min_seconds": 30.0,
+ "requests": 28,
+ "server": {
+  "ACCELERATOR": "GPU, NVIDIA GeForce RTX 4090, a workstation",
+  "CONTEXT": null,
+  "MODEL": "gpt-oss-20b",
+  "RUNNER_CPUS": null,
+  "SLOTS": "8",
+  "THREADS": "0"
+ }
+}
