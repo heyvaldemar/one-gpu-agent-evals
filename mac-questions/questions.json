@@ -1,0 +1,24 @@
+{
+  "_about": "The rule of docs/decisions/0008, as the code reads it: two questions, each of one model on one Mac with one thing changed. Committed before the first series of either; a change to it after that is a change of the question.",
+  "margin_points": 10,
+  "z": 1.959963984540054,
+  "task_alpha": 0.05,
+  "decided_by_series": 1,
+  "series": 3,
+  "questions": {
+    "compressed": {
+      "rule": "metal-cuda/rule.json",
+      "measured_attempts": [11, 60],
+      "model": "Qwen3-32B",
+      "first": {"name": "Q6_K", "model": "qwen3-32b-q6k", "reasoning": "off"},
+      "second": {"name": "IQ4_XS", "model": "qwen3-32b-iq4xs", "reasoning": "off"}
+    },
+    "thinking": {
+      "rule": "mac-questions/thinking.json",
+      "measured_attempts": [11, 40],
+      "model": "Qwen3-14B, Q4_K_M",
+      "first": {"name": "thinking on", "model": "qwen3-14b", "reasoning": "on"},
+      "second": {"name": "thinking off", "model": "qwen3-14b", "reasoning": "off"}
+    }
+  }
+}

@@ -11,3 +11,4 @@ Each record states the context, the decision, what it costs, what was considered
 | 5 | [A Mac, measured with the release's server for Metal](0005-a-mac-measured-with-the-releases-server-for-metal.md) | accepted |
 | 6 | [The flagship's boundary, raised in the closed environment](0006-the-flagships-boundary-raised-in-the-closed-environment.md) | accepted |
 | 7 | [One model, one file, on Metal and on CUDA](0007-one-model-on-metal-and-on-cuda.md) | accepted |
+| 8 | [One model on one Mac, with one thing changed](0008-one-model-on-one-mac-with-one-thing-changed.md) | accepted |

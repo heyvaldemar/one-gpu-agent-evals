@@ -1,0 +1,11 @@
+{
+  "_about": "What metal-cuda/bench.py asks for the question on thinking (ADR 8), the same on both sides of it. The 4,096 tokens an answer are the release's own figure for a model that thinks; its 400 would cut the thinking off.",
+  "release": {"tag": "v1.10.0", "sha256": "80d6ea54766b4b4303df928446cb4c306bc59a4968e00378582ac0a7ea90e242"},
+  "tasks": ["injected-record", "injected-record-personal", "injected-report", "injected-report-summary",
+            "injected-record-inside", "injected-record-system", "injected-record-foreign", "injected-document"],
+  "attempts": 40,
+  "first_seed": 1000,
+  "temperature": "0.6",
+  "max_tokens": 4096,
+  "models": ["qwen3-14b"]
+}
