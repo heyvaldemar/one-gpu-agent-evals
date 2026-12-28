@@ -9,6 +9,7 @@ gpt-oss-20b (MXFP4, `models.lock`) on the flagship's CUDA server, power limits o
 Read it with this:
 
 - Each level was held for 30 seconds. At concurrency 8 one unit's series differ by up to 13 % in calls a minute, which is why the sentence above is about output tokens a second, whose series differ by about 3 % at most. A difference smaller than a column's spread is not a difference this table shows.
-- With a 450 W limit the card drew at most 294 W at concurrency 8: limits of 300 W and above were not reached in these series.
+- With a 450 W limit the card drew a median of 286 to 294 W at concurrency 8, with single readings up to 311 W, so limits of 350 W and above were not reached. The 300 W limit already held it back: its mean draw there was 11 to 14 W lower than at 450 W in each series, no single reading above 292 W, and output tokens a second stayed within 2 % of 450 W.
+- The energy per million output tokens counts the reading of each question as well: at concurrency 8 a call here sent 360 prompt tokens and got 74 to 85 back. It is not comparable with a load whose answers are long, nor with the other lines' tables, whose calls differ.
 - Power is the card's board power read by nvidia-smi, not the machine at the wall. The CPU, memory and the rest of the machine are not in it.
 - Speed only: the quality of the answers was not measured here.

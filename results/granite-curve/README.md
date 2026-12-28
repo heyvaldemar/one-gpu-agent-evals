@@ -9,6 +9,8 @@ Granite 4.0 1B and Granite 4.1 3B and 8B, all three in Q4_K_M from IBM's own rep
 Read it with this:
 
 - Each level was held for 30 seconds. At concurrency 8 one unit's series differ by up to 12 % in calls a minute. A difference smaller than a column's spread is not a difference this table shows: at concurrency 8 the 1B and the 3B serve calls a minute within each other's spread, and this table does not tell them apart there.
+- The 1B is from the Granite 4.0 release and the 3B and the 8B from 4.1, so the step from 1B to 3B changes the release as well as the size.
+- The energy per million output tokens counts the reading of each question as well: at concurrency 8 a call here sent 636 prompt tokens and got 21 to 24 back, so most of each call's tokens are read, not written. The figures hold for short answers to long questions; they are not comparable with a load whose answers are long, nor with the other lines' tables, whose calls differ.
 - The memory is what each series' server added to the card: its peak less the reading before the server started.
 - Power is the card's board power read by nvidia-smi, not the machine at the wall.
 - Speed, memory and energy only: the quality of the answers was not measured here, so nothing in this table says that one size answers better or worse than another.
