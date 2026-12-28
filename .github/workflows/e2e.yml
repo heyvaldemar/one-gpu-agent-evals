@@ -58,6 +58,15 @@ jobs:
         with:
           persist-credentials: false
 
+      # The plants of five of the tests below run side by side, one a core
+      # (PLANT_JOBS): those tests work in a directory of their own and share
+      # nothing. They were 44 of this job's 52 minutes on 28 December 2026. The
+      # others hold a port, start containers or count seconds, and go one by one.
+      - name: The runner of the breaks, and the breaks it exists for
+        run: |
+          ./tests/plant_runner.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/plant-runner-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/plant_runner.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: ShellCheck
         run: |
           shellcheck --version
@@ -96,7 +105,7 @@ jobs:
       - name: The static checks, and the breaks they exist for
         run: |
           ./scripts/validate.sh | tee -a "$GITHUB_STEP_SUMMARY"
-          PLANTS=tests/static-plants.tsv python3 -I -u tests/plant-violations.py -- bash scripts/validate.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/static-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash scripts/validate.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: The load generator and the recomputation, and the breaks they exist for
         run: |
@@ -112,17 +121,17 @@ jobs:
       - name: Line 2's recomputation, and the breaks it exists for
         run: |
           ./tests/line2.sh | tee -a "$GITHUB_STEP_SUMMARY"
-          PLANTS=tests/line2-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/line2.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/line2-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash tests/line2.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: The recomputation of Metal against CUDA, and the breaks it exists for
         run: |
           ./tests/metal_cuda.sh | tee -a "$GITHUB_STEP_SUMMARY"
-          PLANTS=tests/metal-cuda-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/metal_cuda.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/metal-cuda-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash tests/metal_cuda.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: The recomputation of the two questions on one Mac, and the breaks it exists for
         run: |
           ./tests/mac_questions.sh | tee -a "$GITHUB_STEP_SUMMARY"
-          PLANTS=tests/mac-questions-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/mac_questions.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/mac-questions-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash tests/mac_questions.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
       # The runner stopped, and made to wait for what does not come, with a
       # stand-in for Docker; the runner whole is the job after this one.
@@ -138,7 +147,7 @@ jobs:
       - name: Line 3's training data, and the breaks it exists for
         run: |
           ./tests/train_data.sh | tee -a "$GITHUB_STEP_SUMMARY"
-          PLANTS=tests/train-data-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/train_data.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/train-data-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash tests/train_data.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The workstation's series runner (ADR 3), on a plan whose server is the
   # stub in a container: a whole series, a unit cut short and redone, a model
