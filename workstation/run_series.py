@@ -237,7 +237,7 @@ def unpack(archive, root):
         if os.path.lexists(new):
             shutil.rmtree(new)
         os.makedirs(new)
-        os.chmod(new, 0o755)
+        os.chmod(new, 0o700)  # the client's container reads it as this same user
         with tarfile.open(archive) as t:
             for m in t:
                 m.name = m.name.partition("/")[2]

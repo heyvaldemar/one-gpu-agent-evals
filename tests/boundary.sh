@@ -135,7 +135,7 @@ if [ "$rc" = 0 ]; then pass "the third start finished the series on top of that:
 else sudo tail -80 "$DIR/work/runner.log"; fail "the third start exited $rc"; exit 1; fi
 if own_docker && [ "$(left)" = 0 ] && ! grep -q "$DIR/work/engine/" /proc/self/mountinfo; then
   pass "the machine's own Docker is back again, and nothing of the line's is running or mounted"; else fail "the machine's own Docker is not back"; fi
-# Twelve models in three groups go through one disk. A group may leave its
+# Twelve model files in three groups go through one disk. A group may leave its
 # signed bundle; the engine keeps the images the runner loads into it and
 # nothing of a model, whether a start ended, was stopped or was killed.
 kept3="$(mb "$DIR/work/engine")" bundle="$(mb "$DIR/work/groups/a/src/.cache/airgap/bundle.tar")" group="$(mb "$DIR/work/groups/a")"
