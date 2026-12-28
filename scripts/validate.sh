@@ -26,6 +26,8 @@
 #   metal   the comparison of Metal and CUDA asks the release's own planted
 #           tasks with its seeds and settings, by one rule and in plans that
 #           are alike on both machines (scripts/line2_static.py too)
+#   questions  the two questions on one Mac (ADR 8) change one thing each, and
+#           ask the rest as the comparison does (scripts/line2_static.py too)
 # tests/static-plants.tsv breaks each of them; each must notice.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -209,6 +211,9 @@ ours = list(plan["server"]["args"])
 if any(u.get("evals") for u in plan["units"]):
     for flag, value in (("-c", "8192"), ("-np", "1")):
         theirs[theirs.index(flag) + 1] = value
+# One side of ADR 8's second question thinks; the `questions` check holds which.
+if plan.get("rule") == "mac-questions/thinking.json" and ours[-6:-4] == ["--reasoning", "on"]:
+    ours[-5] = "off"
 for a in (theirs, ours):
     for flag in ("-m", "--alias"):
         if flag in a:
@@ -256,8 +261,9 @@ PY
 
 check_carry() { check_line2; }
 check_metal() { check_line2; }
+check_questions() { check_line2; }
 check_line2() {
-  # Verified here, on first use: only these three read the release line 2 runs.
+  # Verified here, on first use: only these four read the release line 2 runs.
   BOUNDARY="${BOUNDARY:-$("$ROOT/scripts/sources.sh" path boundary)}" || { fail "the release line 2 runs is not verified"; return; }
   python3 -I "$ROOT/scripts/line2_static.py" "$check" "$BOUNDARY" || failed=1
 }
@@ -266,7 +272,7 @@ check_private() {
   python3 -I "$ROOT/scripts/private_check.py" "$ROOT" || failed=1
 }
 
-all=(pins models args deploy kind plan carry line2 metal private)
+all=(pins models args deploy kind plan carry line2 metal questions private)
 for check in "${@:-${all[@]}}"; do
   if [[ " ${all[*]} " != *" $check "* ]]; then
     echo "no check named $check (checks: ${all[*]})" >&2
@@ -282,6 +288,7 @@ for check in "${@:-${all[@]}}"; do
     carry) check_carry ;;
     line2) check_line2 ;;
     metal) check_metal ;;
+    questions) check_questions ;;
     private) check_private ;;
   esac
 done

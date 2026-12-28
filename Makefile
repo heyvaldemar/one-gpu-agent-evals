@@ -23,6 +23,8 @@ check: tools
 	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/line2-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/line2.sh
 	BOUNDARY="$(BOUNDARY_DIR)" ./tests/metal_cuda.sh
 	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/metal-cuda-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/metal_cuda.sh
+	BOUNDARY="$(BOUNDARY_DIR)" ./tests/mac_questions.sh
+	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/mac-questions-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/mac_questions.sh
 	BOUNDARY="$(BOUNDARY_DIR)" ./tests/metal_cuda_bench.sh
 	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/metal-cuda-bench-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/metal_cuda_bench.sh
 	FLAGSHIP="$(FLAGSHIP_DIR)" ./tests/train_data.sh
