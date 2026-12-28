@@ -9,8 +9,8 @@
 #   - a unit of evals has no calls.jsonl: its window is the harness's own, from
 #     client.json, and a second user inside it fails the unit all the same;
 #   - samples that are not nvidia-smi's (a Mac's) are not checked;
-#   - every unit published under results/line1, power-curve, quant-bridge and
-#     granite-curve passes.
+#   - every unit published under results/line1, power-curve, quant-bridge,
+#     granite-curve and qwen3-ladder passes.
 # tests/card-alone-plants.tsv breaks the check in turn; this test must notice.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -123,9 +123,9 @@ if check "$work/mac"; then
 else
   fail "a Mac's samples: $(cat "$work/out.txt")"
 fi
-units=("$ROOT"/results/{line1,power-curve,quant-bridge,granite-curve}/*/units/*)
+units=("$ROOT"/results/{line1,power-curve,quant-bridge,granite-curve,qwen3-ladder}/*/units/*)
 if python3 -I "$ROOT/workstation/card_alone.py" "${units[@]}" >"$work/out.txt" 2>&1; then
-  pass "every published unit of line 1 and of the station's three lines (${#units[@]}) had the card to itself"
+  pass "every published unit of line 1 and of the station's four lines (${#units[@]}) had the card to itself"
 else
   fail "a published unit: $(grep FAIL "$work/out.txt" | head -3 | tr '\n' ' ')"
 fi

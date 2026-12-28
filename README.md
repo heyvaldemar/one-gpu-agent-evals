@@ -8,11 +8,12 @@ Every number here is measured on a workstation with an RTX 4090, outside CI, and
 
 **Line 1 is out: [results/line1/TABLE.md](results/line1/TABLE.md).** Measured on a workstation with an RTX 4090, the flagship's Granite-4.0-1B and Granite-4.1-8B on its CUDA server, in three series on three days (line1-2, line1-3, line1-4); each number is the median of three series with the lowest and highest in brackets, computed in CI from the record of every call. None of the 24,936 calls failed. Granite-4.1-8B at concurrency 8 makes 703.6 (679.2-710.1) calls a minute at 450 W and 698.9 (688.4-701.3) at 350 W: the lower limit costs 0.7% there and at most 1.1% at any concurrency, and four server CPUs instead of all of them stay within 4.2%, inside the 4.5% its series spread. Granite-4.0-1B's three series spread up to 19.5% apart, so its differences between power limits and CPU counts, up to 8.3%, cannot be told apart from that spread.
 
-**Three more questions on the same card, three series each, computed in CI the same way.** Each table has the question it answers and one finding that holds in all three series beside it:
+**Four more questions on the same card, three series each, computed in CI the same way.** Each table has the question it answers and one finding that holds in all three series beside it:
 
 - [results/power-curve](results/power-curve/README.md): how far the power limit can come down before gpt-oss-20b serves less;
 - [results/quant-bridge](results/quant-bridge/README.md): what a more compressed file of Qwen3-4B and Qwen3-14B changes in speed and the card's memory;
-- [results/granite-curve](results/granite-curve/README.md): what size costs within one family, Granite at 1B, 3B and 8B.
+- [results/granite-curve](results/granite-curve/README.md): what size costs within one family, Granite at 1B, 3B and 8B;
+- [results/qwen3-ladder](results/qwen3-ladder/README.md): what each step up the Qwen3 ladder costs, from 0.6B to 14B.
 
 They measure speed, memory and power, not the quality of the answers.
 
