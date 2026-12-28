@@ -165,6 +165,26 @@ else
   fail "two series of one plan can run on the same day, a plan that repeats none waits, or the queue stalls behind a waiting repeat"
 fi
 
+# same: two statuses that differ only in their time are the same; a
+# different action or detail, or a second file that is missing or not JSON,
+# is not. Checked on files written here, so no clock decides it.
+mkdir -p "$work/same"
+printf '{"action": "wait", "at": "2026-12-28T16:05:00Z", "detail": "2026-12-29"}\n' >"$work/same/a.json"
+printf '{"action": "wait", "at": "2026-12-28T17:05:09Z", "detail": "2026-12-29"}\n' >"$work/same/b.json"
+printf '{"action": "run", "at": "2026-12-28T17:05:09Z", "detail": "2026-12-29"}\n' >"$work/same/c.json"
+printf '{"action": "wait", "at": "2026-12-28T17:05:09Z", "detail": "2026-12-30"}\n' >"$work/same/d.json"
+printf 'not json\n' >"$work/same/e.json"
+python3 -I "$ROOT/mac/nightly.py" same "$work/same/a.json" "$work/same/b.json"; s_time=$?
+python3 -I "$ROOT/mac/nightly.py" same "$work/same/a.json" "$work/same/c.json"; s_action=$?
+python3 -I "$ROOT/mac/nightly.py" same "$work/same/a.json" "$work/same/d.json"; s_detail=$?
+python3 -I "$ROOT/mac/nightly.py" same "$work/same/a.json" "$work/same/none.json"; s_none=$?
+python3 -I "$ROOT/mac/nightly.py" same "$work/same/a.json" "$work/same/e.json"; s_bad=$?
+if [ "$s_time" = 0 ] && [ "$s_action" = 1 ] && [ "$s_detail" = 1 ] && [ "$s_none" = 1 ] && [ "$s_bad" = 1 ]; then
+  pass "same: statuses that differ only in their time are the same; another action or detail, a missing file or one that is not JSON is not"
+else
+  fail "same answers wrong: time $s_time, action $s_action, detail $s_detail, missing $s_none, not JSON $s_bad (want 0 1 1 1 1)"
+fi
+
 # The planned length and the fit inside a window.
 if python3 -I - "$ROOT/mac/nightly.py" <<'PY'
 import importlib.util, sys
