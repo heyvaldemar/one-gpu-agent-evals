@@ -19,6 +19,13 @@ other column has:
                     series ran out of time before it
   gpt-oss-20b       in two series of its own plan; never writes either, but
                     in the first is cut short once before it has answered
+
+Four runs do not count, and each left something else behind: one that failed
+with its records whole and an email that got out; one left half done and then
+one cut short, of the same model, with no record at all; and one whose files
+were damaged, a line of its record broken off. The second series of
+gpt-oss-20b ran with another driver, and the environment's memory reads a page
+apart from one series to the next, which is not another condition.
 """
 import hashlib
 import json
@@ -115,6 +122,19 @@ def unit(udir, model, follows, series, bringup, attempts):
     return seal(udir)
 
 
+def aside(sdir, name, why=None, **keep):
+    """A run set aside under NAME: what the runner leaves, unsealed."""
+    u = os.path.join(sdir, "units", name)
+    if keep:
+        unit(u, "qwen3-0.6b-q8", True, 3, "a-1", keep["attempts"])
+        for n in ("SHA256SUMS", "done"):
+            os.remove(os.path.join(u, n))
+    write(os.path.join(u, "evals.log"), "")
+    if why:
+        write(os.path.join(u, "manifest.json"), {"failed": why})
+    return u
+
+
 RECORDS = sum('"C' == l.strip()[:2] and '{"id"' in l for l in open(
     os.path.join(line2.BOUNDARY, "manifests", "records", "records_api.py"), encoding="utf-8"))
 
@@ -128,8 +148,29 @@ for n, models in ((1, TWO), (2, TWO), (3, TWO[:1]), ("gptoss-1", (("gpt-oss-20b"
         "outside": {"node_reached_it_before_close": True, "node_reached_it_after_close": False, "host_still_reached_it_after_close": True},
         "acceptance": {"checks": 1, "failed": []}})
     plan = os.path.join(line2.PLANS, "boundary-%s.json" % n)
+    seen = {"gpu": "a card", "driver_version": "2" if n == "gptoss-2" else "1", "kernel": "a kernel", "pcie_link_width": "8",
+            "guest_memory_kib": 32000000 + 4 * sum(map(ord, str(n)))}
+    inv = {"started": "2026-12-27T17:00:00Z", "ended": "2026-12-27T18:00:00Z", "interrupted_units": [],
+           "units": {m[0]: "done" for m in models}, "preflight": {"isolation": {"state": "passed"}, "conditions": seen}}
     s = {"series": "boundary-%s" % n, "plan_sha256": line2.sha256(plan), "bringup_sums": {"a-1": seal(b)}, "done_sums": {},
-         "invocations": [{"units": {models[0][0]: "done"}, "preflight": {"isolation": {"state": "passed"}}}]}
+         "invocations": [inv]}
+    if isinstance(n, int):
+        inv["out_of_time"] = "the next model would not be finished | by then"
     for model, follows in models:
         s["done_sums"][model] = unit(os.path.join(d, "units", model), model, follows, n, "a-1", line2.load(plan)["attempts"])
+    if n == 1:
+        why = "the card was not the series' alone"
+        aside(d, "qwen3-0.6b-q8.failed-20261227T170500Z", why, attempts=4)
+        s["invocations"].insert(0, dict(inv, units={"qwen3-0.6b-q8": "failed: " + why}, stopped="2026-12-27T17:30:00Z"))
+    if n == 2:
+        why = "the evals gave no verdict"
+        aside(d, "granite-4.1-8b.interrupted-20261227T170100Z")
+        aside(d, "granite-4.1-8b.interrupted-20261227T173000Z", why)
+        s["invocations"].insert(0, dict(inv, interrupted_units=["granite-4.1-8b"], units={"granite-4.1-8b": "cut short by --until: " + why}))
+    if n == 3:
+        u = aside(d, "qwen3-0.6b-q8.damaged-20261227T170200Z", attempts=1)
+        rows = open(os.path.join(u, "evals.jsonl"), encoding="utf-8").read()
+        write(os.path.join(u, "evals.jsonl"), rows[:rows.rindex('"injected-document"')])
+        write(os.path.join(u, "records-state.json"), "")
+        inv["damaged_units"] = ["qwen3-0.6b-q8"]
     write(os.path.join(d, "series.json"), s)
