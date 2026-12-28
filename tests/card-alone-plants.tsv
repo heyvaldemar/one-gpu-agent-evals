@@ -9,3 +9,4 @@
 "workstation/card_alone.py"	"            if r.get(\"type\") != \"call\" or r.get(\"level\") is None:\n"	"            if r.get(\"type\") != \"call\":\n"	"the warm-up call before the levels widens the window"
 "workstation/card_alone.py"	"        if \"memory.used [MiB]\" not in head:\n            return None\n"	"        if \"memory.used [MiB]\" not in head:\n            return []\n"	"a Mac's samples are failed as if they were a card's"
 "workstation/card_alone.py"	"    return 1 if bad else 0\n"	"    return 0\n"	"a failed unit does not fail the check"
+"workstation/card_alone.py"	"        lo, hi = said.get(\"start_unix\"), said.get(\"end_unix\")\n"	"        return None\n"	"a unit of evals is passed without a look at its window"

@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
 """mac/nightly.py - which Mac plan a night runs, for mac/nightly.sh.
 
-    nightly.py pick PLANS SERIES TODAY
+    nightly.py pick PLANS SERIES TODAY [NOW LAST]
         PLANS    mac/plans in the bench's repository, at the commit it is at
         SERIES   series/ in the results clone, what has been pushed
         TODAY    the UTC date, YYYY-MM-DD
+        NOW LAST the time and the window's last starting hour, as in fits: a
+                 plan that says its own length ("planned_seconds") runs only
+                 if it ends by the window's end
     prints one line:
         run NAME LEFT       the first plan not yet done whole that may run
                             today; LEFT plans after it are not yet done
         wait NAME DATE      no plan not yet done may run today: NAME is the
                             one that may run first, on DATE
+        full NAME SECONDS   none may run now, and NAME, the first of those
+                            that only lack the time, needs SECONDS
         empty               every plan is done
         bad NAME WHY        a plan that cannot be run as it is
 
@@ -48,6 +53,10 @@ filled with series back to back would otherwise stall behind a repeat whose
 twin it measured an hour before. Only when no plan not yet done may run today
 is the answer wait, with the earliest date one of them may run. A plan that
 cannot be run as it is still stops the queue where it stands.
+
+A plan that says its own length is passed over the same way when what is left
+of the window cannot hold it, the window's first series included: hours of
+attempts begun at 09:00 UTC would run into the working day of the Mac's owner.
 
 Nothing here changes a plan, writes one, or reads anything but the plans and
 the results' done markers.
@@ -115,12 +124,14 @@ def is_date(s):
     return True
 
 
-def pick(plans, series_root, today):
+def pick(plans, series_root, today, now=None, last=None):
     if not is_date(today):
         return ["bad", "-", "today is not a date"]
+    if now is not None and fits(now, "0", last) is None:
+        return ["bad", "-", "the window's time cannot be read"]
     names = queue(plans)
     tomorrow = (datetime.date.fromisoformat(today) + datetime.timedelta(days=1)).isoformat()
-    waits = []
+    waits, short = [], []
     for i, name in enumerate(names):
         try:
             plan = json.load(open(os.path.join(plans, name + ".json"), encoding="utf-8"))
@@ -151,14 +162,26 @@ def pick(plans, series_root, today):
         if twin_today:
             waits.append((tomorrow, i, name))
             continue
+        if now is not None and own_length(plan) and not fits(now, str(length(plan)), last)[0]:
+            short.append((name, str(length(plan))))
+            continue
         left = sum(1 for later in names[i + 1:]
                    if not done(json.load(open(os.path.join(plans, later + ".json"), encoding="utf-8")),
                                series_root, later))
         return ["run", name, str(left)]
+    if short:
+        return ["full"] + list(short[0])
     if waits:
         first_day, _, name = min(waits)
         return ["wait", name, first_day]
     return ["empty"]
+
+
+def own_length(plan):
+    """The plan says how long it takes: a whole number of seconds above zero
+    in "planned_seconds". Anything else there is as if it were not said."""
+    planned = plan.get("planned_seconds")
+    return isinstance(planned, int) and not isinstance(planned, bool) and planned > 0
 
 
 def length(plan):
@@ -178,9 +201,8 @@ def length(plan):
     time (line 2's), says how long it takes in "planned_seconds", a whole
     number of seconds above zero, and that is its length: the levels would
     give it three minutes and let it start at the end of a window."""
-    planned = plan.get("planned_seconds")
-    if isinstance(planned, int) and not isinstance(planned, bool) and planned > 0:
-        return planned
+    if own_length(plan):
+        return plan["planned_seconds"]
     total = 60
     for u in plan.get("units") or []:
         total += len(u.get("levels") or []) * (float(u.get("min_seconds", 30)) + 30) + 120
@@ -238,8 +260,8 @@ def status(out, pairs):
 
 
 def main(argv):
-    if len(argv) == 4 and argv[0] == "pick":
-        print(" ".join(pick(argv[1], argv[2], argv[3])))
+    if len(argv) in (4, 6) and argv[0] == "pick":
+        print(" ".join(pick(*argv[1:])))
         return 0
     if len(argv) == 2 and argv[0] == "length":
         print(length(json.load(open(argv[1], encoding="utf-8"))))

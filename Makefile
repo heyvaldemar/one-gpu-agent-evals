@@ -21,6 +21,10 @@ check: tools
 	PLANTS=tests/boundary-parts-plants.tsv python3 -I -u tests/plant-violations.py -- python3 -I tests/boundary_parts.py
 	./tests/line2.sh
 	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/line2-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/line2.sh
+	BOUNDARY="$(BOUNDARY_DIR)" ./tests/metal_cuda.sh
+	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/metal-cuda-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/metal_cuda.sh
+	BOUNDARY="$(BOUNDARY_DIR)" ./tests/metal_cuda_bench.sh
+	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/metal-cuda-bench-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/metal_cuda_bench.sh
 	FLAGSHIP="$(FLAGSHIP_DIR)" ./tests/train_data.sh
 	FLAGSHIP="$(FLAGSHIP_DIR)" PLANTS=tests/train-data-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/train_data.sh
 	./tests/card_alone.sh

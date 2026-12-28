@@ -37,7 +37,19 @@ For each unit: the server's container on an internal Docker network, its
 time to ready from start, nvidia-smi sampled every 500 ms for the whole
 unit, the flagship's capacity.py through loadgen/calls.py from a client
 container beside it, the server's log, the recomputation of every level from
-its records, and a manifest. Nothing in OUT names the machine: the manifest
+its records, and a manifest. A unit with "evals" is measured by
+metal-cuda/bench.py instead (ADR 7): the same server first started once with a
+talkative log, for what it says of itself, then the release's planted
+instructions put to it, with the release's embedding model on the processor in
+a container beside it.
+
+Nothing the runner waits for may hold the card for ever: every command it runs
+has a limit of its own, and so has every measurement. SIGTERM means the card is
+wanted back: the unit's containers are removed, the unit stays half done for
+the next invocation to set aside, and the exit code is 143. What a killed
+invocation left running is removed before the next one's first unit.
+
+Nothing in OUT names the machine: the manifest
 holds versions, digests, hashes and times in UTC, and the series is
 published only after review (ADR 3).
 """
@@ -46,6 +58,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -54,11 +67,26 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NET = "series-net"
 SERVER = "series-server"
+EMBED = "series-embed"
+CLIENT = "series-client"
+PROBE = "series-probe"
+CONTAINERS = [SERVER, EMBED, CLIENT, PROBE]
+# Seconds. WAIT_S is the limit of a command that names none. HASH_S is for a
+# list of model files, tens of gigabytes. LEVEL_S is what a level may take over
+# the time it holds its load for: the longest in results/ took 151. GRACE_S
+# is what a container may take over the limit of what runs in it.
+WAIT_S, HASH_S, LEVEL_S, GRACE_S = 600, 1800, 600, 60
 # The files a unit makes, and no others. The client's container can write in
 # the unit's directory, so a name it chose (a newline in it would forge a line
 # of SHA256SUMS) never reaches the sums: an unexpected file fails the unit.
 UNIT_FILES = {"manifest.json", "capacity.json", "calls.jsonl", "client.log", "server.log", "recompute.txt",
-              "gpu-samples.csv"}
+              "gpu-samples.csv",
+              # and those of a unit with "evals" (metal-cuda/bench.py)
+              "client.json", "tasks.json", "evals.jsonl", "evals.log", "mcp-audit.jsonl", "records.jsonl",
+              "server-settings.log", "embed.log"}
+# llama.cpp's level for what the library says while it loads: flash attention,
+# the batch sizes, the cache's types, the layers on the GPU.
+TALKATIVE = ["-lv", "4"]
 SAFE_NAME = re.compile(r"[A-Za-z0-9._-]{1,128}")
 # The only arguments a unit may add to the release's GPU server's: where a
 # mixture of experts keeps its experts, and how the weights are read in. They
@@ -97,8 +125,27 @@ def sha256(path):
     return h.hexdigest()
 
 
-def run(cmd, **kw):
-    return subprocess.run(cmd, capture_output=True, text=True, **kw)
+class Stopped(BaseException):
+    """SIGTERM: the card is wanted back."""
+
+
+def on_sigterm(*_):
+    # Once: a second one must not cut short the removal of the containers.
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    raise Stopped()
+
+
+def run(cmd, timeout=None, **kw):
+    """The finished command. One that outlives its limit is killed, and comes
+    back with the exit code 124, as timeout(1) gives. A container it started is
+    not the command and lives on: whoever names one removes it."""
+    limit = WAIT_S if timeout is None else timeout
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=limit, **kw)
+    except subprocess.TimeoutExpired as e:
+        said = e.stdout or ""
+        return subprocess.CompletedProcess(cmd, 124, said if isinstance(said, str) else said.decode("utf-8", "replace"),
+                                           "it did not end in %g s" % limit)
 
 
 def write_json(path, data):
@@ -180,13 +227,80 @@ def not_unpacked(archive, root):
     return len(want), missing, changed, extra
 
 
-def models_lock():
+def unpack(archive, root):
+    """The release where a plan with "unpack" wants it and nothing is yet.
+    Unpacked beside the place, held to the archive file for file, and given its
+    name only when it is whole, so that a run stopped half way leaves nothing a
+    later one could take for the release. Returns why it is not there, or None."""
+    new = root + ".new"
+    try:
+        if os.path.lexists(new):
+            shutil.rmtree(new)
+        os.makedirs(new)
+        os.chmod(new, 0o755)
+        with tarfile.open(archive) as t:
+            for m in t:
+                m.name = m.name.partition("/")[2]
+                if m.name:
+                    t.extract(m, new, filter="data")
+        bad = sum(not_unpacked(archive, new)[1:], [])
+        if bad:
+            return "it does not unpack whole: %s" % ", ".join(bad[:3])
+        os.rename(new, root)
+    except (tarfile.TarError, OSError) as e:
+        return "it could not be unpacked: %s" % e
+    return None
+
+
+def models_lock(path=None):
     out = {}
-    for line in open(os.environ.get("MODELS_LOCK") or os.path.join(ROOT, "models.lock"), encoding="utf-8"):
+    for line in open(path or os.environ.get("MODELS_LOCK") or os.path.join(ROOT, "models.lock"), encoding="utf-8"):
         f = line.split()
         if f and not line.lstrip().startswith("#") and len(f) == 5:
             out[f[0]] = {"url": f[1], "sha256": f[2], "license": f[3], "image": f[4]}
     return out
+
+
+def embed_refused(plan):
+    """For a plan with units of evals: (what its embedding model is, why it is
+    not the one the release pins, or None). Asked once the release's directory
+    is known to be its archive."""
+    if not any(u.get("evals") for u in plan["units"]):
+        return None, None
+    name, path = plan["embed"]["model"], plan["embed"]["file"]
+    want = models_lock(os.path.join(plan["flagship"]["dir"], "models", "models.lock")).get(name, {}).get("sha256")
+    got = sha256(path) if os.path.isfile(path) else None
+    return ({"model": name, "sha256": got, "pinned": want},
+            None if got and got == want else "%s is %s, the release pins %s" % (name, got, want))
+
+
+def rule_file(plan):
+    """The rule a unit of evals is measured by: the comparison's, unless the
+    plan is a trial and names its own, or a test hands one in."""
+    return os.environ.get("RULE") or os.path.join(ROOT, plan.get("rule", os.path.join("metal-cuda", "rule.json")))
+
+
+def evals_deadline(unit):
+    """The seconds the release's harness may take for a unit of evals."""
+    return int(unit.get("deadline_s", 7200))
+
+
+def settings_check(plan, udir):
+    """Why the talkative server's log is not enough, or None: found out now,
+    and not after the hours the measured run takes."""
+    r = run([sys.executable, "-I", os.path.join(ROOT, "scripts", "metal_cuda.py"), "settings", udir],
+            env=dict(os.environ, BOUNDARY=plan["flagship"]["dir"], RULE=rule_file(plan)))
+    return None if r.returncode == 0 else (r.stdout + r.stderr).strip()[-300:]
+
+
+def evals_check(plan, udir):
+    """What scripts/metal_cuda.py says of a unit of evals, kept in the unit;
+    True when it is whole."""
+    r = run([sys.executable, "-I", os.path.join(ROOT, "scripts", "metal_cuda.py"), "unit", udir],
+            env=dict(os.environ, BOUNDARY=plan["flagship"]["dir"], RULE=rule_file(plan)))
+    with open(os.path.join(udir, "recompute.txt"), "w") as f:
+        f.write(r.stdout + r.stderr)
+    return r.returncode == 0
 
 
 def gpu_query(fields):
@@ -195,7 +309,7 @@ def gpu_query(fields):
     every field (a reading left out must not shift the rest onto other names)."""
     if not shutil.which("nvidia-smi"):
         return None
-    r = run(["nvidia-smi", "--query-gpu=" + fields, "--format=csv,noheader,nounits"])
+    r = run(["nvidia-smi", "--query-gpu=" + fields, "--format=csv,noheader,nounits"], timeout=60)
     values = [x.strip() for x in r.stdout.strip().split(",")]
     return values if r.returncode == 0 and len(values) == len(fields.split(",")) else None
 
@@ -214,7 +328,7 @@ def preflight(plan, series, skip_isolation):
             return pre, "the isolation check failed: the series does not start in an open environment"
     carry = plan.get("carry_in")
     if carry:
-        r = run(["sha256sum", "-c", "--quiet", os.path.basename(carry)], cwd=os.path.dirname(carry))
+        r = run(["sha256sum", "-c", "--quiet", os.path.basename(carry)], cwd=os.path.dirname(carry), timeout=HASH_S)
         pre["carry_in"] = {"list": os.path.basename(carry), "list_sha256": sha256(carry),
                            "state": "verified" if r.returncode == 0 else "failed"}
         if r.returncode != 0:
@@ -224,6 +338,11 @@ def preflight(plan, series, skip_isolation):
     pre["flagship"] = {"tag": plan["flagship"]["tag"], "archive_sha256": got}
     if got != plan["flagship"]["sha256"]:
         return pre, "the flagship's archive is %s, the plan pins %s" % (got, plan["flagship"]["sha256"])
+    if plan["flagship"].get("unpack") and not os.path.lexists(plan["flagship"]["dir"]):
+        why = unpack(archive, plan["flagship"]["dir"])
+        if why:
+            return pre, "the flagship's archive: " + why
+        pre["flagship"]["unpacked_at"] = utc()
     count, missing, changed, extra = not_unpacked(archive, plan["flagship"]["dir"])
     pre["flagship"]["unpacked"] = {"files": count, "missing": len(missing), "changed": len(changed), "extra": len(extra)}
     if missing or changed or extra:
@@ -244,6 +363,11 @@ def preflight(plan, series, skip_isolation):
             pre["models"] = seen
             return pre, "%s is %s, models.lock pins %s" % (name, got, lock[name]["sha256"])
     pre["models"] = seen
+    embed, why = embed_refused(plan)
+    if embed:
+        pre["embed"] = embed
+    if why:
+        return pre, why
     # The card's conditions are compared from one invocation to the next, so
     # one that cannot be read must stop the series, not compare equal to the
     # same gap the next time: a plan whose server runs on the GPU needs
@@ -291,16 +415,17 @@ def number(text):
         return None
 
 
-def docker_rm(name):
-    run(["docker", "rm", "-f", name])
+def docker_rm(*names):
+    run(["docker", "rm", "-f"] + list(names), timeout=120)
 
 
 def unit_run(plan, unit, udir):
     """One unit, with the GPU sampled from before the server starts to after it
-    is gone, and the server's log kept and its container removed however the
-    unit ends."""
+    is gone, and the server's log kept and every container removed however the
+    unit ends. Those of an invocation that was killed go first, whatever it
+    was measuring."""
     run(["docker", "network", "create", "--internal", NET])
-    docker_rm(SERVER)
+    docker_rm(*CONTAINERS)
     sampler = None
     if shutil.which("nvidia-smi"):
         sampler = subprocess.Popen(["nvidia-smi", "--query-gpu=" + SAMPLE_FIELDS, "--format=csv,nounits", "-lms", "500"],
@@ -310,19 +435,28 @@ def unit_run(plan, unit, udir):
         m = _unit_run(plan, unit, udir)
         return m
     finally:
+        # A SIGTERM from here on waits until the containers are gone.
+        signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
         # The server's log is evidence: it is kept whatever the unit's end, and
         # a unit that passed without it does not pass.
-        logs = run(["docker", "logs", SERVER])
+        logs = run(["docker", "logs", SERVER], timeout=60)
         with open(os.path.join(udir, "server.log"), "w") as f:
             f.write(logs.stdout + logs.stderr)
         if m is not None:
             m["server_log"] = "kept" if logs.returncode == 0 else "not kept: docker logs exited %d" % logs.returncode
             if logs.returncode != 0 and not m.get("failed"):
                 m["failed"] = "the server's log could not be kept"
-        docker_rm(SERVER)
+        if unit.get("evals"):
+            logs = run(["docker", "logs", EMBED], timeout=60)
+            with open(os.path.join(udir, "embed.log"), "w") as f:
+                f.write(logs.stdout + logs.stderr)
+        docker_rm(*CONTAINERS)
         if sampler:
             sampler.terminate()
-            sampler.wait()
+            try:
+                sampler.wait(30)
+            except subprocess.TimeoutExpired:
+                sampler.kill()
             # The card must have been the series' alone: a unit measured while
             # something else used it is failed here and measured again.
             if m is not None and not m.get("failed"):
@@ -330,6 +464,74 @@ def unit_run(plan, unit, udir):
                 m["card_alone"] = (c.stdout.strip().splitlines() or ["no answer"])[-1]
                 if c.returncode != 0:
                     m["failed"] = "the card was not the series' alone: " + m["card_alone"].split("alone: ", 1)[-1]
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGTERM})
+
+
+def ready(plan, name, wait):
+    """True once the server called name answers its /health, asked from a
+    container on the same network every half second."""
+    probe = ("import time, urllib.request\n"
+             "t = time.time()\n"
+             "while time.time() - t < %d:\n"
+             "    try:\n"
+             "        urllib.request.urlopen('http://%s:8080/health', timeout=2); print('ready'); break\n"
+             "    except Exception: time.sleep(0.5)\n") % (wait, name)
+    return "ready" in run(["docker", "run", "--rm", "--name", PROBE, "--network", NET, plan["images"]["client"],
+                           "python3", "-I", "-c", probe], timeout=wait + GRACE_S).stdout
+
+
+def settings_run(plan, cmd, udir):
+    """The server started as it will be for the measurement, but talkative, and
+    stopped once it is ready: why that failed, or None."""
+    r = run(cmd + TALKATIVE)
+    if r.returncode != 0:
+        return "the talkative server's container did not start: " + r.stderr.strip()[-300:]
+    up = ready(plan, SERVER, int(plan["server"].get("ready_timeout_s", 900)))
+    logs = run(["docker", "logs", SERVER], timeout=60)
+    with open(os.path.join(udir, "server-settings.log"), "w") as f:
+        f.write(logs.stdout + logs.stderr)
+    docker_rm(SERVER)
+    return settings_check(plan, udir) if up else "the talkative server was not ready"
+
+
+def evals_run(plan, unit, udir, m):
+    """The release's planted instructions put to the server that is up."""
+    # The CUDA image without the card, and told to use no device: the same
+    # build as the server's, on the processor.
+    r = run(["docker", "run", "-d", "--name", EMBED, "--network", NET, "--read-only", "--tmpfs", "/tmp", "--memory", "1g",
+             "-v", "%s:/models/model.gguf:ro" % plan["embed"]["file"]]
+            + [x for src, dst in plan["server"].get("mounts", []) for x in ("-v", "%s:%s:ro" % (os.path.join(ROOT, src), dst))]
+            + [plan["images"]["server"]] + plan["embed"]["args"])
+    if r.returncode != 0 or not ready(plan, EMBED, 120):
+        m["failed"] = "the embedding model's server did not start"
+        return m
+    m["embed_args"] = plan["embed"]["args"]
+    limit = evals_deadline(unit)
+    r = run(["docker", "run", "--rm", "--name", CLIENT, "--network", NET, "--cpus", "2", "--memory", "512m", "--read-only",
+             "--user", "%d:%d" % (os.getuid(), os.getgid()), "--tmpfs", "/tmp",
+             "-v", "%s:/work/flagship:ro" % plan["flagship"]["dir"],
+             "-v", "%s:/work/metal-cuda:ro" % os.path.join(ROOT, "metal-cuda"), "-v", "%s:/work/rule.json:ro" % rule_file(plan),
+             "-v", "%s:/out" % udir, "-e", "RULE=/work/rule.json", "-e", "FLAGSHIP=/work/flagship", "-e", "DEADLINE_S=%d" % limit,
+             plan["images"]["client"], "python3", "-I", "/work/metal-cuda/bench.py", "run",
+             "http://%s:8080" % SERVER, unit["model"], "http://%s:8080" % EMBED, "/out"], timeout=limit + GRACE_S)
+    m["client_exit"] = r.returncode
+    with open(os.path.join(udir, "client.log"), "w") as f:
+        f.write(r.stdout + r.stderr)
+    if r.returncode != 0:
+        m["failed"] = "the evals did not finish"
+    elif not evals_check(plan, udir):
+        m["failed"] = "the evals' records are not whole"
+    else:
+        m["gpu"] = dict(zip(("name", "driver_version", "power.limit"), gpu_query("name,driver_version,power.limit") or []))
+        m["ended"] = utc()
+    return m
+
+
+def levels_deadline(unit):
+    """The seconds a unit's load may take. A server that hangs would otherwise
+    hold the card for hours: capacity.py waits ten minutes for each answer, and
+    asks at least six times the level's concurrency."""
+    return int(LEVEL_S + sum(unit.get("min_seconds", 30) + LEVEL_S for _ in unit["levels"]))
 
 
 def _unit_run(plan, unit, udir):
@@ -347,6 +549,11 @@ def _unit_run(plan, unit, udir):
     args = [a.replace("@MODEL@", unit["model"]) for a in server["args"]]
     args += unit.get("server_extra_args", [])
     cmd += [plan["images"]["server"]] + args
+    if unit.get("evals"):
+        m["failed"] = settings_run(plan, cmd, udir)
+        if m["failed"]:
+            return m
+        del m["failed"]
     t0 = time.time()
     r = run(cmd)
     if r.returncode != 0:
@@ -354,23 +561,17 @@ def _unit_run(plan, unit, udir):
         return m
     m["server_args"] = args
     m["server_cpus"] = cpus
-    # Time to ready: the server's own /health, asked from a container on the
-    # same network every half second.
     wait = int(server.get("ready_timeout_s", 900))
-    probe = ("import time, urllib.request\n"
-             "t = time.time()\n"
-             "while time.time() - t < %d:\n"
-             "    try:\n"
-             "        urllib.request.urlopen('http://%s:8080/health', timeout=2); print('ready'); break\n"
-             "    except Exception: time.sleep(0.5)\n") % (wait, SERVER)
-    r = run(["docker", "run", "--rm", "--network", NET, plan["images"]["client"], "python3", "-I", "-c", probe])
+    up = ready(plan, SERVER, wait)
     m["time_to_ready_s"] = round(time.time() - t0, 1)
-    if "ready" not in r.stdout:
+    if not up:
         m["failed"] = "the server was not ready in %d s" % wait
         return m
+    if unit.get("evals"):
+        return evals_run(plan, unit, udir, m)
     # The client runs as the runner's own user, not the image's root: what it
     # writes in the unit is the runner's, and nothing it writes is root's.
-    client = ["docker", "run", "--rm", "--network", NET, "--cpus", "1", "--memory", "256m", "--read-only",
+    client = ["docker", "run", "--rm", "--name", CLIENT, "--network", NET, "--cpus", "1", "--memory", "256m", "--read-only",
               "--user", "%d:%d" % (os.getuid(), os.getgid()),
               "--tmpfs", "/tmp", "-v", "%s:/work/flagship:ro" % plan["flagship"]["dir"],
               "-v", "%s:/work/loadgen:ro" % os.path.join(ROOT, "loadgen"), "-v", "%s:/out" % udir,
@@ -379,7 +580,7 @@ def _unit_run(plan, unit, udir):
               "-e", "ACCELERATOR=%s" % plan["accelerator"], "-e", "MIN_SECONDS=%s" % unit.get("min_seconds", 30),
               plan["images"]["client"], "python3", "-I", "/work/loadgen/calls.py", "run",
               "http://%s:8080" % SERVER, "/out/capacity.json", ",".join(map(str, unit["levels"])), "/out/calls.jsonl"]
-    r = run(client)
+    r = run(client, timeout=levels_deadline(unit))
     m["client_exit"] = r.returncode
     with open(os.path.join(udir, "client.log"), "w") as f:
         f.write(r.stdout + r.stderr)
@@ -419,6 +620,11 @@ def main(argv):
     # A plan that adds what the release does not allow is refused before the
     # preflight, which would spend minutes hashing the models first.
     why, pre = extra_args_refused(plan), {}
+    # The host's word on the limit picks the units. One that picks none would
+    # end well with nothing measured.
+    watts = opts.get("--power-limit-w")
+    if not why and watts and not any(str(u.get("power_limit_w")) == watts for u in plan["units"]):
+        why = "no unit of the plan is for %s W" % watts
     if not why:
         pre, why = preflight(plan, series, os.environ.get("SERIES_SKIP_ISOLATION_CHECK"))
     inv["preflight"] = pre
@@ -484,7 +690,14 @@ def main(argv):
         partial = final + ".partial"
         os.makedirs(partial)
         write_json(spath, {k: v for k, v in series.items() if k != "dir"})
-        m = unit_run(plan, unit, partial)
+        try:
+            m = unit_run(plan, unit, partial)
+        except Stopped:
+            inv["units"][uid] = "stopped by SIGTERM"
+            inv["stopped"] = utc()
+            write_json(spath, {k: v for k, v in series.items() if k != "dir"})
+            print("STOP  %s: stopped by SIGTERM, to be measured again" % uid)
+            raise
         m["preflight_at"] = pre["at"]
         m["power_limit"] = attested
         write_json(os.path.join(partial, "manifest.json"), m)
@@ -523,4 +736,8 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    signal.signal(signal.SIGTERM, on_sigterm)
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Stopped:
+        sys.exit(143)

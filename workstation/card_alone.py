@@ -11,7 +11,8 @@ Two things in a unit's gpu-samples.csv would show another user:
     surely before it): more than BEFORE_MIB of the card's memory in use, or
     the card busier than BEFORE_UTIL;
   - inside the measured window (from the first measured call's start to the
-    last one's end, in calls.jsonl): the card's memory moving by more than
+    last one's end, in calls.jsonl; for a unit of evals, from the harness's
+    start to its end, in client.json): the card's memory moving by more than
     SPREAD_MIB. llama-server takes its memory when it loads and keeps it; a
     second process on the card needs a context of its own, some hundreds of
     MiB, and shows as a step.
@@ -86,7 +87,13 @@ def why_not(udir):
         return "%d MiB of the card in use before the server started" % max(m for _, _, m in first)
     if max(u for _, u, _ in first) > BEFORE_UTIL:
         return "the card %d%% busy before the server started" % max(u for _, u, _ in first)
-    lo, hi = window(os.path.join(udir, "calls.jsonl"))
+    client = os.path.join(udir, "client.json")
+    if os.path.isfile(client):
+        with open(client, encoding="utf-8") as f:
+            said = json.load(f)
+        lo, hi = said.get("start_unix"), said.get("end_unix")
+    else:
+        lo, hi = window(os.path.join(udir, "calls.jsonl"))
     if lo is None:
         return "no measured call"
     inside = [m for t, _, m in s if lo <= t <= hi]

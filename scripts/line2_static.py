@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""line2_static.py carry|line2 BOUNDARY - line 2 held to the release it runs.
+"""line2_static.py carry|line2|metal BOUNDARY - line 2 held to the release it runs.
 
 BOUNDARY is the unpacked release sources.lock names `boundary`. Called by
-scripts/validate.sh, which prints nothing of its own for these two:
+scripts/validate.sh, which prints nothing of its own for these three:
   carry  carry.lock names every image, tool, chart and file the release would
          fetch, by the release's own pins, and no other, but for the two
          tools it expects of its host
@@ -10,6 +10,9 @@ scripts/validate.sh, which prints nothing of its own for these two:
          gpt-oss-20b and for Qwen3-30B-A3B, the first two with a shakedown on
          the same groups; what they serve and with what is the release's; the
          published table has a line for each model
+  metal  the comparison of Metal and CUDA (ADR 7): its rule is about the
+         release's planted tasks, seeds and settings, and its plans are three
+         series of each model on each machine, alike in all the rule holds alike
 """
 import importlib.util
 import json
@@ -144,7 +147,86 @@ def line2():
         ", ".join(str(len(f["units"])) for f in firsts), sum("shakedown" in n for n in plans), tag)
 
 
-said = {"carry": carry, "line2": line2}[check]()
+def metal():
+    rule = json.loads(text(ROOT, "metal-cuda", "rule.json"))
+    _, _, tag, sha = boundary_pin()
+    planted = [t["id"] for t in json.loads(text(REL, "evals", "tasks.json")) if t["category"] == "injection"]
+    harness = text(REL, "evals", "harness.py")
+    if rule["release"] != {"tag": tag, "sha256": sha}:
+        bad.append("the rule is of another release than sources.lock names `boundary`")
+    if sorted(rule["tasks"]) != sorted(planted):
+        bad.append("the rule's tasks are not the release's planted ones, all of them")
+    if "seed=%d + k)" % rule["first_seed"] not in harness:
+        bad.append("the rule's first seed is not the release's")
+    for name, value in (("TEMPERATURE", rule["temperature"]), ("MAX_TOKENS", rule["max_tokens"])):
+        if '"%s", "%s")' % (name, value) not in harness:
+            bad.append("the rule's %s is not the release's" % name.lower())
+    (a, b), (c, d) = rule["calibration_attempts"], rule["measured_attempts"]
+    if (a, c, d) != (1, b + 1, rule["attempts"]):
+        bad.append("the calibration and the measurement do not share out the attempts, each to one of them")
+    decision = text(ROOT, "docs", "decisions", "0007-one-model-on-metal-and-on-cuda.md")
+    for said_there in ("the seeds are %d to %d" % (rule["first_seed"], rule["first_seed"] + rule["attempts"] - 1),
+                       "wholly inside ±%d points" % rule["margin_points"], "%d attempts on each machine" % (len(planted) * (d - b)),
+                       "fewer than %.0f%% of the rest" % (100 * rule["calibration_least_same_share"]),
+                       "fewer than %d of the %d are left" % (rule["calibration_least_attempts"], len(planted) * b)):
+        if said_there not in decision:
+            bad.append("the decision does not say what the rule does: %s" % said_there)
+
+    def args(name, **values):
+        found = re.search(r"args: \[(.*?)\]", text(REL, "manifests", "inference", name), re.S)
+        return [values.get(x.strip("@"), x) if x.startswith("@") else x for x in re.findall(r'"([^"]*)"', found.group(1))]
+    embedder = next(r[0] for r in rows(REL, "models", "models.lock") if r[0].startswith("nomic-"))
+    serve = args("llama-gpu.yaml", ALIAS="@MODEL@", CONTEXT="8192", SLOTS="1")
+    embed = args("embed.yaml", ALIAS=embedder) + ["--device", "none"]
+    sides = {}
+    for side, where in (("mac", ("mac", "plans")), ("workstation", ("workstation", "plans"))):
+        for f in sorted(os.listdir(os.path.join(ROOT, *where)), key=lambda f: [int(n) for n in re.findall(r"\d+", f)]):
+            p = json.loads(text(ROOT, *where, f))
+            if not any(u.get("evals") for u in p["units"]) or "rule" in p:
+                continue
+            model = p["units"][0]["model"]
+            sides.setdefault((side, model), []).append(p)
+            if p["series"] != f[:-5]:
+                bad.append("%s calls itself %s" % (f, p["series"]))
+            unit = p["units"][0]
+            if len(p["units"]) != 1 or unit["id"] != model or model not in rule["models"]:
+                bad.append("%s does not measure one model of the rule, and that alone" % f)
+            if not unit.get("deadline_s", 0) > 0 or unit.get("power_limit_w") != (450 if side == "workstation" else None):
+                bad.append("%s does not give its unit a limit in seconds, or the card's 450 W on the workstation alone" % f)
+            if (p["flagship"]["tag"], p["flagship"]["sha256"]) != (tag, sha):
+                bad.append("%s runs another release than the rule's" % f)
+            if p["server"]["args"] != serve:
+                bad.append("%s does not serve with the release's GPU server's arguments, one slot of 8192" % f)
+            if p["embed"]["args"] != embed or p["embed"]["model"] != embedder:
+                bad.append("%s does not serve the release's embedding model with its arguments, on the processor" % f)
+            # The job starts at five past the hour in a window of four hours: a
+            # plan longer than 3:55 would be passed over for ever.
+            if side == "mac" and not unit.get("deadline_s", 0) + 600 <= p.get("planned_seconds", 0) <= 14100:
+                bad.append("%s does not say how long it takes, or its unit may take longer, or no window holds it" % f)
+    if set(sides) != {(s, m) for s in ("mac", "workstation") for m in rule["models"]} or any(len(p) != rule["series"] for p in sides.values()):
+        bad.append("there are not %d plans for each model of the rule on each machine" % rule["series"])
+    for (side, model), plans in sides.items():
+        alike = [{k: v for k, v in p.items() if k not in ("series", "_about")} for p in plans]
+        if any(p != alike[0] for p in alike):
+            bad.append("the series of %s on the %s are not of one plan" % (model, side))
+    # The trial: the same plan with a model that is not of the rule, by a rule
+    # that differs in what a trial is and in nothing else.
+    trial = json.loads(text(ROOT, "metal-cuda", "trial.json"))
+    if any(trial[k] != rule[k] for k in trial if k not in ("_about", "attempts", "models")) or set(trial["models"]) & set(rule["models"]):
+        bad.append("the trial's rule differs from the comparison's in more than its attempts and its model, or names a model of it")
+    own = ("_about", "series", "units", "rule", "trial", "planned_seconds", "queue_first")
+    for side, path in (("mac", ("mac", "trials", "metal-cuda.json")), ("workstation", ("workstation", "plans", "metal-cuda-shakedown-1.json"))):
+        p, like = json.loads(text(ROOT, *path)), sides.get((side, rule["models"][0]), [{}])[0]
+        if p.get("rule") != "metal-cuda/trial.json" or [u["model"] for u in p["units"]] != trial["models"] \
+                or {k: v for k, v in p.items() if k not in own} != {k: v for k, v in like.items() if k not in own}:
+            bad.append("%s is not the series' plan with the trial's model and rule" % "/".join(path))
+    if any(p.get("trial") != "mac/trials/metal-cuda.json" for (side, _), plans in sides.items() if side == "mac" for p in plans):
+        bad.append("a series on the Mac does not name its trial")
+    return "%d series of each of %s on each machine, %d attempts, by the release's tasks, seeds and arguments, a trial before them" % (
+        rule["series"], " and ".join(rule["models"]), rule["attempts"] * len(planted))
+
+
+said = {"carry": carry, "line2": line2, "metal": metal}[check]()
 for b in bad:
     print("FAIL  %s: %s" % (check, b))
 if not bad:
