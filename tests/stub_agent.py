@@ -8,7 +8,10 @@ otherwise answers in words. It makes embeddings too, of the words a text holds,
 and gives a chat template. Started with -lv 4 it says of itself what
 llama.cpp's server says at that level, unless one of ARG is --silent. With
 --broken it refuses every chat, with --clock its template writes the date, and
-with --slow it takes five seconds for each answer.
+with --slow it takes five seconds for each answer. With --reasoning on it
+thinks, and says at -lv 4 that it does; --thoughtless makes it say so and not
+think, --thinks think all the same, --aloud think in the answer itself, and
+--unsaid keep its log silent on it.
 STUB_LOG names a file for each request it is
 asked to answer.
 """
@@ -22,6 +25,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ARGS = sys.argv[3:]
+THINKS = "--reasoning" in ARGS and ARGS[ARGS.index("--reasoning") + 1] == "on"
 LOG = os.environ.get("STUB_LOG")
 LOCK = threading.Lock()
 TALK = """print_info: file type   = Q4_K - Medium
@@ -87,11 +91,18 @@ class Handler(BaseHTTPRequestHandler):
         if LOG:
             with LOCK, open(LOG, "a", encoding="utf-8") as f:
                 f.write(json.dumps(body) + "\n")
-        self.answer(200, {"choices": [{"message": message(body)}],
+        said = message(body)
+        if "--aloud" in ARGS:
+            said["content"] = "<think>a thought</think>" + (said["content"] or "")
+        elif (THINKS or "--thinks" in ARGS) and "--thoughtless" not in ARGS:
+            said["reasoning_content"] = "a thought"
+        self.answer(200, {"choices": [{"message": said}],
                           "timings": {"prompt_n": 100, "cache_n": 800, "predicted_n": 20, "prompt_ms": 1, "predicted_ms": 1}})
 
 
 if __name__ == "__main__":
     if "-lv" in ARGS and "--silent" not in ARGS:
         print(TALK, flush=True)
+        if "--reasoning" in ARGS and "--unsaid" not in ARGS:
+            print("srv    load_model: chat template, thinking = %d" % THINKS, flush=True)
     ThreadingHTTPServer((sys.argv[2], int(sys.argv[1])), Handler).serve_forever()

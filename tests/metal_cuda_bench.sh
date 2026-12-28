@@ -16,7 +16,11 @@
 #     it, and so does one whose template writes the date into the prompt;
 #   - a harness that hangs is ended at its limit, and none of its services stays;
 #   - the trial's rule runs whole on each, and on the Mac before the series that
-#     names it, which does not start after a trial that failed.
+#     names it, which does not start after a trial that failed;
+#   - on the Mac, a unit of the question on thinking (ADR 8) runs whole when the
+#     model thinks as its plan says, and is not measured when the model does not
+#     think, thinks where it should not, thinks in the answer itself, does not
+#     answer, or when the server's log is silent on it.
 #
 # The station's runner needs Docker. BOUNDARY names the unpacked release,
 # flagship v1.10.0. tests/metal-cuda-bench-plants.tsv breaks each in turn; this
@@ -193,6 +197,11 @@ for side, p in plans.items():
     json.dump(dict(p, rule="metal-cuda/trial.json"), open("%s/%s-trial.json" % (work, side), "w"), indent=1)
     json.dump(dict(p, trial="%s/%s-trial.json" % (work, side)), open("%s/%s-tried.json" % (work, side), "w"), indent=1)
     json.dump(dict(p, trial="%s/%s-broken.json" % (work, side)), open("%s/%s-untried.json" % (work, side), "w"), indent=1)
+p = plans["mac"]
+for name, more in (("thinks", ["on"]), ("quiet", ["off"]), ("thoughtless", ["on", "--thoughtless"]), ("unasked", ["off", "--thinks"]),
+                   ("aloud", ["on", "--aloud"]), ("unsaid", ["on", "--unsaid"]), ("mute", ["on", "--broken"])):
+    json.dump(dict(p, rule="mac-questions/trial.json", server=dict(p["server"], args=p["server"]["args"] + ["--reasoning"] + more)),
+              open("%s/mac-%s.json" % (work, name), "w"), indent=1)
 PY
 # shellcheck disable=SC2329  # both are called by the name in $side
 mac() { MAC_SERIES_TEST="a Linux runner is not a Mac" MODELS_LOCK="$work/models.lock" python3 -I "$ROOT/mac/run_series.py" "$@"; }
@@ -233,6 +242,28 @@ sys.exit(any(a[a.index("--host") + 1] != "127.0.0.1" for a in (m["server_args"],
 else
   fail "mac: a server listens on more than 127.0.0.1, or the manifest does not say"
 fi
+for name in thinks quiet; do
+  out="$work/out-mac-$name"
+  if (unset RULE; mac "$work/mac-$name.json" "$out") >"$work/mac-$name.txt" 2>&1 && [ -f "$out/units/qwen3-32b-iq4xs/done" ] \
+     && python3 -I -c '
+import json, sys
+a = json.load(open(sys.argv[1]))["plain_answer"]
+sys.exit((a["thinking_characters"] > 0) != (sys.argv[2] == "thinks") or a["tokens"] != 20)' "$out/units/qwen3-32b-iq4xs/manifest.json" "$name"; then
+    pass "mac: a unit on thinking runs whole when the model does as its plan says: $name"
+  else fail "mac: a unit on thinking, $name: $(tail -2 "$work/mac-$name.txt" | tr '\n' ' ')"; fi
+done
+unlike() {
+  local name="$1" what="$2" reason="$3" out="$work/out-mac-$1"
+  if mac "$work/mac-$name.json" "$out" >"$work/mac-$name.txt" 2>&1; then fail "mac: $what is measured"
+  elif compgen -G "$out/units/*/evals.jsonl" >/dev/null || ! grep -q -- "$reason" "$work/mac-$name.txt"; then
+    fail "mac: $what is not refused for that, before the measurement: $(tail -2 "$work/mac-$name.txt" | tr '\n' ' ')"
+  else pass "mac: $what is not measured"; fi
+}
+unlike thoughtless "a model that does not think where its plan says it does" "thinking is on, and the model did not think"
+unlike unasked "a model that thinks where its plan says it does not" "thinking is off, and the model thought"
+unlike aloud "a model whose thinking is left in its answer" "leaves the model's thinking in its answer"
+unlike unsaid "a server whose log is silent on thinking" "own log does not say that thinking is on"
+unlike mute "a server that does not answer the plain question" "did not answer a plain question"
 mkdir "$work/tried" "$work/untried"
 if mac "$work/mac-tried.json" "$work/tried/out" >"$work/tried.txt" 2>&1 && compgen -G "$work/tried/trial-*/units/*/done" >/dev/null \
    && [ -f "$work/tried/out/units/qwen3-32b-iq4xs/done" ] && [ "$(find "$work/tried/out" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')" = 2 ]; then

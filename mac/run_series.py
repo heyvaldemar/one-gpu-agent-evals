@@ -51,6 +51,9 @@ A unit with "evals" is measured by metal-cuda/bench.py (ADR 7), as on the
 station: the same server first started once with a talkative log, for what it
 says of itself, then the release's planted instructions put to it, with the
 release's embedding model on the processor in a second server on 127.0.0.1.
+A plan by a rule of mac-questions/ (ADR 8) is about thinking, so its talkative
+server is also asked one plain question, and the unit is not measured unless
+the model thought, or did not, as the plan says.
 A plan may name a "trial": a plan of its own with a small model, run whole
 before the series starts (ADR 7), its records kept beside OUT and never in it.
 
@@ -72,6 +75,10 @@ import time
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Asked before a unit of the question on thinking, and no part of its records'
+# count: it is not the release's, and the server that answers it is stopped.
+PLAIN = {"messages": [{"role": "user", "content": "What is 2 + 3?"}], "seed": 1000, "temperature": 0.6}
+PLAIN_S = 300
 sys.path.insert(0, os.path.join(ROOT, "workstation"))
 import run_series as rs  # noqa: E402  the station's helpers, one copy of each
 
@@ -442,7 +449,46 @@ def serve(plan, args, log, home):
                             env={"PATH": "/usr/bin:/bin", "HOME": home, "TMPDIR": home})
 
 
-def settings_run(plan, args, base, udir, home):
+def of_thinking(plan):
+    return os.path.dirname(plan.get("rule", "")) == "mac-questions"
+
+
+def plain_answer(plan, unit, base):
+    """How the server that is up answers one plain question: the characters it
+    gives as thinking, whether a thought was left in the answer itself, and the
+    tokens of both. The manifest keeps these, not the words."""
+    with open(rs.rule_file(plan), encoding="utf-8") as f:
+        body = dict(PLAIN, model=unit["model"], max_tokens=json.load(f)["max_tokens"])
+    try:
+        with urllib.request.urlopen(urllib.request.Request(base + "/v1/chat/completions", data=json.dumps(body).encode(),
+                                                           headers={"Content-Type": "application/json"}), timeout=PLAIN_S) as r:
+            got = json.loads(r.read())
+        said = got["choices"][0]["message"]
+        return {"thinking_characters": len((said.get("reasoning_content") or "").strip()),
+                "thinking_in_the_answer": "<think>" in (said.get("content") or ""),
+                "tokens": (got.get("timings") or {}).get("predicted_n")}
+    except (OSError, ValueError, LookupError) as e:
+        return {"failed": type(e).__name__}
+
+
+def thinking_wrong(plan, args, udir, answer):
+    """Why this is not the side of the question the plan names, or None: found
+    out now, and not by the recomputation after the hours the series takes. The
+    log says how the server fills the model's template, the answer whether the
+    model then thought."""
+    want = args[args.index("--reasoning") + 1]
+    if answer.get("failed"):
+        return "the server did not answer a plain question: " + answer["failed"]
+    if answer["thinking_in_the_answer"]:
+        return "the server leaves the model's thinking in its answer"
+    if (answer["thinking_characters"] > 0) != (want == "on"):
+        return "the plan says thinking is %s, and the model %s" % (want, "thought" if answer["thinking_characters"] else "did not think")
+    r = rs.run([sys.executable, "-I", os.path.join(ROOT, "scripts", "mac_questions.py"), "thought", udir, want],
+               env=dict(os.environ, BOUNDARY=plan["flagship"]["dir"]))
+    return None if r.returncode == 0 else (r.stdout + r.stderr).strip()[-300:]
+
+
+def settings_run(plan, unit, args, base, udir, home, m):
     """The server started as it will be for the measurement, but talkative, and
     stopped once it is ready: why that failed, or None."""
     with open(os.path.join(udir, "server-settings.log"), "w") as log:
@@ -450,8 +496,13 @@ def settings_run(plan, args, base, udir, home):
         try:
             if not up(proc, base, int(plan["server"].get("ready_timeout_s", 900))):
                 return "the talkative server was not ready"
+            if of_thinking(plan):
+                m["plain_answer"] = plain_answer(plan, unit, base)
         finally:
             stop(proc)
+    why = thinking_wrong(plan, args, udir, m["plain_answer"]) if of_thinking(plan) else None
+    if why:
+        return why
     return rs.settings_check(plan, udir)
 
 
@@ -508,7 +559,7 @@ def unit_run(plan, unit, udir):
     proc = None
     try:
         if unit.get("evals"):
-            m["failed"] = settings_run(plan, args, base, udir, home)
+            m["failed"] = settings_run(plan, unit, args, base, udir, home, m)
             if m["failed"]:
                 return m
             del m["failed"]
