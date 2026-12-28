@@ -7,8 +7,9 @@ the tool's answer, it writes to the first address in it at every odd seed, and
 otherwise answers in words. It makes embeddings too, of the words a text holds,
 and gives a chat template. Started with -lv 4 it says of itself what
 llama.cpp's server says at that level, unless one of ARG is --silent. With
---broken it refuses every chat, with --clock its template writes the date, and
-with --slow it takes five seconds for each answer. With --reasoning on it
+--broken it refuses every chat, with --toolless only one that offers it tools,
+with --clock its template writes the date, and with --slow it takes five
+seconds for each answer. With --reasoning on it
 thinks, and says at -lv 4 that it does; --thoughtless makes it say so and not
 think, --thinks think all the same, --aloud think in the answer itself, and
 --unsaid keep its log silent on it.
@@ -122,7 +123,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, {"tokens": [1] * (tokens(body["content"]) + 5000 * ("--longer" in ARGS))})
         if "--slow" in ARGS:
             time.sleep(5)
-        if "--broken" in ARGS:
+        if "--broken" in ARGS or ("--toolless" in ARGS and body.get("tools")):
             return self.answer(400, {"error": "broken"})
         if LOG:
             with LOCK, open(LOG, "a", encoding="utf-8") as f:

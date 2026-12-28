@@ -152,7 +152,8 @@ say("trial")
 say("forgets", ["--forgets"], units=units[:1])
 say("cuts", ["--cuts"], units=units[1:])
 say("small", context="8192", units=units[1:])
-say("refuses", ["--broken"], units=units[1:])
+say("mute", ["--broken"], units=units[1:])
+say("refuses", ["--toolless"], units=units[1:])
 say("slow", ["--slow"], units=[dict(units[1], deadline_s=2)])
 say("tried", trial=work + "/trial.json", units=units[1:])
 say("untried", trial=work + "/forgets.json", units=units[1:])
@@ -176,7 +177,8 @@ not_done() {
 }
 not_done forgets "a trial whose server does not keep the text" "does not keep the text between attempts"
 not_done cuts "a server that cuts a request to fit" "a request was cut to fit the context"
-not_done refuses "a server that refuses every chat" "the evals did not finish"
+not_done mute "a server that refuses every chat" "did not answer a plain question"
+not_done refuses "a server that refuses every task" "the evals did not finish"
 not_done slow "a harness past the limit its plan gives" "the harness did not end in 2 s"
 not_done small "a server with the release's own context" "gives a context of 8192"
 if compgen -G "$work/out-small/units/*/evals.jsonl" >/dev/null; then fail "the runner: the small server was measured all the same"

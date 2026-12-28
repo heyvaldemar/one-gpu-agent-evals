@@ -25,10 +25,14 @@ cat >"$work/repo/words.sh" <<'EOF'
 echo start >>"$SHARED/log"; sleep 0.5; echo end >>"$SHARED/log"
 grep -q one words.txt && grep -q two words.txt
 EOF
-# The same, while it holds what only one can hold.
+# The same, while it holds what only one can hold: a file bash itself creates
+# only if it is not there. It holds it for a second, or, told to WAIT, until
+# another copy has been refused or so many tenths of a second have passed: on a
+# busy machine three copies do not have to start within the same second.
 cat >"$work/repo/alone.sh" <<'EOF'
-mkdir "$SHARED/held" || exit 1
-sleep 0.5; rmdir "$SHARED/held"
+(set -C; : >"$SHARED/held") 2>/dev/null || { : >"$SHARED/refused"; exit 1; }
+for _ in $(seq "${WAIT:-10}"); do [ -e "$SHARED/refused" ] && break; sleep 0.1; done
+/bin/rm -f "$SHARED/held"
 grep -q one words.txt && grep -q two words.txt
 EOF
 cat >"$work/caught.tsv" <<'EOF'
@@ -65,8 +69,8 @@ if [ "$most" -gt 1 ]; then pass "side by side, $most plants ran at the same time
 else fail "with PLANT_JOBS=3 the plants ran one at a time"; fi
 if plants caught.tsv alone.sh >"$work/said.txt"; then pass "a test that cannot run beside itself runs by itself, which is the default"
 else fail "a test that cannot run beside itself, by default: $(cat "$work/said.txt")"; fi
-/bin/rm -rf "$SHARED/held"
-if plants caught.tsv alone.sh 3 >"$work/said.txt"; then fail "a test that cannot run beside itself passes side by side"
+/bin/rm -f "$SHARED/held" "$SHARED/refused"
+if WAIT=100 plants caught.tsv alone.sh 3 >"$work/said.txt"; then fail "a test that cannot run beside itself passes side by side"
 elif grep -q "does not pass its own tests, 3 copies side by side" "$work/said.txt" && ! grep -q caught "$work/said.txt"; then
   pass "a test that cannot run beside itself is refused side by side, before any plant looks caught"
 else fail "a test that cannot run beside itself, side by side: $(cat "$work/said.txt")"; fi
