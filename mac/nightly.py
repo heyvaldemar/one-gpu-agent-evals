@@ -57,6 +57,9 @@
     nightly.py status OUT KEY=VALUE...
         writes OUT, a JSON object of the pairs and "at" (UTC), replaced whole
 
+    nightly.py same NEW OLD
+        exit 0 when the two statuses say the same, "at" aside, else 1
+
 The plans are the queue, in the order of their number: mac/plans/m4pro-N.json.
 A plan is done when the results clone holds every one of its units with its
 done marker; a plan begun and not finished is the one to run again, and the
@@ -70,9 +73,11 @@ for unit (a repeat) also waits while that plan has a unit that started TODAY,
 so the series of one plan are never measured on the same day. In a window
 that crosses midnight a start is dated by the window instance it fell in:
 a twin started at 22:00 or at 01:00 UTC in the night window of 28 December
-keeps its repeat out of that window, and the day windows of the date it
-started on keep it out by that date, while the night window of 29 December
-may run it.
+keeps its repeat out of that window, and so does the UTC date it started
+on, in every window: ADR 8 wants one side's series on different UTC days.
+A twin begun at 00:30 UTC on 29 December keeps the repeat out of window 3 of
+28 December and of all of 29 December, and window 3 of 29 December may run
+it from 00:00 UTC on the 30th.
 
 The night window (KIND evals) runs only behaviour series: a plan whose every
 unit says "evals": true and that says how long it takes. Speed series, whose
@@ -139,12 +144,15 @@ def done(plan, series_root, name):
         os.path.isfile(os.path.join(series_root, name, "units", u["id"], "done")) for u in units)
 
 
-def started_on(series_root, name, plan, day, first=None, last=None):
+def started_on(series_root, name, plan, day, first=None, last=None, utc_day=None):
     """A unit of the plan has a manifest in the results clone that started on
     DAY (UTC). Asked for a window that crosses midnight (FIRST later than
     LAST), a start is dated by the window instance it fell in, as began: one
-    at 01:00 UTC on 29 December belongs to the night window of 28 December,
-    so it keeps a repeat out of that window and lets it run in the next."""
+    at 01:00 UTC on 29 December belongs to the night window of 28 December
+    and keeps a repeat out of that window. A start on UTC_DAY, the UTC date of
+    now, counts too: ADR 8 wants one side's series on different UTC days, so
+    that twin keeps the repeat out of window 3 of 29 December until 00:00 UTC
+    on the 30th."""
     for u in plan.get("units") or []:
         try:
             m = json.load(open(os.path.join(series_root, name, "units", u["id"], "manifest.json"), encoding="utf-8"))
@@ -155,6 +163,8 @@ def started_on(series_root, name, plan, day, first=None, last=None):
         on = started.startswith(day + "T")
         if first is not None and t is not None:
             on = began(t, int(first), int(last)).isoformat() == day
+        if utc_day and started.startswith(utc_day + "T"):
+            on = True
         if on:
             return True
     return False
@@ -206,6 +216,8 @@ def pick(plans, series_root, today, now=None, last=None, first=None, kind="any")
         return ["bad", "-", "the window's kind is not any or evals"]
     names = queue(plans)
     tomorrow = (datetime.date.fromisoformat(today) + datetime.timedelta(days=1)).isoformat()
+    # The UTC date of now: a twin started on it keeps a repeat out as well.
+    utc_day = when(now).date().isoformat() if now is not None else None
     waits, short, day_only, absent = [], [], [], []
     for i, name in enumerate(names):
         try:
@@ -237,7 +249,7 @@ def pick(plans, series_root, today, now=None, last=None, first=None, kind="any")
             if other == name:
                 continue
             o = json.load(open(os.path.join(plans, other + ".json"), encoding="utf-8"))
-            if o.get("units") == plan.get("units") and started_on(series_root, other, o, today, first, last):
+            if o.get("units") == plan.get("units") and started_on(series_root, other, o, today, first, last, utc_day):
                 twin_today = True
         if twin_today:
             waits.append((tomorrow, i, name))
@@ -389,6 +401,19 @@ def status(out, pairs):
     os.replace(out + ".tmp", out)
 
 
+def same(a, b):
+    """Two statuses say the same, their time ("at") aside."""
+    try:
+        docs = [json.load(open(p, encoding="utf-8")) for p in (a, b)]
+    except (OSError, ValueError):
+        return False
+    if not all(isinstance(d, dict) for d in docs):
+        return False
+    for d in docs:
+        d.pop("at", None)
+    return docs[0] == docs[1]
+
+
 def main(argv):
     if len(argv) in (4, 6, 8) and argv[0] == "pick":
         print(" ".join(pick(*argv[1:])))
@@ -413,6 +438,8 @@ def main(argv):
         return 0 if got[0] else 1
     if len(argv) == 5 and argv[0] == "inside":
         return 0 if inside(*argv[1:]) else 1
+    if len(argv) == 3 and argv[0] == "same":
+        return 0 if same(argv[1], argv[2]) else 1
     if len(argv) >= 2 and argv[0] == "status":
         status(argv[1], argv[2:])
         return 0

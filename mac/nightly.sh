@@ -54,7 +54,11 @@
 #     its end (window-done): nothing may run, the next plan does not fit, or
 #     the check failed. A series that failed (the Mac was busy, on battery, a
 #     VM beside it) or exited 0 with a unit not done is tried again the next
-#     hour of the same window;
+#     hour of the same window. In the night window, which lasts 13 hours, a
+#     plan not yet due (wait) or a model file not there (missing) does not
+#     end it: a repeat may come free at 00:00 UTC and a file may arrive, so
+#     the next hour asks again, and the status is pushed only when it says
+#     something the last pushed one did not;
 #   - a series starts only with the battery at MIN_CHARGE percent or more
 #     (75 by default; a Mac with no battery has no floor), checked before
 #     every series. A 65 W adapter cannot carry the larger models, so the
@@ -71,7 +75,7 @@
 #     out of 29 December's day windows, and lets it run in window 3 of 29;
 #   - a plan whose model file is not in its models_dir is passed over for
 #     the next, and the log names it: the runner would refuse it every hour.
-#     With nothing else to run the window closes and the status says which
+#     With nothing else to run a day window closes, and the status says which
 #     model is missing (missing);
 #   - none while another runs (a lock, and any run_series.py running). A
 #     lock older than 15 hours is let go: longer than the longest window
@@ -179,6 +183,13 @@ push_status() {
     "date=$today" "window=$slot" "action=$action" "plan=${name:-}" "detail=${extra:-}" "series_job_exit=$rc" \
     "place=$place" "filled=$count" "one_series_a_window=$rule" "repo=$commit_id" \
     || { say "status not written"; return 1; }
+  # An answer the night window asks again every hour (wait, missing) is
+  # pushed only when it says something the last pushed status did not.
+  if [ -n "$asks_again" ] && git -C "$RESULTS" show '@{upstream}:status/nightly.json' >"$BENCH/state/status-pushed.json" 2>/dev/null \
+     && "$PY" -I "$REPO/mac/nightly.py" same "$RESULTS/status/nightly.json" "$BENCH/state/status-pushed.json"; then
+    cp "$BENCH/state/status-pushed.json" "$RESULTS/status/nightly.json"
+    say "the status is as pushed: not pushed again"; return 0
+  fi
   if ! "$PY" -I "$REPO/scripts/private_check.py" "$RESULTS/status" >/dev/null; then
     say "the private check found something in the status: not pushed"; return 1
   fi
@@ -196,6 +207,7 @@ push_status() {
 
 last_rc=""
 status_ok=1
+asks_again=""
 while :; do
   rc=""
   place=$((count + 1))
@@ -205,13 +217,23 @@ while :; do
   read -r action name extra <<<"$("$PY" -I "$REPO/mac/nightly.py" pick "$REPO/mac/plans" "$RESULTS/series" "$today" "$picked" "$last" "$first" "$kind")"
   case "$action" in
     run) ;;
-    wait) say "next plan $name is not due before $extra: nothing more in this window"; echo "$mark" >"$window" ;;
+    wait) if [ "$slot" = 3 ]; then
+        # A repeat may come free at 00:00 UTC: the night window asks again.
+        say "next plan $name is not due before $extra: the next hour of the night window asks again"; asks_again=1
+      else
+        say "next plan $name is not due before $extra: nothing more in this window"; echo "$mark" >"$window"
+      fi ;;
     full) say "$name takes $extra s and does not end in this window, and no other plan may run: nothing more in this window"
       extra="$extra s"; echo "$mark" >"$window" ;;
     day) say "every plan not yet done is for windows 1 and 2 only (a speed series, $name first): nothing more in this window"
       echo "$mark" >"$window" ;;
-    missing) say "$name is passed over, the file of model $extra is not on the bench, and no other plan may run: nothing more in this window"
-      extra="model $extra has no file"; echo "$mark" >"$window" ;;
+    missing) extra="model $extra has no file"
+      if [ "$slot" = 3 ]; then
+        # The file may arrive in the night: the next hour asks again.
+        say "$name is passed over, $extra on the bench, and no other plan may run: the next hour of the night window asks again"; asks_again=1
+      else
+        say "$name is passed over, $extra on the bench, and no other plan may run: nothing more in this window"; echo "$mark" >"$window"
+      fi ;;
     empty) say "every plan is done: nothing more in this window, the queue needs a plan"; echo "$mark" >"$window" ;;
     *) say "cannot pick a plan ($action $name): nothing more in this window"; action=bad; echo "$mark" >"$window" ;;
   esac

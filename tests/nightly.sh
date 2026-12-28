@@ -34,8 +34,11 @@
 #     length ends by 05:00 UTC the next day; it neither asks
 #     mac/window_check.py nor keeps to its hold;
 #   - a repeat stays out of the night window its twin ran in, on either side
-#     of midnight, and out of the day windows of its twin's date, and runs in
-#     the next night window;
+#     of midnight, and out of every window on its twin's UTC date, and runs
+#     in the next night window once that date is over;
+#   - in window 3 a plan not yet due (wait) or a missing model file
+#     (missing) does not close the window: the next hour asks again, and the
+#     status is pushed only when it changed;
 #   - a plan whose model or embedding file is not in its models_dir is passed
 #     over for the next without failing, named in the log, and the status
 #     names the model when nothing else may run (missing);
@@ -343,15 +346,17 @@ ok += [night("2026-12-29T03:05") == ["run", "m4pro-13", "0"],
 ran(13, "r", "2026-12-29T01:00:00Z")
 ok += [night("2026-12-29T03:05") == ["wait", "m4pro-12", "2026-12-29"],
        morning("2026-12-29T06:05") == ["wait", "m4pro-12", "2026-12-30"],
-       night("2026-12-29T16:00", "2026-12-29") == ["run", "m4pro-12", "0"],
+       # Window 3 of 29 December: until 00:00 UTC it is the twin's UTC
+       # date, which ADR 8 keeps apart; after midnight the repeat runs.
+       night("2026-12-29T16:00", "2026-12-29") == ["wait", "m4pro-12", "2026-12-30"],
        night("2026-12-30T01:05", "2026-12-29") == ["run", "m4pro-12", "0"]]
 print(ok, file=sys.stderr)
 sys.exit(0 if all(ok) else 1)
 PY
 then
-  pass "a repeat stays out of the night window its twin ran in, on either side of midnight, and out of the day windows of its twin's date, and runs in the next night window"
+  pass "a repeat stays out of the night window its twin ran in, on either side of midnight, and out of every window on its twin's UTC date, and runs in the next night window after 00:00 UTC"
 else
-  fail "two series of one plan can run in one night window across midnight, a day window runs a repeat on its twin's date, or the next night window keeps it out"
+  fail "two series of one plan can run in one night window across midnight or on one UTC date, or the next night window keeps the repeat out after midnight"
 fi
 
 # A plan whose model file is not on the bench: m4pro-1 names models a and b
@@ -557,12 +562,12 @@ printf "Now drawing from 'AC Power'\n -InternalBattery-0 (id=4653155)\t%s%%; cha
 EOF
 chmod +x "$bench/stub/series-job.sh" "$bench/stub/sleep" "$bench/stub/bin/pmset"
 head0="$(git -C "$bench/repo" rev-parse HEAD)"
-# NOW in UTC; the shell runs in a zone eight hours off UTC, so a time written
-# by the zone shows. 2026-12-09 is a Wednesday.
+# NOW in UTC; the job runs in a zone that is not UTC. 2026-12-09 is a
+# Wednesday.
 # CHARGE is the battery's charge the job reads, 80 unless a test sets it;
 # empty is a Mac with no battery. at_pmset reads it from the pmset stub.
-at() { printf '%s\n' "$1" >"$clockf"; TZ=Etc/GMT+8 BENCH="$bench" PY=python3 SERIES_JOB="$bench/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" NIGHTLY_CHARGE="${CHARGE-80}" bash "$bench/repo/mac/nightly.sh"; }
-at_pmset() { printf '%s\n' "$1" >"$clockf"; TZ=Etc/GMT+8 PATH="$bench/stub/bin:$PATH" BENCH="$bench" PY=python3 SERIES_JOB="$bench/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" bash "$bench/repo/mac/nightly.sh"; }
+at() { printf '%s\n' "$1" >"$clockf"; TZ=Asia/Kathmandu BENCH="$bench" PY=python3 SERIES_JOB="$bench/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" NIGHTLY_CHARGE="${CHARGE-80}" bash "$bench/repo/mac/nightly.sh"; }
+at_pmset() { printf '%s\n' "$1" >"$clockf"; TZ=Asia/Kathmandu PATH="$bench/stub/bin:$PATH" BENCH="$bench" PY=python3 SERIES_JOB="$bench/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" bash "$bench/repo/mac/nightly.sh"; }
 pushed() { git -C "$work/remote.git" show "${1:-HEAD}:status/nightly.json" 2>/dev/null; }
 calls() { wc -l <"$work/calls" 2>/dev/null | tr -d ' ' || echo 0; }
 lastcalls() { tail -"$1" "$work/calls" 2>/dev/null | tr '\n' ' '; }
@@ -797,7 +802,7 @@ python3 -I "$work/advance.py" "$clockf" "\$(( \$(cat "$work/stub-min" 2>/dev/nul
 touch "$b3/results/series/\$1/units/a/done"
 EOF
 chmod +x "$b3/stub/series-job.sh"
-at3() { printf '%s\n' "$1" >"$clockf"; TZ=Etc/GMT+8 BENCH="$b3" PY=python3 SERIES_JOB="$b3/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" NIGHTLY_CHARGE=80 bash "$b3/repo/mac/nightly.sh"; }
+at3() { printf '%s\n' "$1" >"$clockf"; TZ=Asia/Kathmandu BENCH="$b3" PY=python3 SERIES_JOB="$b3/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" NIGHTLY_CHARGE=80 bash "$b3/repo/mac/nightly.sh"; }
 calls3() { tr '\n' ' ' <"$work/calls3" 2>/dev/null; }
 field3() { python3 -I -c 'import json,sys; print(json.loads(sys.argv[1]).get(sys.argv[2], ""))' "$(git -C "$work/remote3.git" show "${2:-HEAD}:status/nightly.json" 2>/dev/null)" "$1" 2>/dev/null; }
 subjects3() { git -C "$work/remote3.git" log -"$1" --format=%s 2>/dev/null | tr '\n' '|'; }
@@ -870,6 +875,18 @@ if [ "$rc" = 0 ] && [ "$(calls3)" = "m4pro-2 m4pro-3 m4pro-4 " ] && subjects3 2 
 else
   fail "window 3 ends at 05:00 of the day it began, so an evening series that ends after midnight does not run (exit $rc, calls $(calls3))"
 fi
+# The plan not yet due leaves window 3 open: 01:05 asks again, the same
+# answer, and pushes nothing.
+before3="$(git -C "$work/remote3.git" rev-parse HEAD)"
+at3 2026-12-30T01:05; rc=$?
+if [ "$rc" = 0 ] && [ "$(calls3)" = "m4pro-2 m4pro-3 m4pro-4 " ] && [ "$(cat "$b3/state/window-done")" != "2026-12-29 3" ] \
+   && [ "$(git -C "$work/remote3.git" rev-parse HEAD)" = "$before3" ] && [ -z "$(git -C "$b3/results" status --porcelain status)" ] \
+   && [ "$(grep -c 'm4pro-6 is not due before 2027-01-03: the next hour of the night window asks again' "$b3/logs/nightly-2026-12.log")" = 2 ] \
+   && grep -q 'the status is as pushed: not pushed again' "$b3/logs/nightly-2026-12.log"; then
+  pass "in window 3 a plan not yet due does not close the window: the next hour asks again and pushes no status that says the same"
+else
+  fail "window 3 closes on a plan not yet due, or pushes the same status every hour (exit $rc, $(cat "$b3/state/window-done"))"
+fi
 
 # Sunday 3 January 2027: window 1 runs m4pro-1 (200 minutes, so nothing
 # else fits), window 2 m4pro-5, and window 3 m4pro-6, after which only
@@ -885,23 +902,31 @@ else
   fail "a window stays shut on Sunday, or window 3 does not close when only speed plans are left (exit $rc, calls $(calls3), $(subjects3 6))"
 fi
 
-# m4pro-8, a behaviour plan whose model has no file in its models_dir: on
-# Monday night it is passed over, the window closes and the status names the
-# model; once the file is there, Tuesday night runs it.
+# m4pro-8, a behaviour plan whose model has no file in its models_dir: at
+# 20:05 on Monday it is passed over and the status names the model, and the
+# window stays open; 21:05 pushes nothing new, and once the file is there
+# 22:05 runs it.
 mkdir -p "$work/models3"
 behave 8 3000 "\"models_dir\": \"$work/models3\", "
 at3 2027-01-04T20:05; rc=$?
 if [ "$rc" = 0 ] && [ "$(calls3)" = "m4pro-2 m4pro-3 m4pro-4 m4pro-1 m4pro-5 m4pro-6 " ] && [ "$(field3 action)" = missing ] \
-   && [ "$(field3 plan)" = m4pro-8 ] && [ "$(field3 detail)" = "model e8 has no file" ] && [ "$(cat "$b3/state/window-done")" = "2027-01-04 3" ] \
+   && [ "$(field3 plan)" = m4pro-8 ] && [ "$(field3 detail)" = "model e8 has no file" ] && [ "$(cat "$b3/state/window-done")" != "2027-01-04 3" ] \
    && grep -q '^m4pro-8 is passed over: the file of model e8 is not in its models_dir$' "$b3/logs/nightly-2027-01.log"; then
   pass "a plan whose model file is not on the bench is passed over without failing, the log names it, and with nothing else to run the status says which model is missing"
 else
   fail "a plan whose model file is missing is run, fails the window, or is not named in the log and status (exit $rc, calls $(calls3), $(field3 action) $(field3 detail))"
 fi
+before3="$(git -C "$work/remote3.git" rev-parse HEAD)"
+at3 2027-01-04T21:05
+if [ "$(git -C "$work/remote3.git" rev-parse HEAD)" = "$before3" ] && [ "$(cat "$b3/state/window-done")" != "2027-01-04 3" ]; then
+  pass "in window 3 a missing model file leaves the window open, and the next hour pushes no status that says the same"
+else
+  fail "window 3 closes on a missing model file, or pushes the same status every hour"
+fi
 touch "$work/models3/e8.gguf"
-at3 2027-01-05T20:05
-if [ "$(calls3)" = "m4pro-2 m4pro-3 m4pro-4 m4pro-1 m4pro-5 m4pro-6 m4pro-8 " ]; then
-  pass "once its model file is on the bench, the plan passed over runs"
+at3 2027-01-04T22:05
+if [ "$(calls3)" = "m4pro-2 m4pro-3 m4pro-4 m4pro-1 m4pro-5 m4pro-6 m4pro-8 " ] && subjects3 2 | grep -q '|window 2027-01-04 3: run m4pro-8 place 1|$'; then
+  pass "once its model file is on the bench, the plan passed over runs in the same night"
 else
   fail "a plan passed over for a missing model file stays passed over once the file is there ($(calls3))"
 fi
