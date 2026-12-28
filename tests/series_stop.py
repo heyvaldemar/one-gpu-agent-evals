@@ -25,6 +25,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -249,6 +250,14 @@ def trial(top):
         mac.trial_refused(plan, out, {})
         mac.rs.sha256 = sha
         check("a bench that changed asks for another trial", asked[-1][-1] != where)
+        src = open(os.path.join(ROOT, "mac", "run_series.py"), encoding="utf-8").read()
+        named = sorted(set(re.findall(r'os\.path\.join\(ROOT, "([^"]+)", "([^"]+\.py)"\)', src)))
+        for d, f in named:
+            mac.rs.sha256 = lambda p, f=f: "0" * 64 if p.endswith(os.sep + f) else sha(p)
+            mac.trial_refused(plan, out, {})
+            mac.rs.sha256 = sha
+            check("a change to %s/%s, which the runner runs, asks for another trial" % (d, f), asked[-1][-1] != where)
+        check("the runner names the files it runs", len(named) >= 4, named)
     finally:
         mac.rs.run = real
 
