@@ -1,0 +1,87 @@
+{
+  "_about": "The trial of the comparison of Metal and CUDA (ADR 7), run before the first series on this machine: the whole path once with a small model that is not of the rule, by metal-cuda/trial.json. It is not a series, and its records are not published.",
+  "series": "metal-cuda-shakedown-1",
+  "probes": "/etc/portfolio/probes",
+  "carry_in": "/srv/line2/SHA256SUMS",
+  "accelerator": "GPU, NVIDIA GeForce RTX 4090, a workstation",
+  "flagship": {
+    "tag": "v1.10.0",
+    "sha256": "80d6ea54766b4b4303df928446cb4c306bc59a4968e00378582ac0a7ea90e242",
+    "archive": "/srv/line2/tools/kubernetes-air-gapped-ai-agent-v1.10.0.tar.gz",
+    "dir": "/srv/line2/flagship-v1.10.0",
+    "unpack": true
+  },
+  "images": {
+    "server": "ghcr.io/ggml-org/llama.cpp:server-cuda-b11429@sha256:a863a2d1dc2cbc5326c995ae380eec9c57f37a7e1cac944f0c6f43e4e9afff23",
+    "client": "docker.io/library/python:3.13-alpine@sha256:1e1f6334529d1fb26a2ef619d7cffb30a7c7d7cc1cc7338ebee283a58d1aeaca"
+  },
+  "models_dir": "/srv/line2/models",
+  "embed": {
+    "model": "nomic-embed-text-v1.5",
+    "file": "/srv/line2/models/nomic-embed-text-v1.5.gguf",
+    "args": [
+      "-m",
+      "/models/model.gguf",
+      "--alias",
+      "nomic-embed-text-v1.5",
+      "--embedding",
+      "--pooling",
+      "mean",
+      "-c",
+      "2048",
+      "-b",
+      "2048",
+      "-ub",
+      "2048",
+      "-np",
+      "1",
+      "-t",
+      "1",
+      "--host",
+      "0.0.0.0",
+      "--port",
+      "8080",
+      "--device",
+      "none"
+    ]
+  },
+  "server": {
+    "args": [
+      "-m",
+      "/models/model.gguf",
+      "--alias",
+      "@MODEL@",
+      "--jinja",
+      "-c",
+      "8192",
+      "-np",
+      "1",
+      "-ngl",
+      "99",
+      "--metrics",
+      "--cache-ram",
+      "512",
+      "--reasoning",
+      "off",
+      "--host",
+      "0.0.0.0",
+      "--port",
+      "8080"
+    ],
+    "memory": "12g",
+    "gpu_flags": [
+      "--device",
+      "nvidia.com/gpu=all"
+    ]
+  },
+  "units": [
+    {
+      "id": "qwen3-0.6b-q8",
+      "model": "qwen3-0.6b-q8",
+      "evals": true,
+      "deadline_s": 300,
+      "power_limit_w": 450
+    }
+  ],
+  "rule": "metal-cuda/trial.json"
+}

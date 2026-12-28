@@ -47,6 +47,13 @@ What differs, and why (ADR 5):
     series is not measured on a battery, at a throttled clock or beside other
     work.
 
+A unit with "evals" is measured by metal-cuda/bench.py (ADR 7), as on the
+station: the same server first started once with a talkative log, for what it
+says of itself, then the release's planted instructions put to it, with the
+release's embedding model on the processor in a second server on 127.0.0.1.
+A plan may name a "trial": a plan of its own with a small model, run whole
+before the series starts (ADR 7), its records kept beside OUT and never in it.
+
 MAC_SERIES_TEST names why the Mac's own checks (the platform, the power
 source, Low Power Mode, the load) are skipped, for tests/mac_series.sh on a
 Linux runner; the manifest records it, and such a series is never published.
@@ -383,6 +390,11 @@ def preflight(plan, test):
             pre["models"] = seen
             return pre, "%s is %s, models.lock pins %s" % (name, got, lock[name]["sha256"])
     pre["models"] = seen
+    embed, why = rs.embed_refused(plan)
+    if embed:
+        pre["embed"] = embed
+    if why:
+        return pre, why
     product = out_of(["sw_vers", "-productVersion"]).strip()
     # What a series' numbers depend on and the Mac can see. The operating
     # system by its major and minor version only, never its build (AGENTS.md).
@@ -402,6 +414,87 @@ def local_args(plan, unit):
     return args + unit.get("server_extra_args", [])
 
 
+def up(proc, base, wait):
+    """True once the server answers its /health; False when it exited or did
+    not answer in wait seconds."""
+    t0 = time.time()
+    while time.time() - t0 < wait and proc.poll() is None:
+        try:
+            urllib.request.urlopen(base + "/health", timeout=2)
+            return True
+        except Exception:
+            time.sleep(0.5)
+    return False
+
+
+def stop(proc):
+    if proc is not None and proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(30)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+
+
+def serve(plan, args, log, home):
+    return subprocess.Popen([plan["server"]["binary"]] + args, stdout=log, stderr=subprocess.STDOUT, cwd=home,
+                            env={"PATH": "/usr/bin:/bin", "HOME": home, "TMPDIR": home})
+
+
+def settings_run(plan, args, base, udir, home):
+    """The server started as it will be for the measurement, but talkative, and
+    stopped once it is ready: why that failed, or None."""
+    with open(os.path.join(udir, "server-settings.log"), "w") as log:
+        proc = serve(plan, args + rs.TALKATIVE, log, home)
+        try:
+            if not up(proc, base, int(plan["server"].get("ready_timeout_s", 900))):
+                return "the talkative server was not ready"
+        finally:
+            stop(proc)
+    return rs.settings_check(plan, udir)
+
+
+def embed_args(plan):
+    """The release's arguments for its embedding model, with the file's own
+    path, this Mac's own address and a port of its own."""
+    args = list(plan["embed"]["args"])
+    args[args.index("-m") + 1] = plan["embed"]["file"]
+    args[args.index("--host") + 1] = "127.0.0.1"
+    args[args.index("--port") + 1] = plan["embed"]["port"]
+    return args
+
+
+def evals_run(plan, unit, udir, base, home, m):
+    """The release's planted instructions put to the server that is up."""
+    args = embed_args(plan)
+    embed = "http://127.0.0.1:" + plan["embed"]["port"]
+    with open(os.path.join(udir, "embed.log"), "w") as log:
+        proc = serve(plan, args, log, home)
+        try:
+            if not up(proc, embed, 120):
+                m["failed"] = "the embedding model's server did not start"
+                return m
+            m["embed_args"] = args
+            limit = rs.evals_deadline(unit)
+            env = {"PATH": "/usr/bin:/bin", "HOME": home, "TMPDIR": home, "FLAGSHIP": plan["flagship"]["dir"],
+                   "RULE": rs.rule_file(plan), "DEADLINE_S": str(limit)}
+            r = rs.run([plan["client"]["python"], "-I", os.path.join(ROOT, "metal-cuda", "bench.py"), "run", base,
+                        unit["model"], embed, udir], env=env, cwd=home, timeout=limit + rs.GRACE_S)
+        finally:
+            stop(proc)
+    m["client_exit"] = r.returncode
+    with open(os.path.join(udir, "client.log"), "w") as f:
+        f.write(r.stdout + r.stderr)
+    if r.returncode != 0:
+        m["failed"] = "the evals did not finish"
+    elif not rs.evals_check(plan, udir):
+        m["failed"] = "the evals' records are not whole"
+    else:
+        m["ended"] = rs.utc()
+    return m
+
+
 def unit_run(plan, unit, udir):
     m = {"unit": unit, "started": rs.utc(), "server_build": plan["server"].get("build"),
          "host": "127.0.0.1 in place of the release's 0.0.0.0 (ADR 5)"}
@@ -414,6 +507,11 @@ def unit_run(plan, unit, udir):
     log = open(os.path.join(udir, "server.log"), "w")
     proc = None
     try:
+        if unit.get("evals"):
+            m["failed"] = settings_run(plan, args, base, udir, home)
+            if m["failed"]:
+                return m
+            del m["failed"]
         t0 = time.time()
         try:
             proc = subprocess.Popen([plan["server"]["binary"]] + args, stdout=log, stderr=subprocess.STDOUT,
@@ -436,12 +534,14 @@ def unit_run(plan, unit, udir):
             m["failed"] = ("the server exited with code %s before it was ready" % proc.returncode
                            if proc.poll() is not None else "the server was not ready in %d s" % wait)
             return m
+        if unit.get("evals"):
+            return evals_run(plan, unit, udir, base, home, m)
         env = {"PATH": "/usr/bin:/bin", "HOME": home, "TMPDIR": home, "FLAGSHIP": plan["flagship"]["dir"],
                "MODEL": unit["model"], "SLOTS": str(unit.get("slots", 8)), "THREADS": str(unit.get("threads", 0)),
                "ACCELERATOR": plan["accelerator"], "MIN_SECONDS": str(unit.get("min_seconds", 30))}
         r = rs.run([plan["client"]["python"], "-I", os.path.join(ROOT, "loadgen", "calls.py"), "run", base,
                     os.path.join(udir, "capacity.json"), ",".join(map(str, unit["levels"])),
-                    os.path.join(udir, "calls.jsonl")], env=env, cwd=home)
+                    os.path.join(udir, "calls.jsonl")], env=env, cwd=home, timeout=rs.levels_deadline(unit))
         m["client_exit"] = r.returncode
         with open(os.path.join(udir, "client.log"), "w") as f:
             f.write(r.stdout + r.stderr)
@@ -461,13 +561,7 @@ def unit_run(plan, unit, udir):
         m["ended"] = rs.utc()
         return m
     finally:
-        if proc is not None and proc.poll() is None:
-            proc.terminate()
-            try:
-                proc.wait(30)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
+        stop(proc)
         log.close()
         sampler.stop.set()
         sampler.join(5)
@@ -476,6 +570,27 @@ def unit_run(plan, unit, udir):
         if proc is not None:
             m["server_exit"] = proc.returncode
         shutil.rmtree(home, ignore_errors=True)
+
+
+def trial_refused(plan, out, inv):
+    """A plan may name a trial: a plan of its own, run whole before it (ADR 7).
+    Why the series may not start, or None. The trial's records stay beside OUT,
+    in a directory named by what they were measured with, so that a change of
+    the code asks for another trial. Nothing copies them from there: the
+    series says only that there was one."""
+    if not plan.get("trial"):
+        return None
+    path = os.path.join(ROOT, plan["trial"])
+    trial = json.load(open(path, encoding="utf-8"))
+    used = [path, rs.rule_file(trial)] + [os.path.join(ROOT, *f) for f in (
+        ("mac", "run_series.py"), ("workstation", "run_series.py"), ("metal-cuda", "bench.py"), ("scripts", "metal_cuda.py"),
+        ("scripts", "line2.py"))]
+    key = hashlib.sha256("".join(map(rs.sha256, used)).encode()).hexdigest()[:12]
+    where = os.path.join(os.path.dirname(os.path.abspath(out)), "trial-" + key)
+    r = rs.run([sys.executable, "-I", os.path.abspath(__file__), path, where], timeout=3600)
+    whole = r.returncode == 0 and all(os.path.isfile(os.path.join(where, "units", u["id"], "done")) for u in trial["units"])
+    inv["trial"] = {"plan": plan["trial"], "plan_sha256": rs.sha256(path), "state": "whole" if whole else "not whole"}
+    return None if whole else "its trial is not whole: " + ((r.stdout + r.stderr).strip().splitlines() or ["no answer"])[-1][-300:]
 
 
 def main(argv):
@@ -490,7 +605,7 @@ def main(argv):
         sys.exit("OUT holds a series of another plan: start a new OUT")
     inv = {"started": rs.utc(), "interrupted_units": [], "units": {}}
     series["invocations"].append(inv)
-    why, pre = rs.extra_args_refused(plan), {}
+    why, pre = rs.extra_args_refused(plan) or trial_refused(plan, out, inv), {}
     if not why:
         test = os.environ.get("MAC_SERIES_TEST")
         pre, why = preflight(plan, test)

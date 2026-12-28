@@ -1,0 +1,56 @@
+# NVIDIA's device plugin for line 2's node (ADR 6), in place of the release's
+# manifests/gpu/device-plugin.yaml: the same image by the same digest, in the
+# same namespace, so the release's carried-images policy holds it like any
+# other pod. What differs is how it finds the card. The environment of ADR 3
+# is lent its GPU by the host (GPU-P): there is no /dev/nvidia*, the driver's
+# libraries are under /usr/lib/wsl, and the card is /dev/dxg. The plugin reads
+# them from the node's own root, writes a CDI specification and hands the card
+# over through the container runtime (DEVICE_LIST_STRATEGY=cdi-cri). It runs
+# privileged for that; the model server does not, and is the release's own.
+#
+# The settings are the ones workstation/kind_gpu_probe.sh found to work.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gpu-system
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: nvidia-device-plugin
+  namespace: gpu-system
+spec:
+  selector:
+    matchLabels: {app: nvidia-device-plugin}
+  template:
+    metadata:
+      labels: {app: nvidia-device-plugin}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        boundary.heyvaldemar.com/accelerator: nvidia
+      containers:
+        - name: nvidia-device-plugin
+          image: nvcr.io/nvidia/k8s-device-plugin:v0.20.1@sha256:d279ecdb47b252c4cd96f4224650e9808c36012f6979570c9611ddbc5b0749a7
+          env:
+            - {name: FAIL_ON_INIT_ERROR, value: "true"}
+            - {name: DEVICE_LIST_STRATEGY, value: cdi-cri}
+            - {name: NVIDIA_DRIVER_ROOT, value: /}
+            - {name: CONTAINER_DRIVER_ROOT, value: /driver-root}
+            - {name: LD_LIBRARY_PATH, value: /usr/lib/wsl/lib}
+            - {name: NVIDIA_CDI_HOOK_PATH, value: /usr/bin/nvidia-cdi-hook}
+          securityContext: {privileged: true}
+          volumeMounts:
+            - {name: device-plugin, mountPath: /var/lib/kubelet/device-plugins}
+            - {name: driver-root, mountPath: /driver-root, readOnly: true}
+            - {name: wsl, mountPath: /usr/lib/wsl, readOnly: true}
+            - {name: cdi, mountPath: /var/run/cdi}
+            - {name: dxg, mountPath: /dev/dxg}
+      volumes:
+        - {name: device-plugin, hostPath: {path: /var/lib/kubelet/device-plugins, type: Directory}}
+        - {name: driver-root, hostPath: {path: /}}
+        - {name: wsl, hostPath: {path: /usr/lib/wsl, type: Directory}}
+        - {name: cdi, hostPath: {path: /var/run/cdi, type: DirectoryOrCreate}}
+        - {name: dxg, hostPath: {path: /dev/dxg}}

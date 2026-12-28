@@ -1,0 +1,50 @@
+# What line 2's environment is carried, once, before it measures anything
+# (ADR 6): the environment has no network, and the flagship's release fetches
+# these from upstream on a connected host before it closes its boundary.
+#
+# Every pin below is the release's own (airgap/images.txt, images-gpu.txt,
+# registry.ref, ci-images.pins, scripts/model.sh, tools.lock,
+# admission/charts.lock, gateway/gateway.lock, models/models.lock at the tag
+# sources.lock names `boundary`), and scripts/validate.sh carry fails when one
+# differs or one is missing. Two are this repository's, which the release
+# expects of its host: docker-buildx and jq.
+#
+# An image is carried whole, every platform of its index, as an OCI archive
+# (skopeo copy --all --preserve-digests); its signatures and attestations are
+# not, and nothing in the cluster reads them: admission verifies the models'.
+# The runner finds an archive by the digest inside it, whatever its name.
+#
+# image  name:tag@digest  licence  size-in-MB
+# file   name  url  sha256  licence  size-in-bytes
+image docker.io/library/busybox:1.37@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec GPL-2.0-only 17
+image ghcr.io/ggml-org/llama.cpp:server-b11429@sha256:2f8ebc2dde83c4bd7e5c6d61efa57965e0d5a79d29802c246c4593740d9c04c1 MIT 673
+image ghcr.io/kyverno/readiness-checker:v1.20.0@sha256:6079a30d75fe7ba868a5a7e5dfa71ee92a3a8bae97adcea1c8cfb1009280ee6c Apache-2.0 41
+image reg.kyverno.io/kyverno/background-controller:v1.20.0@sha256:c72df38320a48fc9de10f9d23d087a117853bb08207b7f60f6d1e8457fb3ddb7 Apache-2.0 133
+image reg.kyverno.io/kyverno/cleanup-controller:v1.20.0@sha256:0f9ce0c203561c52499e871a987ff987371f57385fcafe7af1a01dfd6db1feee Apache-2.0 130
+image reg.kyverno.io/kyverno/kyverno-cli:v1.20.0@sha256:bd2b8b7c9d550ecf04e0bacaf351adce2f82ce67fd3f291075edcee7f8ab4ab4 Apache-2.0 231
+image reg.kyverno.io/kyverno/kyverno:v1.20.0@sha256:9de49c5416ea536f00a205527197ac048abdf32c5a75d633cd9afff8928f359d Apache-2.0 154
+image reg.kyverno.io/kyverno/kyvernopre:v1.20.0@sha256:339067e083430e0c97007541bef9cfdbac89bee13f7228772c77ae8aead14b8b Apache-2.0 122
+image reg.kyverno.io/kyverno/reports-controller:v1.20.0@sha256:f54e3cc106fadb1a615d0ec11c42f741f51d3580a5f70dfbe7bd7ec58864ef03 Apache-2.0 149
+image docker.io/library/python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e PSF-2.0 140
+image ghcr.io/stefanprodan/podinfo:6.15.0@sha256:ec73780a8425f59ea49f5bc8cdff0d598805a224fbaa1f86c67a244f250fa9da Apache-2.0 68
+image docker.io/hashicorp/vault:2.2.2@sha256:dfa48c2fa2b0099ccb47681ec5c4804bf5aec9d6879ecfee07ad4b92a5427ad6 BUSL-1.1 594
+image cr.agentgateway.dev/controller:v1.6.0@sha256:d84259a7e2d87f8f39bae385d4b032d823c0a4450aecb32e0e31e2258449645b Apache-2.0 56
+image cr.agentgateway.dev/agentgateway:v1.6.0@sha256:9d3e6044ddcdc0878b1787f77bd401252b95e22684203fb5e874c4c42d2ed90c Apache-2.0 83
+image ghcr.io/ggml-org/llama.cpp:server-cuda-b11429@sha256:a863a2d1dc2cbc5326c995ae380eec9c57f37a7e1cac944f0c6f43e4e9afff23 MIT+NVIDIA-CUDA-EULA 2592
+image nvcr.io/nvidia/k8s-device-plugin:v0.20.1@sha256:d279ecdb47b252c4cd96f4224650e9808c36012f6979570c9611ddbc5b0749a7 Apache-2.0 56
+image ghcr.io/project-zot/zot:v2.1.22@sha256:96cda11459ce6f8c60da3b03f03e9f67fd11b3ae2d82c4c04c92b3c608996080 Apache-2.0 269
+image httpd:2.4.69-alpine@sha256:698a0f59374eeb59c2c3ae6385c5f346edd2c70c2b63f7b552fb3d64dbc3cf66 Apache-2.0 172
+image moby/buildkit:v0.32.2@sha256:28a898719c18a33f4e8000685287fa36fd0dd9560c6440227d3a732d79bb41d8 Apache-2.0 628
+image kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5 Apache-2.0 743
+file l2-kubectl-v1.37.2 https://dl.k8s.io/release/v1.37.2/bin/linux/amd64/kubectl c04487523e7aa7d1493f7808174c899db93d7a9cf57531420cd76b9bd415f8f4 Apache-2.0 61890722
+file l2-oras_1.3.6_linux_amd64.tar.gz https://github.com/oras-project/oras/releases/download/v1.3.6/oras_1.3.6_linux_amd64.tar.gz 66fb0ad7206f3f6fa77ed5b552049d364ccf4b50b1684554f731f76302b52ca0 Apache-2.0 4824717
+file l2-helm-v4.3.2-linux-amd64.tar.gz https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983 Apache-2.0 20371780
+file l2-cosign-linux-amd64 https://github.com/sigstore/cosign/releases/download/v3.1.4/cosign-linux-amd64 424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa Apache-2.0 145688404
+file l2-docker-buildx-v0.39.1 https://github.com/docker/buildx/releases/download/v0.39.1/buildx-v0.39.1.linux-amd64 903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4 Apache-2.0 68296864
+file l2-jq-1.8.2 https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-linux-amd64 b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb451495870f MIT 2267912
+file kyverno-3.10.0.tgz https://kyverno.github.io/kyverno/kyverno-3.10.0.tgz 55961392dc0821eb367323f0e9585c061dd4407ef7ada921bd56ea1642c2a301 Apache-2.0 817897
+file gateway-api-standard-v1.6.3.yaml https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.3/standard-install.yaml 356c2b8e286a964dc20995435659ad1095386329974793af10bbfe3eff977fe5 Apache-2.0 1171163
+file kubernetes-air-gapped-ai-agent-v1.10.0.tar.gz https://github.com/heyvaldemar/kubernetes-air-gapped-ai-agent/releases/download/v1.10.0/kubernetes-air-gapped-ai-agent-v1.10.0.tar.gz 80d6ea54766b4b4303df928446cb4c306bc59a4968e00378582ac0a7ea90e242 MIT 1529508
+file nomic-embed-text-v1.5.gguf https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/0188c9bf409793f810680a5a431e7b899c46104c/nomic-embed-text-v1.5.Q8_0.gguf 3e24342164b3d94991ba9692fdc0dd08e3fd7362e0aacc396a9a5c54a544c3b7 Apache-2.0 146146432
+file agentgateway-crds-v1.6.0.tgz oci://cr.agentgateway.dev/charts/agentgateway-crds:v1.6.0 49e4c65fb8b1119305a64af3b1f2229d31340e8af448d6b34dbf5a5360d25560 Apache-2.0 256440
+file agentgateway-v1.6.0.tgz oci://cr.agentgateway.dev/charts/agentgateway:v1.6.0 4a0064af58aabe04b4a9fedc08349028dc0d0eb4dc5eb15f9a26ebbcdb6360cf Apache-2.0 12749

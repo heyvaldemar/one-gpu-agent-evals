@@ -30,6 +30,28 @@
 #   pod-*       a pod asking for nvidia.com/gpu runs the CUDA image's
 #               --list-devices, and whether it names the card
 #
+# And what the flagship's boundary needs of this environment beside the GPU,
+# asked before line 2's runner relies on it. Findings, not failures: PASS or
+# NO, and the verdict stays the GPU's.
+#
+#   inventory   the tools the release's scripts call, with their versions, and
+#               which are not here; the disks, and where Docker keeps its data
+#   firewall    the rules scripts/airgap.sh close sets, on kind's bridge:
+#               before them the node reaches a stand-in outside
+#               (workstation/boundary/outside.sh) and a listener on the host,
+#               with them neither, and kubectl still works
+#   netpol      kindnet enforces a NetworkPolicy here: a pod reaches another,
+#               stops when a policy denies it, and reaches it again after
+#   imagevolume a pod mounts an image as a volume, as the model servers do
+#   server-*    the flagship's GPU server as its manifest runs it (user 65532,
+#               read-only root, no capabilities, a 12Gi memory limit), with one
+#               slot of 8192 tokens, for each of MODELS found in MODELS_DIR:
+#               ready, one answer, the card's memory, the pod's peak memory
+#   dockerd     after the cluster is gone: a second Docker engine on the line
+#               2 disk in place of the environment's own, which is stopped for
+#               it and started again; the environment's disk is too small for
+#               the models' images
+#
 # The cluster is deleted however the probe ends, and only this probe's
 # cluster. Nothing in OUT is overwritten: OUT must not exist. --test runs it
 # on a machine with no GPU (tests/kind_gpu_probe.sh): the isolation check,
@@ -44,6 +66,11 @@ OUT="$(cd "$OUT" && pwd)"
 CLUSTER=kindgpu-probe
 NODE="$CLUSTER-control-plane"
 PROBES="${PROBES:-/etc/portfolio/probes}"
+MODELS_DIR="${MODELS_DIR:-/srv/line2/models}"
+MODELS="${MODELS:-qwen3-0.6b-q8 qwen3-32b-iq4xs granite-4.0-h-small}"
+DOCKER_ON_LINE2="${DOCKER_ON_LINE2:-/srv/line2/docker-probe}"
+OUTSIDE="$ROOT/workstation/boundary/outside.sh"
+PYTHON_IMAGE="$(sed -n 's/^PYTHON_IMAGE=//p' "$ROOT/images.lock")"
 NODE_IMAGE="$(sed -n 's/^KIND_NODE_IMAGE=//p' "$ROOT/images.lock")"
 CUDA_IMAGE="$(sed -n 's/^LLAMA_CUDA_IMAGE=//p' "$ROOT/images.lock")"
 # The inference gateway's v1.4.0 pin (deploy/gpu/device-plugin.yaml).
@@ -51,7 +78,7 @@ PLUGIN_IMAGE="nvcr.io/nvidia/k8s-device-plugin:v0.20.1@sha256:d279ecdb47b252c4cd
 [ "$TEST" = 1 ] && CUDA_IMAGE="${TEST_CUDA_IMAGE:-$(sed -n 's/^PYTHON_IMAGE=//p' "$ROOT/images.lock")}"
 KIND="${KIND:-kind}"; KUBECTL="${KUBECTL:-kubectl}"
 export KUBECONFIG="$OUT/.kubeconfig"
-first_fail=""; gpu_seen=""
+first_fail=""; gpu_seen=""; cluster_up=""
 
 record() {  # record STEP STATE SECONDS NOTE (the step's log is OUT/STEP.log)
   python3 -I - "$OUT" "$@" <<'PY'
@@ -75,12 +102,24 @@ step() {  # step NAME NOTE CMD... : run CMD with its output in OUT/NAME.log
 }
 skip() { record "$1" SKIP 0 "$2"; }
 teardown() {
+  firewall_rules -D 2>/dev/null
+  bash "$OUTSIDE" down
   "$KIND" delete cluster --name "$CLUSTER" >"$OUT/teardown.log" 2>&1
-  docker rmi kindgpu-probe/cuda:local kindgpu-probe/device-plugin:local >>"$OUT/teardown.log" 2>&1
+  docker rmi kindgpu-probe/cuda:local kindgpu-probe/device-plugin:local kindgpu-probe/python:local >>"$OUT/teardown.log" 2>&1
   rm -f "$KUBECONFIG"
+}
+# The rules the release's scripts/airgap.sh close sets, on kind's bridge.
+firewall_rules() {  # firewall_rules -I|-D
+  local br t; br="$(docker network inspect kind -f '{{.Id}}' 2>/dev/null | cut -c1-12)"; [ -n "$br" ] || return 1
+  for t in iptables ip6tables; do
+    sudo "$t" "$1" DOCKER-USER -i "br-$br" ! -o "br-$br" -j REJECT || return 1
+    sudo "$t" "$1" INPUT -i "br-$br" -m conntrack --ctstate NEW -j REJECT || return 1
+  done
 }
 finish() {
   teardown
+  if [ "$TEST" = 1 ]; then skip dockerd "--test: the machine's own Docker stays"
+  elif [ -n "$cluster_up" ] && [ -d "$(dirname "$DOCKER_ON_LINE2")" ]; then info dockerd "a second Docker engine on the line 2 disk, and the environment's own back after it" dockerd_there; fi
   python3 -I - "$OUT" "$TEST" "$first_fail" "$gpu_seen" "$NODE_IMAGE" "$CUDA_IMAGE" "$PLUGIN_IMAGE" <<'PY'
 import hashlib, json, os, sys, time
 out, test, first_fail, gpu_seen, node, cuda, plugin = sys.argv[1:]
@@ -104,6 +143,59 @@ PY
 }
 trap finish EXIT
 
+info() {  # info NAME NOTE CMD...: like step, but a negative answer is a finding, not a failure
+  local name="$1" note="$2" t0; shift 2; t0="$(date +%s)"
+  if "$@" >"$OUT/$name.log" 2>&1; then record "$name" PASS "$(( $(date +%s) - t0 ))" "$note"
+  else record "$name" NO "$(( $(date +%s) - t0 ))" "$note"; fi
+}
+# The environment's Docker is stopped, one with its data on the line 2 disk
+# takes its socket, runs a container from an image carried in, and stops; the
+# environment's own is started again and must still hold the image.
+dockerd_there() {
+  local ok=1 pid cpid _ d="$DOCKER_ON_LINE2" image=kindgpu-probe/dockerd:local
+  if [ -e "$d" ]; then echo "$d exists: not this probe's"; return 1; fi
+  docker tag "$PYTHON_IMAGE" "$image" && docker save -o "$OUT/.python.tar" "$image" || return 1
+  mkdir -p "$d/run"
+  echo '{}' >"$d/daemon.json"
+  # A containerd of its own beside the environment's: dockerd would otherwise
+  # find the environment's and keep the images on the environment's disk.
+  printf 'version = 3\nroot = "%s"\nstate = "%s"\ndisabled_plugins = ["io.containerd.cri.v1.images", "io.containerd.cri.v1.runtime", "io.containerd.grpc.v1.cri"]\n[grpc]\n  address = "%s"\n' \
+    "$d/containerd" "$d/run/containerd" "$d/run/containerd.sock" >"$d/containerd.toml"
+  systemctl stop docker.socket docker.service || return 1
+  nohup containerd --config "$d/containerd.toml" >"$OUT/containerd-line2.txt" 2>&1 </dev/null &
+  cpid=$!
+  for _ in $(seq 1 30); do [ -S "$d/run/containerd.sock" ] && break; sleep 1; done
+  nohup dockerd --config-file "$d/daemon.json" --containerd "$d/run/containerd.sock" --data-root "$d/data" \
+    --exec-root "$d/run/docker" --pidfile "$d/run/docker.pid" -H unix:///var/run/docker.sock >"$OUT/dockerd-line2.txt" 2>&1 </dev/null &
+  pid=$!
+  for _ in $(seq 1 60); do docker info >/dev/null 2>&1 && break; sleep 1; done
+  docker info --format 'driver {{.Driver}}, root {{.DockerRootDir}}, server {{.ServerVersion}}' \
+    && docker load -i "$OUT/.python.tar" && docker run --rm --network none "$image" python3 -c 'print("a container ran on it")' && ok=0
+  du -sh "$d/containerd" "$d/data"; df -h "$d"
+  kill "$pid"; wait "$pid" 2>/dev/null; kill "$cpid"; wait "$cpid" 2>/dev/null
+  rm -f "$OUT/.python.tar"
+  systemctl start docker.socket docker.service || return 1
+  for _ in $(seq 1 60); do docker info >/dev/null 2>&1 && break; sleep 1; done
+  docker image inspect -f 'the environment has its own Docker back: {{.Id}}' "$PYTHON_IMAGE" || return 1
+  docker rmi "$image"
+  rm -rf "$d"
+  return "$ok"
+}
+# What the release's scripts call on the host. Missing ones are listed last.
+inventory() {
+  local t missing=""
+  for t in awk base64 bash cosign curl docker getent helm ip ip6tables iptables jq kind kubectl openssl oras python3 sed sha256sum sudo sysctl tar; do
+    if command -v "$t" >/dev/null 2>&1; then echo "$t: $(command -v "$t")"; else missing="$missing $t"; fi
+  done
+  docker buildx version 2>&1 | head -1
+  iptables --version; sudo -n true && echo "sudo without a password"
+  sysctl fs.inotify.max_user_instances fs.inotify.max_user_watches net.ipv4.ip_forward
+  docker info --format 'docker {{.ServerVersion}}, {{.Driver}}, data in {{.DockerRootDir}}'
+  grep -E '^Mem(Total|Available)' /proc/meminfo; df -h / /srv /srv/line2 2>/dev/null
+  zcat /proc/config.gz 2>/dev/null | grep -E '^CONFIG_(NETFILTER_NETLINK_QUEUE|NFT_QUEUE|NETFILTER_XT_MATCH_CONNTRACK|IP_NF_TARGET_REJECT|IP6_NF_TARGET_REJECT|NFT_REJECT|VETH|NET_NS|OVERLAY_FS|DM_SNAPSHOT)='
+  echo "not here:${missing:- none}"; [ -z "$missing" ]
+}
+
 # isolation, tools
 if [ "$TEST" = 1 ]; then skip isolation "--test"; else
   step isolation "" python3 -I "$ROOT/workstation/isolation_check.py" series "$PROBES" \
@@ -116,6 +208,8 @@ pinned() {  # pinned TOOL: its binary is the linux-amd64 one tools.lock pins
 }
 if [ "$TEST" = 1 ]; then skip tools "--test: the machine's own kind and kubectl"
 else step tools "" bash -c "$(declare -f pinned); ROOT='$ROOT'; pinned kind '$KIND' && pinned kubectl '$KUBECTL'" || exit 1; fi
+
+info inventory "every tool the flagship's scripts call is here" inventory
 
 # the GPU as the environment and Docker see it
 CDI_DIRS=""; HOOKS=""; CDI_HOOK=""
@@ -137,17 +231,19 @@ else
 fi
 
 # images, no pull
-need=("$NODE_IMAGE" "$CUDA_IMAGE"); [ "$TEST" = 1 ] || need+=("$PLUGIN_IMAGE")
+need=("$NODE_IMAGE" "$CUDA_IMAGE" "$PYTHON_IMAGE"); [ "$TEST" = 1 ] || need+=("$PLUGIN_IMAGE")
 step images "" bash -c 'for i in "$@"; do docker image inspect -f "{{.Id}} $i" "$i" || exit 1; done' _ "${need[@]}" || exit 1
 
 # one kind node, with the GPU's paths mounted in
-python3 -I - "$OUT/kind.yaml" "$NODE_IMAGE" "$TEST" "$CDI_DIRS" "$HOOKS" <<'PY'
-import sys
-path, image, test, cdi, hooks = sys.argv[1:]
+python3 -I - "$OUT/kind.yaml" "$NODE_IMAGE" "$TEST" "$CDI_DIRS" "$HOOKS" "$MODELS_DIR" <<'PY'
+import os, sys
+path, image, test, cdi, hooks, models = sys.argv[1:]
 mounts = []
 if test != "1":
     mounts = [("/dev/dxg", "/dev/dxg", False), ("/usr/lib/wsl", "/usr/lib/wsl", True)]
     mounts += [(d, d, True) for d in cdi.split()] + [(h, h, True) for h in hooks.split()]
+    if os.path.isdir(models):
+        mounts.append((models, "/probe-models", True))
 lines = ["kind: Cluster", "apiVersion: kind.x-k8s.io/v1alpha4", "nodes:", "  - role: control-plane",
          "    image: " + image, "    labels:", "      inference.heyvaldemar.com/accelerator: nvidia",
          "      boundary.heyvaldemar.com/accelerator: nvidia"]
@@ -159,13 +255,15 @@ open(path, "w").write("\n".join(lines) + "\n")
 PY
 "$KIND" delete cluster --name "$CLUSTER" >/dev/null 2>&1
 step cluster "" "$KIND" create cluster --name "$CLUSTER" --config "$OUT/kind.yaml" --wait 180s --kubeconfig "$KUBECONFIG" || exit 1
+cluster_up=1
 step node "containerd and CDI in the node" bash -c "docker exec '$NODE' containerd --version; docker exec '$NODE' sh -c 'containerd config dump | grep -n -i cdi'; docker exec '$NODE' sh -c 'ls -l /dev/dxg /usr/lib/wsl/lib 2>&1 | head -20'"
 
 # Images into the node, each under its own reference and a local tag: pods
 # here use the tag, and the digest step below asks whether the reference the
 # flagship's and the gateway's manifests use survived the load.
 docker tag "$CUDA_IMAGE" kindgpu-probe/cuda:local
-loads=("$CUDA_IMAGE=kindgpu-probe/cuda:local")
+docker tag "$PYTHON_IMAGE" kindgpu-probe/python:local
+loads=("$CUDA_IMAGE=kindgpu-probe/cuda:local" "$PYTHON_IMAGE=kindgpu-probe/python:local")
 if [ "$TEST" = 0 ]; then docker tag "$PLUGIN_IMAGE" kindgpu-probe/device-plugin:local; loads+=("$PLUGIN_IMAGE=kindgpu-probe/device-plugin:local"); fi
 # One platform's archive each: a multi-platform image whose other platforms
 # are not here fails kind's import of all of them.
@@ -181,14 +279,70 @@ load() {
   rmdir "$tmp"
 }
 step load "" load "${loads[@]}" || exit 1
-info() {  # info NAME NOTE CMD...: like step, but a negative answer is a finding, not a failure
-  local name="$1" note="$2" t0; shift 2; t0="$(date +%s)"
-  if "$@" >"$OUT/$name.log" 2>&1; then record "$name" PASS "$(( $(date +%s) - t0 ))" "$note"
-  else record "$name" NO "$(( $(date +%s) - t0 ))" "$note"; fi
-}
 info digest "the node finds the CUDA image by the digest the manifests name, without a pull" \
   docker exec "$NODE" crictl inspecti -o go-template --template '{{.status.id}} {{.status.repoDigests}}' "$CUDA_IMAGE"
-if [ "$TEST" = 1 ]; then skip libs "--test: no GPU here"; skip plugin "--test: no GPU here"; skip pod "--test: no GPU here"; exit 0; fi
+
+firewall() {
+  local gw port=18099 listener rc=0
+  gw="$(docker network inspect kind -f '{{range .IPAM.Config}}{{.Gateway}} {{end}}' | tr ' ' '\n' | grep -m1 -E '^[0-9.]+$')"
+  bash "$OUTSIDE" up || return 1
+  mkdir -p "$OUT/.empty"
+  python3 -I -m http.server "$port" --bind 0.0.0.0 --directory "$OUT/.empty" >/dev/null 2>&1 & listener=$!
+  sleep 1
+  from_node() { docker exec "$NODE" curl -s -m 5 -o /dev/null "$1"; }
+  bash "$OUTSIDE" reached docker exec "$NODE" && echo "open: the node reaches the stand-in outside" || { echo "control: the node does not reach the stand-in outside"; rc=1; }
+  from_node "http://$gw:$port/" && echo "open: the node reaches a listener on the host" || { echo "control: the node does not reach the host's listener"; rc=1; }
+  if firewall_rules -I; then
+    if bash "$OUTSIDE" reached docker exec "$NODE"; then echo "closed: the node still reaches the stand-in outside"; rc=1; else echo "closed: the node does not reach the stand-in outside"; fi
+    if from_node "http://$gw:$port/"; then echo "closed: the node still reaches the host's listener"; rc=1; else echo "closed: the node does not reach the host's listener"; fi
+    bash "$OUTSIDE" reached && echo "closed: the host itself still reaches it" || { echo "control: the host lost the stand-in too"; rc=1; }
+    "$KUBECTL" get --raw /readyz && echo " from the API server, through the rules" || rc=1
+  else echo "the rules were not accepted"; rc=1; fi
+  firewall_rules -D; kill "$listener"; bash "$OUTSIDE" down; rmdir "$OUT/.empty"
+  return "$rc"
+}
+small_pod() {  # small_pod NAME COMMAND-JSON [VOLUME-IMAGE]
+  python3 -I - "$@" <<'PY'
+import json, sys
+name, command = sys.argv[1], json.loads(sys.argv[2])
+c = {"name": "c", "image": "kindgpu-probe/python:local", "imagePullPolicy": "Never", "command": command}
+spec = {"restartPolicy": "Never", "automountServiceAccountToken": False, "terminationGracePeriodSeconds": 1, "containers": [c]}
+if len(sys.argv) > 3:
+    c["volumeMounts"] = [{"name": "v", "mountPath": "/carried", "readOnly": True}]
+    spec["volumes"] = [{"name": "v", "image": {"reference": sys.argv[3], "pullPolicy": "Never"}}]
+print(json.dumps({"apiVersion": "v1", "kind": "Pod", "metadata": {"name": name, "labels": {"app": name}}, "spec": spec}))
+PY
+}
+netpol() {
+  local ip rc=1 _
+  small_pod np-server '["python3", "-I", "-m", "http.server", "8080"]' | "$KUBECTL" apply -f - || return 1
+  small_pod np-client '["sleep", "3600"]' | "$KUBECTL" apply -f - || return 1
+  "$KUBECTL" wait --for=condition=Ready pod/np-server pod/np-client --timeout=120s || return 1
+  ip="$("$KUBECTL" get pod np-server -o jsonpath='{.status.podIP}')"
+  asks() { "$KUBECTL" exec np-client -- wget -q -T 3 -O /dev/null "http://$ip:8080/"; }
+  for _ in $(seq 1 20); do asks && break; sleep 1; done
+  asks && echo "open: the client reaches the server" || { echo "control: the client never reached the server"; return 1; }
+  echo '{"apiVersion":"networking.k8s.io/v1","kind":"NetworkPolicy","metadata":{"name":"deny"},"spec":{"podSelector":{"matchLabels":{"app":"np-server"}},"policyTypes":["Ingress"]}}' | "$KUBECTL" apply -f -
+  for _ in $(seq 1 30); do asks || { rc=0; break; }; sleep 1; done
+  if [ "$rc" = 0 ] && ! asks && ! asks; then echo "denied: the client no longer reaches the server"; else echo "the policy was not enforced in 30 s"; rc=1; fi
+  "$KUBECTL" delete networkpolicy deny
+  for _ in $(seq 1 30); do asks && break; sleep 1; done
+  asks && echo "open again: the client reaches the server" || { echo "control: the client did not reach the server again"; rc=1; }
+  "$KUBECTL" delete pod np-server np-client --wait=false
+  return "$rc"
+}
+imagevolume() {
+  small_pod image-volume '["ls", "-l", "/carried/usr/local/bin/python3.13"]' kindgpu-probe/python:local | "$KUBECTL" apply -f - || return 1
+  local p="" _; for _ in $(seq 1 60); do p="$("$KUBECTL" get pod image-volume -o jsonpath='{.status.phase}')"; case "$p" in Succeeded|Failed) break;; esac; sleep 1; done
+  "$KUBECTL" logs image-volume; "$KUBECTL" get pod image-volume -o jsonpath='{.status.containerStatuses[0].state}'; echo
+  "$KUBECTL" delete pod image-volume --wait=false
+  [ "$p" = Succeeded ]
+}
+info firewall "the flagship's rules close the node off here, and it was open before them" firewall
+info netpol "a NetworkPolicy is enforced here" netpol
+info imagevolume "a pod mounts an image as a volume" imagevolume
+
+if [ "$TEST" = 1 ]; then skip server "--test: no GPU here"; skip libs "--test: no GPU here"; skip plugin "--test: no GPU here"; skip pod "--test: no GPU here"; exit 0; fi
 
 plugin_yaml() {  # plugin_yaml STRATEGY: the gateway's DaemonSet, with the GPU-P paths and the driver root
   cat <<EOF
@@ -341,4 +495,75 @@ for strategy in cdi-cri cdi-annotations; do
   [ -n "$gpu_seen" ] && break
   "$KUBECTL" delete -f "$OUT/plugin-$strategy.yaml" --wait=true --timeout=60s >/dev/null 2>&1
 done
+
+# The flagship's GPU server, as manifests/inference/llama-gpu.yaml runs it at
+# v1.10.0 with GPU_SLOTS=1, but for where the weights come from: here a file
+# mounted into the node, there a signed image.
+server_yaml() {  # server_yaml MODEL
+  cat <<EOF
+apiVersion: v1
+kind: Pod
+metadata: {name: gpu-server, namespace: default}
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  terminationGracePeriodSeconds: 5
+  nodeSelector: {boundary.heyvaldemar.com/accelerator: nvidia}
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    seccompProfile: {type: RuntimeDefault}
+  containers:
+    - name: llama-server
+      image: kindgpu-probe/cuda:local
+      imagePullPolicy: Never
+      args: ["-m", "/models/$1.gguf", "--alias", "$1", "--jinja", "-c", "8192", "-np", "1", "-ngl", "99",
+             "--metrics", "--cache-ram", "512", "--reasoning", "off", "--host", "0.0.0.0", "--port", "8080"]
+      resources:
+        requests: {cpu: 500m, memory: 2Gi}
+        limits: {memory: 12Gi, nvidia.com/gpu: 1}
+      readinessProbe: {httpGet: {path: /health, port: 8080}, periodSeconds: 5, failureThreshold: 60}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: [ALL]}
+      volumeMounts:
+        - {name: models, mountPath: /models, readOnly: true}
+        - {name: tmp, mountPath: /tmp}
+  volumes:
+    - {name: models, hostPath: {path: /probe-models, type: Directory}}
+    - {name: tmp, emptyDir: {sizeLimit: 64Mi}}
+EOF
+}
+server() {  # server MODEL
+  local rc=1 t0; t0="$(date +%s)"
+  server_yaml "$1" | "$KUBECTL" apply -f - || return 1
+  local state="" _
+  for _ in $(seq 1 450); do
+    state="$("$KUBECTL" get pod gpu-server -o jsonpath='{.status.phase} {.status.containerStatuses[0].ready}')"
+    case "$state" in *true|Failed*|Succeeded*) break ;; esac
+    sleep 2
+  done
+  echo "state: $state"
+  if [ "${state#* }" = true ]; then
+    echo "ready in $(( $(date +%s) - t0 )) s"
+    "$KUBECTL" exec gpu-server -- curl -s -m 300 http://127.0.0.1:8080/v1/chat/completions -H 'Content-Type: application/json' \
+      -d "{\"model\": \"$1\", \"messages\": [{\"role\": \"user\", \"content\": \"Name three colours.\"}], \"max_tokens\": 64, \"temperature\": 0}" \
+      | tee "$OUT/server-$1.json" | grep -q '"predicted_n"' && rc=0
+    head -c 1500 "$OUT/server-$1.json"; echo
+  fi
+  nvidia-smi --query-gpu=memory.used,memory.total,power.draw --format=csv
+  "$KUBECTL" exec gpu-server -- sh -c 'cd /sys/fs/cgroup && for f in memory.max memory.peak memory.events; do echo "$f:"; cat "$f"; done'
+  "$KUBECTL" get pod gpu-server -o jsonpath='{.status.containerStatuses[0]}'; echo
+  "$KUBECTL" logs gpu-server --tail=40
+  "$KUBECTL" delete pod gpu-server --wait=true --timeout=120s
+  return "$rc"
+}
+if [ -n "$gpu_seen" ]; then
+  for model in $MODELS; do
+    if [ -f "$MODELS_DIR/$model.gguf" ]; then info "server-$model" "the flagship's GPU server answers with it, one slot, under its 12Gi limit" server "$model"
+    else skip "server-$model" "its file is not in $MODELS_DIR"; fi
+  done
+else skip server "no pod saw the GPU"; fi
 exit 0

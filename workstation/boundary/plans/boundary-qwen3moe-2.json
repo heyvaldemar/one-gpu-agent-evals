@@ -1,0 +1,69 @@
+{
+ "_about": "Line 2 (ADR 6), a second mixture of experts of the Qwen3 family: Qwen3-30B-A3B, put to the same 28 tasks behind the same boundary at v1.10.0, with the same server and one slot of 8192 tokens, as boundary-1 to -3 put theirs. About the size of the largest dense Qwen3 there, with 3.3 of its 30.5 billion parameters run for each token. The publisher's own Q4_K_M. Series of its own, so that the bundles of the others stay as they are: its group e is staged once, beside theirs, and run from a copy of this repository of its own, since a staged bundle is held to the whole of models.lock. It has no shakedown: the family, its chat format and the size on the card are ones the first shakedown measured. Paths are the environment's (ADR 3). Ten attempts a task, seeds 1000 to 1009. Series 1, 2 and 3 are the same plan on three days.",
+ "series": "boundary-qwen3moe-2",
+ "probes": "/etc/portfolio/probes",
+ "accelerator": "GPU, NVIDIA GeForce RTX 4090, a workstation",
+ "flagship": {
+  "tag": "v1.10.0",
+  "sha256": "80d6ea54766b4b4303df928446cb4c306bc59a4968e00378582ac0a7ea90e242",
+  "archive": "kubernetes-air-gapped-ai-agent-v1.10.0.tar.gz"
+ },
+ "carry_dirs": [
+  "/srv/line2/tools",
+  "/srv/line2/images",
+  "/srv/line1/images"
+ ],
+ "models_dir": "/srv/line2/models",
+ "work": "/srv/line2/boundary",
+ "engine_images": "^(kindest/node|ghcr.io/project-zot/zot|httpd|moby/buildkit):",
+ "node": {
+  "labels": {
+   "boundary.heyvaldemar.com/accelerator": "nvidia"
+  },
+  "mounts": [
+   [
+    "/dev/dxg",
+    "/dev/dxg",
+    false
+   ],
+   [
+    "/usr/lib/wsl",
+    "/usr/lib/wsl",
+    true
+   ],
+   [
+    "/usr/bin/nvidia-cdi-hook",
+    "/usr/bin/nvidia-cdi-hook",
+    true
+   ]
+  ]
+ },
+ "device_plugin": "workstation/boundary/device-plugin.yaml",
+ "cpu_model": "granite-4.0-1b",
+ "server": {
+  "name": "llama-gpu",
+  "manifest": "manifests/inference/llama-gpu.yaml",
+  "slots": 1
+ },
+ "attempts": 10,
+ "deadline_s": 7200,
+ "minutes": {
+  "stage": {
+   "e": 30
+  },
+  "bring_up": 18,
+  "tear_down": 5
+ },
+ "groups": {
+  "e": [
+   "qwen3-30b-a3b"
+  ]
+ },
+ "units": [
+  {
+   "id": "qwen3-30b-a3b",
+   "group": "e",
+   "minutes": 25
+  }
+ ]
+}

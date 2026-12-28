@@ -51,7 +51,7 @@ jobs:
   lint:
     name: Static checks and the recomputation
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,10 +61,10 @@ jobs:
       - name: ShellCheck
         run: |
           shellcheck --version
-          shellcheck scripts/*.sh tests/*.sh mac/*.sh
+          shellcheck scripts/*.sh tests/*.sh mac/*.sh workstation/boundary/*.sh
 
       - name: The Python compiles
-        run: python3 -I -m py_compile loadgen/calls.py scripts/recompute.py workstation/isolation_check.py workstation/run_series.py workstation/memory_probe.py workstation/card_alone.py mac/run_series.py mac/nightly.py mac/window_check.py train/release.py train/generate.py train/check_data.py tests/stub_server.py tests/plant-violations.py
+        run: python3 -I -m py_compile loadgen/calls.py scripts/recompute.py scripts/line2.py scripts/line2_static.py scripts/metal_cuda.py metal-cuda/bench.py workstation/boundary/run_boundary.py workstation/boundary/carried.py workstation/boundary/outside.py tests/line2_series.py tests/metal_cuda_series.py tests/series_stop.py tests/stub_agent.py tests/boundary_parts.py workstation/isolation_check.py workstation/run_series.py workstation/memory_probe.py workstation/card_alone.py mac/run_series.py mac/nightly.py train/release.py train/generate.py train/check_data.py tests/stub_server.py tests/plant-violations.py mac/window_check.py
 
       # The card the series' alone: a unit measured while something else used
       # the card is failed and measured again, and every published unit of
@@ -90,6 +90,9 @@ jobs:
       - name: The flagship's release, verified as a stranger would
         run: echo "FLAGSHIP=$(./scripts/sources.sh path flagship)" >> "$GITHUB_ENV"
 
+      - name: The release line 2 runs, verified the same way
+        run: echo "BOUNDARY=$(./scripts/sources.sh path boundary)" >> "$GITHUB_ENV"
+
       - name: The static checks, and the breaks they exist for
         run: |
           ./scripts/validate.sh | tee -a "$GITHUB_STEP_SUMMARY"
@@ -99,6 +102,29 @@ jobs:
         run: |
           ./tests/recompute.sh | tee -a "$GITHUB_STEP_SUMMARY"
           PLANTS=tests/recompute-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/recompute.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The runner whole is a workflow of its own, boundary.yml.
+      - name: The parts of line 2's runner that need no Docker, and the breaks they exist for
+        run: |
+          python3 -I tests/boundary_parts.py | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/boundary-parts-plants.tsv python3 -I -u tests/plant-violations.py -- python3 -I tests/boundary_parts.py | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Line 2's recomputation, and the breaks it exists for
+        run: |
+          ./tests/line2.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/line2-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/line2.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: The recomputation of Metal against CUDA, and the breaks it exists for
+        run: |
+          ./tests/metal_cuda.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/metal-cuda-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/metal_cuda.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The runner stopped, and made to wait for what does not come, with a
+      # stand-in for Docker; the runner whole is the job after this one.
+      - name: The series runner stopped and hanging, and the breaks it exists for
+        run: |
+          python3 -I tests/series_stop.py | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/series-stop-plants.tsv python3 -I -u tests/plant-violations.py -- python3 -I tests/series_stop.py | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Line 3's training data (ADR 4), generated again from the verified
       # release and held to the bytes train/data.lock pins, then shown each
@@ -151,6 +177,31 @@ jobs:
           ./tests/kasa_log.sh | tee -a "$GITHUB_STEP_SUMMARY"
           PLANTS=tests/kasa-log-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/kasa_log.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # The bench of the comparison of Metal and CUDA (ADR 7): the release's
+  # harness and tools with no cluster, what the model is sent held to the
+  # release byte for byte, and a whole unit on each of the two runners, with a
+  # model server that has no model. Each plant runs all of it again.
+  metal-cuda:
+    name: The bench of Metal against CUDA, and the breaks it exists for
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Tools, pinned and checked
+        run: echo "$(./scripts/install-tools.sh)" >> "$GITHUB_PATH"
+
+      - name: The flagship's release line 2 runs, verified as a stranger would
+        run: echo "BOUNDARY=$(./scripts/sources.sh path boundary)" >> "$GITHUB_ENV"
+
+      - name: The bench, and the breaks it exists for
+        run: |
+          ./tests/metal_cuda_bench.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/metal-cuda-bench-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/metal_cuda_bench.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
   # The workstation's two probes, never published: the memory probe on a spec
   # whose server is the stub in a container, and the kind probe with --test,
   # which brings up one kind node with the GPU node's labels and records every
@@ -158,7 +209,7 @@ jobs:
   probes:
     name: The workstation's probes, and the breaks they exist for
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
