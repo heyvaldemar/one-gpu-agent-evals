@@ -15,3 +15,4 @@
 "mac/run_series.py"	"    return None if whole else \"its trial"	"    return None if True else \"its trial"	"a trial that failed opens the series"
 "mac/run_series.py"	"os.path.join(os.path.dirname(os.path.abspath(out)), \"trial-\" + key)"	"os.path.join(os.path.abspath(out), \"trial-\" + key)"	"the trial's records go into the series"
 "mac/run_series.py"	"(\"metal-cuda\", \"bench.py\"), (\"scripts\", \"metal_cuda.py\"),"	"(\"scripts\", \"metal_cuda.py\"),"	"a changed bench is taken for tried"
+"mac/run_series.py"	" (\"scripts\", \"mac_questions.py\"),"	""	"a change to a file the runner runs does not ask for another trial"

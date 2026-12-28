@@ -623,6 +623,14 @@ def unit_run(plan, unit, udir):
         shutil.rmtree(home, ignore_errors=True)
 
 
+# What a trial was measured with: this runner, the one it imports, and every
+# file under ROOT that it runs. tests/series_stop.py finds each file the runner
+# names by path and checks that a change to it asks for another trial.
+TRIAL_CODE = (("mac", "run_series.py"), ("workstation", "run_series.py"), ("metal-cuda", "bench.py"),
+              ("scripts", "metal_cuda.py"), ("scripts", "line2.py"), ("scripts", "mac_questions.py"),
+              ("scripts", "recompute.py"), ("loadgen", "calls.py"))
+
+
 def trial_refused(plan, out, inv):
     """A plan may name a trial: a plan of its own, run whole before it (ADR 7).
     Why the series may not start, or None. The trial's records stay beside OUT,
@@ -633,9 +641,7 @@ def trial_refused(plan, out, inv):
         return None
     path = os.path.join(ROOT, plan["trial"])
     trial = json.load(open(path, encoding="utf-8"))
-    used = [path, rs.rule_file(trial)] + [os.path.join(ROOT, *f) for f in (
-        ("mac", "run_series.py"), ("workstation", "run_series.py"), ("metal-cuda", "bench.py"), ("scripts", "metal_cuda.py"),
-        ("scripts", "line2.py"))]
+    used = [path, rs.rule_file(trial)] + [os.path.join(ROOT, *f) for f in TRIAL_CODE]
     key = hashlib.sha256("".join(map(rs.sha256, used)).encode()).hexdigest()[:12]
     where = os.path.join(os.path.dirname(os.path.abspath(out)), "trial-" + key)
     r = rs.run([sys.executable, "-I", os.path.abspath(__file__), path, where], timeout=3600)
