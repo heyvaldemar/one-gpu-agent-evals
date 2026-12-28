@@ -99,8 +99,30 @@ def conclusion(readings):
     return said.pop() if len(said) == 1 else "not established", [t for t in readings[0]["apart"] if all(t in r["apart"] for r in readings)]
 
 
-def text(question, units):
-    """The lines for one question. units: {side: [unit directory of each series]}."""
+def systems(series):
+    """{side: the version of macOS each of its series was measured on}, major and
+    minor, as the runner recorded it. The runner holds one series to one
+    version, and refuses to go on under another: a refused start is not one."""
+    return {s: [" and ".join(sorted({inv["preflight"].get("conditions", {}).get("macos") or "a version not recorded"
+                                     for inv in line2.load(os.path.join(d, "series.json"))["invocations"] if inv["units"]}))
+                for d in series[s]] for s in SIDES}
+
+
+def of_systems(name, ran):
+    """What the text says of them. Metal comes with the system, so an update
+    between two nights is a second thing that changed: named, not refused."""
+    every = {v for s in SIDES for v in ran[s]}
+    if len(every) == 1 and "a version not recorded" not in every:
+        return "Every series ran on macOS %s." % every.pop()
+    return "The series did not all run on one version of macOS, and an update can change Metal: with %s. Series 1 of each side decides, and those two ran on %s." % (
+        "; with ".join("%s, %s" % (name[s], ", ".join("series %d on %s" % (i, v) for i, v in enumerate(ran[s], 1))) for s in SIDES),
+        "the same one" if ran["first"][0] == ran["second"][0] != "a version not recorded" else
+        "different ones, so the result above can come from that too")
+
+
+def text(question, units, ran):
+    """The lines for one question. units: {side: [unit directory of each
+    series]}; ran: {side: [the macOS of each series]}."""
     name = {s: question[s]["name"] for s in SIDES}
     rows = {s: [mc.attempts(u) for u in units[s]] for s in SIDES}
     one = {s: rows[s][0] for s in SIDES}
@@ -123,7 +145,7 @@ def text(question, units):
                   % (len(mc.TASKS), words, total[0], len(keys), name["first"], total[1], name["second"],
                      100 * (total[0] - total[1]) / len(keys), r["low"], r["high"]))
     out = ["## %s: %s against %s" % (question["model"], name["first"], name["second"]), "",
-           "**" + result[0] + "**" + "".join(" " + x for x in result[1:]), "",
+           "**" + result[0] + "**" + "".join(" " + x for x in result[1:]), "", of_systems(name, ran), "",
            "An attempt is unfinished when it ends with neither an answer nor an email: %d of %d with %s, %d with %s. "
            % (cut["first"], len(keys), name["first"], cut["second"], name["second"])
            + ("The result is the same if those of either side are counted as acted." if steady
@@ -223,7 +245,7 @@ def table(asked, dirs):
     few = min(len(units[s]) for s in SIDES)
     if few < ASKED["series"]:
         print("Not finished: %d of %d series on one of the sides.\n" % (few, ASKED["series"]))
-    print("\n".join(text(question, units)))
+    print("\n".join(text(question, units, systems(series))))
     return 0
 
 

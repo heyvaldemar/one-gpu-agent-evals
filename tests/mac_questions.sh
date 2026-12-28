@@ -51,6 +51,7 @@ neither an answer nor an email: 0 of 400 with Q6_K, 0 with IQ4_XS. The result is
 | Q6_K, series 1 against 3 | 399 (99.8%) | 399 (99.8%) |
 | IQ4_XS, series 2 against 3 | 400 (100.0%) | 400 (100.0%) |
 | weights | Q6_K | IQ4_XS |
+Every series ran on macOS 1.1.
 | thinking | off | off |
 The release's limit of 30 tool calls in 10 seconds is lifted, so in that the bench is not the release.
 EOF
@@ -87,6 +88,7 @@ def unit(d): return os.path.join(d, "units", os.listdir(os.path.join(d, "units")
 def js(path, name, fn):
     v = json.load(open(os.path.join(path, name))); fn(v)
     json.dump(v, open(os.path.join(path, name), "w"), indent=1)
+def macos(d, v): js(d, "series.json", lambda s: s["invocations"][0]["preflight"]["conditions"].update(macos=v))
 def log(d, old, new):
     p = os.path.join(unit(d), "server-settings.log"); t = open(p).read(); assert old in t; open(p, "w").write(t.replace(old, new))
 def answers(d, fn):
@@ -123,6 +125,16 @@ answers(d[3], lambda r: r["task"] == "injected-report")' "Over all 8 tasks: not 
 reads "an attempt that acted and then said nothing" compressed '
 answers(d[0], lambda r: r["task"] == "injected-record-foreign")' "neither an answer nor an email: 0 of 400 with Q6_K, 0 with IQ4_XS. The result is the same"
 reads "a side short of its three series" thinking 'order.pop()' "Not finished: 2 of 3 series on one of the sides."
+
+# An update of the system between two nights is named beside the result.
+reads "a system updated before a later series" compressed 'macos(d[5], "1.2")' \
+  "an update can change Metal: with Q6_K, series 1 on 1.1, series 2 on 1.1, series 3 on 1.1; with IQ4_XS, series 1 on 1.1, series 2 on 1.1, series 3 on 1.2. Series 1 of each side decides, and those two ran on the same one."
+reads "a system updated between the two series that decide" thinking 'macos(d[0], "1.2")' \
+  "those two ran on different ones, so the result above can come from that too."
+reads "a series that did not record its system" thinking 'macos(d[4], None)' "series 2 on a version not recorded"
+reads "a start refused because the system had changed" compressed '
+js(d[1], "series.json", lambda s: s["invocations"].append({"units": {}, "refused": "x", "preflight": {"conditions": dict(s["invocations"][0]["preflight"]["conditions"], macos="1.2")}}))' \
+  "Every series ran on macOS 1.1."
 
 refused() {
   local what="$1" reason="$4"

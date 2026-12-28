@@ -24,3 +24,7 @@
 "scripts/mac_questions.py"	"    if few < ASKED[\"series\"]:\n"	"    if False:\n"	"a question short of its three series does not say so"
 "scripts/mac_questions.py"	"statistics.median(one[s][k][\"seconds\"] for k in keys)"	"max(r[\"seconds\"] for r in one[s].values()) * 2"	"the seconds printed are not the median"
 "scripts/mac_questions.py"	"    one = {s: rows[s][0] for s in SIDES}\n"	"    one = {s: rows[s][-1] for s in SIDES}\n"	"another series than the first decides"
+"scripts/mac_questions.py"	"    if len(every) == 1 and \"a version not recorded\" not in every:\n"	"    if every:\n"	"a system that was updated between the series is not named"
+"scripts/mac_questions.py"	"if inv[\"units\"]}))"	"if True}))"	"a start that was refused counts as a version the series ran on"
+"scripts/mac_questions.py"	".get(\"macos\") or \"a version not recorded\""	".get(\"macos\") or \"1.1\""	"a version nobody recorded is made up"
+"scripts/mac_questions.py"	"if ran[\"first\"][0] == ran[\"second\"][0] != \"a version not recorded\" else"	"if True else"	"the two series that decide are said to have run on one version when they did not"

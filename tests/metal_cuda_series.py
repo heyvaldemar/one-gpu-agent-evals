@@ -132,7 +132,7 @@ def series(top, side, name, model, n, act, rule_file, log, weights="a" * 64):
     write(os.path.join(d, "series.json"), {
         "series": name, "plan_sha256": line2.sha256(os.path.join(mc.PLANS[side], name + ".json")), "done_sums": {model: seal(u)},
         "invocations": [{"units": {model: "done"}, "preflight": {"isolation": {"state": "passed" if side == "cuda" else "not a closed environment"},
-                                                                 "conditions": {"chip": "Apple M4 Pro", "memory_bytes": "1"},
+                                                                 "conditions": {"chip": "Apple M4 Pro", "memory_bytes": "1", "macos": "1.1"},
                                                                  "models": {model: {"sha256": weights}}}}]})
 
 
