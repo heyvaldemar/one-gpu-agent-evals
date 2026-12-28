@@ -632,12 +632,15 @@ if [ ! -e "$work/calls" ]; then pass "a start still running stops a second one";
 rmdir "$bench/state/nightly.lock"
 
 # A process whose command line names the runner, as a series started by hand.
-bash -c 'exec -a "python3 -I mac/run_series.py" sleep 30' &
-busy=$!
-sleep 1
-at 2026-12-09T06:05
-kill "$busy" 2>/dev/null; wait "$busy" 2>/dev/null
-if [ ! -e "$work/calls" ]; then pass "a series already running stops the window's"; else fail "the job started a series beside one already running"; fi
+# Both runners: the question on a long context has its own (ADR 9).
+for runner in run_series run_long_context; do
+  bash -c "exec -a 'python3 -I mac/$runner.py' sleep 30" &
+  busy=$!
+  sleep 1
+  at 2026-12-09T06:05
+  kill "$busy" 2>/dev/null; wait "$busy" 2>/dev/null
+  if [ ! -e "$work/calls" ]; then pass "a series already running stops the window's: $runner.py"; else fail "the job started a series beside one $runner.py was running"; /bin/rm -f "$work/calls"; fi
+done
 
 echo 1 >"$work/stub-rc"
 at 2026-12-09T06:05; rc1=$?

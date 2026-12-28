@@ -33,6 +33,10 @@
         prints the seconds a series of PLAN is planned to take, for the
         window's fit check (see length below)
 
+    nightly.py runner PLAN
+        prints the runner of PLAN, its "runner" or mac/run_series.py, for
+        mac/series-job.sh; exit 1 when it names one that is not in RUNNERS
+
     nightly.py fits NOW SECONDS LAST [FIRST [TODAY]]
         exit 0 when NOW (UTC, YYYY-MM-DDTHH:MM[:SS]) plus SECONDS ends by
         the end of the window whose starting hours are FIRST (0 when not
@@ -115,6 +119,7 @@ import time
 NAME = re.compile(r"^m4pro-([0-9]+)\.json$")
 DATE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 UNIT = re.compile(r"[a-z0-9][a-z0-9.-]{0,63}")
+RUNNERS = ("mac/run_series.py", "mac/run_long_context.py")
 
 
 def queue_first(plans, name):
@@ -288,6 +293,14 @@ def own_length(plan):
     return isinstance(planned, int) and not isinstance(planned, bool) and planned > 0
 
 
+def runner(plan):
+    """The runner the plan names, or mac/run_series.py; None for any other
+    name. A question with a bench of its own has a runner of its own (ADR 9),
+    and mac/series-job.sh starts nothing it is not told here."""
+    named = plan.get("runner", RUNNERS[0])
+    return named if named in RUNNERS else None
+
+
 def length(plan):
     """The seconds a series of PLAN is planned to take, from its start to its
     end: 60 for the preflight, and for each unit (min_seconds + 30) for each
@@ -428,6 +441,10 @@ def main(argv):
     if len(argv) == 2 and argv[0] == "length":
         print(length(json.load(open(argv[1], encoding="utf-8"))))
         return 0
+    if len(argv) == 2 and argv[0] == "runner":
+        named = runner(json.load(open(argv[1], encoding="utf-8")))
+        print(named or "the plan names a runner that is not one of " + ", ".join(RUNNERS))
+        return 0 if named else 1
     if len(argv) in (4, 5, 6) and argv[0] == "fits":
         got = fits(*argv[1:])
         if got is None:

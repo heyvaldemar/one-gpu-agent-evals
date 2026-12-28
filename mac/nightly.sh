@@ -77,7 +77,7 @@
 #     the next, and the log names it: the runner would refuse it every hour.
 #     With nothing else to run a day window closes, and the status says which
 #     model is missing (missing);
-#   - none while another runs (a lock, and any run_series.py running). A
+#   - none while another runs (a lock, and either runner running). A
 #     lock older than 15 hours is let go: longer than the longest window
 #     (13 hours, the night's), so a lock is never taken from a start still
 #     filling its window;
@@ -155,7 +155,7 @@ lock="$BENCH/state/nightly.lock"
 find "$lock" -maxdepth 0 -type d -mmin +900 -exec rmdir {} \; 2>/dev/null
 mkdir "$lock" 2>/dev/null || { say "another start is still running: not running"; exit 0; }
 trap 'rmdir "$lock" 2>/dev/null' EXIT
-if pgrep -f "mac/run_series.py" >/dev/null 2>&1; then
+if pgrep -f "mac/run_(series|long_context).py" >/dev/null 2>&1; then
   say "a series is already running: not running"; exit 0
 fi
 

@@ -73,7 +73,7 @@ jobs:
           shellcheck scripts/*.sh tests/*.sh mac/*.sh workstation/boundary/*.sh
 
       - name: The Python compiles
-        run: python3 -I -m py_compile loadgen/calls.py scripts/recompute.py scripts/line2.py scripts/line2_static.py scripts/metal_cuda.py scripts/mac_questions.py metal-cuda/bench.py workstation/boundary/run_boundary.py workstation/boundary/carried.py workstation/boundary/outside.py tests/line2_series.py tests/metal_cuda_series.py tests/mac_questions_series.py tests/series_stop.py tests/stub_agent.py tests/boundary_parts.py workstation/isolation_check.py workstation/run_series.py workstation/memory_probe.py workstation/card_alone.py mac/run_series.py mac/nightly.py train/release.py train/generate.py train/check_data.py tests/stub_server.py tests/plant-violations.py mac/window_check.py
+        run: python3 -I -m py_compile loadgen/calls.py scripts/recompute.py scripts/line2.py scripts/line2_static.py scripts/metal_cuda.py scripts/mac_questions.py scripts/long_context.py metal-cuda/bench.py mac-questions/long_context_bench.py workstation/boundary/run_boundary.py workstation/boundary/carried.py workstation/boundary/outside.py tests/line2_series.py tests/metal_cuda_series.py tests/mac_questions_series.py tests/long_context_series.py tests/long_context_parts.py tests/series_stop.py tests/stub_agent.py tests/boundary_parts.py workstation/isolation_check.py workstation/run_series.py workstation/memory_probe.py workstation/card_alone.py mac/run_series.py mac/run_long_context.py mac/nightly.py train/release.py train/generate.py train/check_data.py tests/stub_server.py tests/plant-violations.py mac/window_check.py
 
       # The card the series' alone: a unit measured while something else used
       # the card is failed and measured again, and every published unit of
@@ -236,6 +236,36 @@ jobs:
         run: |
           ./tests/metal_cuda_bench.sh | tee -a "$GITHUB_STEP_SUMMARY"
           PLANTS=tests/metal-cuda-bench-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/metal_cuda_bench.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The question on a long context (ADR 9): the text, the recomputation and the
+  # Mac's runner of it in their parts, then the bench and the runner whole with
+  # a model server that has no model. A job of its own: the second test holds
+  # fixed ports, so its plants run one at a time.
+  long-context:
+    name: The question on a long context, and the breaks it exists for
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Tools, pinned and checked
+        run: echo "$(./scripts/install-tools.sh)" >> "$GITHUB_PATH"
+
+      - name: The flagship's release line 2 runs, verified as a stranger would
+        run: echo "BOUNDARY=$(./scripts/sources.sh path boundary)" >> "$GITHUB_ENV"
+
+      - name: Its parts, and the breaks they exist for
+        run: |
+          python3 -I tests/long_context_parts.py | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/long-context-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- python3 -I tests/long_context_parts.py | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: The bench and the runner whole, and the breaks they exist for
+        run: |
+          ./tests/long_context_bench.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/long-context-bench-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/long_context_bench.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The workstation's two probes, never published: the memory probe on a spec
   # whose server is the stub in a container, and the kind probe with --test,
