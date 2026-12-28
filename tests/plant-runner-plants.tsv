@@ -1,0 +1,7 @@
+# file	old	new	what tests/plant_runner.sh must notice
+"tests/plant-violations.py"	"for r in pool.map(lambda _: untouched(cmd), range(jobs)):"	"for r in pool.map(lambda _: untouched(cmd), range(1)):"	"one untouched copy speaks for a test that fails for the company"
+"tests/plant-violations.py"	"os.environ.get(\"PLANT_JOBS\", \"1\")"	"os.environ.get(\"PLANT_JOBS\", \"3\")"	"plants run side by side where no test said they may"
+"tests/plant-violations.py"	"ThreadPoolExecutor(max_workers=jobs)"	"ThreadPoolExecutor(max_workers=1)"	"PLANT_JOBS changes nothing"
+"tests/plant-violations.py"	"            return \"missed\", \"  MISSED  %s\" % what"	"            return \"caught\", \"  caught  %s\" % what"	"a plant nothing noticed is called caught"
+"tests/plant-violations.py"	"        if old not in text:"	"        if False:"	"a plant whose text is gone is tried on the untouched code"
+"tests/plant-violations.py"	"    sys.exit(1 if (count[\"missed\"] or count[\"stale\"]) else 0)"	"    sys.exit(0)"	"a missed plant does not fail the run"

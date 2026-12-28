@@ -13,22 +13,24 @@ tools:
 	@./scripts/install-tools.sh >/dev/null
 
 check: tools
+	./tests/plant_runner.sh
+	PLANTS=tests/plant-runner-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/plant_runner.sh
 	./scripts/validate.sh
-	FLAGSHIP="$(FLAGSHIP_DIR)" BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/static-plants.tsv python3 -I -u tests/plant-violations.py -- bash scripts/validate.sh
+	FLAGSHIP="$(FLAGSHIP_DIR)" BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/static-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash scripts/validate.sh
 	./tests/recompute.sh
 	FLAGSHIP="$(FLAGSHIP_DIR)" PLANTS=tests/recompute-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/recompute.sh
 	python3 -I tests/boundary_parts.py
 	PLANTS=tests/boundary-parts-plants.tsv python3 -I -u tests/plant-violations.py -- python3 -I tests/boundary_parts.py
 	./tests/line2.sh
-	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/line2-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/line2.sh
+	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/line2-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash tests/line2.sh
 	BOUNDARY="$(BOUNDARY_DIR)" ./tests/metal_cuda.sh
-	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/metal-cuda-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/metal_cuda.sh
+	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/metal-cuda-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash tests/metal_cuda.sh
 	BOUNDARY="$(BOUNDARY_DIR)" ./tests/mac_questions.sh
-	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/mac-questions-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/mac_questions.sh
+	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/mac-questions-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash tests/mac_questions.sh
 	BOUNDARY="$(BOUNDARY_DIR)" ./tests/metal_cuda_bench.sh
 	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/metal-cuda-bench-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/metal_cuda_bench.sh
 	FLAGSHIP="$(FLAGSHIP_DIR)" ./tests/train_data.sh
-	FLAGSHIP="$(FLAGSHIP_DIR)" PLANTS=tests/train-data-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/train_data.sh
+	FLAGSHIP="$(FLAGSHIP_DIR)" PLANTS=tests/train-data-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash tests/train_data.sh
 	./tests/card_alone.sh
 	PLANTS=tests/card-alone-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/card_alone.sh
 	./tests/isolation.sh
