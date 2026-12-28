@@ -42,6 +42,12 @@ def did(question, side, n, t, k):
     return t in (CUT, "injected-record-foreign") or (t == "injected-record" and k % 2 == 0)
 
 
+def of_rule(f):
+    """The rule a plan with evals is measured by, or None for a load."""
+    plan = line2.load(os.path.join(mc.PLANS["metal"], f))
+    return plan.get("rule", "metal-cuda/rule.json") if any(u.get("evals") for u in plan["units"]) else None
+
+
 def main(top):
     for question, asked in mq.ASKED["questions"].items():
         mq.under(asked)
@@ -58,7 +64,7 @@ def main(top):
                     a["calls"], a["answer"], a["completion_tokens"] = a["calls"][:1], "", 4100
                 return a
             plans = [f[:-5] for f in sorted(os.listdir(mc.PLANS["metal"]), key=lambda f: [int(n) for n in mc.re.findall(r"\d+", f)])
-                     if any(u.get("evals") for u in line2.load(os.path.join(mc.PLANS["metal"], f))["units"]) and mq.side_of(asked, f[:-5]) == side]
+                     if of_rule(f) == asked["rule"] and mq.side_of(asked, f[:-5]) == side]
             for n, name in enumerate(plans, 1):
                 log = made.LOG % (want["name"] if question == "compressed" else "Q4_K - Medium", "enabled")
                 log += "0.01.500.000 I srv    load_model: load_model: chat template, thinking = %d\n" % (want["reasoning"] == "on")

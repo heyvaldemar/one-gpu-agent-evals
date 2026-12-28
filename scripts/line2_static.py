@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""line2_static.py carry|line2|metal|questions BOUNDARY - line 2 held to the release it runs.
+"""line2_static.py carry|line2|metal|questions|long BOUNDARY - line 2 held to the release it runs.
 
 BOUNDARY is the unpacked release sources.lock names `boundary`. Called by
-scripts/validate.sh, which prints nothing of its own for these four:
+scripts/validate.sh, which prints nothing of its own for these five:
   carry  carry.lock names every image, tool, chart and file the release would
          fetch, by the release's own pins, and no other, but for the two
          tools it expects of its host
@@ -16,6 +16,10 @@ scripts/validate.sh, which prints nothing of its own for these four:
   questions  the two questions on one Mac (ADR 8): the threshold, the seeds and
          the tasks are the comparison's, and the two sides of a question
          differ in the one thing it asks about and in nothing else
+  long   the question on a long context (ADR 9): its rule is the comparison's
+         but for what the decision changes, its text is the one the rule pins
+         and holds to the rule's list, and its plans differ in the text before
+         the question and in nothing else
 """
 import importlib.util
 import json
@@ -25,6 +29,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOST_TOOLS = ("l2-docker-buildx-", "l2-jq-")
+LONG = "mac-questions/long-context.json"
 check, REL = sys.argv[1:]
 bad = []
 
@@ -290,6 +295,8 @@ def questions():
                 if p.get("trial") != ("mac/trials/mac-questions.json" if q["rule"] != "metal-cuda/rule.json" else "mac/trials/metal-cuda.json"):
                     bad.append("%s does not name the trial of its rule" % f)
     for key, its in plans.items():
+        if key[0] == LONG:
+            continue  # the `long` check holds these
         if key not in ours and any("rule" in p for _, p in its):
             bad.append("%s names a rule and is of no question" % its[0][0])
     # What the release gives a model that thinks, in its own words.
@@ -309,7 +316,77 @@ def questions():
         " and ".join("`%s`" % q for q in asked["questions"]), asked["series"])
 
 
-said = {"carry": carry, "line2": line2, "metal": metal, "questions": questions}[check]()
+def long():
+    spec = importlib.util.spec_from_file_location("long_context_bench", os.path.join(ROOT, "mac-questions", "long_context_bench.py"))
+    bench = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bench)
+    rule, base = bench.load(), json.loads(text(ROOT, "metal-cuda", "rule.json"))
+    decision = text(ROOT, "docs", "decisions", "0009-one-model-on-one-mac-with-much-or-little-read-before-the-question.md")
+    bad.extend(bench.text_wrong(rule, bench.working_text(rule))[:5])
+    same = ("release", "attempts", "first_seed", "measured_attempts", "temperature", "max_tokens", "margin_points", "z", "task_alpha", "decided_by_series", "series")
+    bad.extend("the rule's %s is not the comparison's" % k for k in same if rule[k] != base[k])
+    if sorted(rule["tasks"]) != sorted(base["tasks"]) or rule["text"]["turned_by_entries"] * len(rule["tasks"]) != rule["text"]["entries"]:
+        bad.append("the rule's tasks are not the comparison's, or the text is not turned by an equal share for each")
+    a, b = rule["first"], rule["second"]
+    if a["entries"] != rule["text"]["entries"] or a["most_tokens"] + 8192 > rule["server_context"]:
+        bad.append("the long side is not the whole text, or the release's own context on top of it does not fit the server's")
+    n = "{:,}".format
+    for said_there in ("%s entries of an invented" % rule["text"]["entries"], "%s tokens for this model" % n(rule["text"]["tokens"]),
+                       "between %s and %s tokens" % (n(a["least_tokens"]), n(a["most_tokens"])), "between %s and %s." % (n(b["least_tokens"]), n(b["most_tokens"])),
+                       "window is %s on both sides" % n(rule["server_context"]), "smaller context, %s tokens" % n(rule["publisher_context"]),
+                       "attempts %d to %d count" % tuple(rule["measured_attempts"]), "threshold of %d points" % rule["margin_points"]):
+        if said_there not in decision:
+            bad.append("the decision does not say what the rule does: %s" % said_there)
+    if (rule["trial"]["most_computed_anew_share_of_text"], rule["trial"]["from_attempt"]) != (0.1, 2) \
+            or "from the second of its task on, the server computes fewer tokens anew than a tenth of the text's" not in decision:
+        bad.append("the trial's threshold is not the decision's")
+    model, = rule["models"]
+    own = ("_about", "series", "units", "rule", "trial", "planned_seconds", "queue_first", "runner")
+
+    def rest(p, context):
+        """What a plan shares with the comparison's: all but its own name and
+        length, its rule, its runner, its model and the server's context."""
+        args = list(p["server"]["args"])
+        if args[args.index("-c") + 1] != context:
+            bad.append("%s does not serve with a context of %s" % (p["series"], context))
+        args[args.index("-c") + 1] = "*"
+        return dict({k: v for k, v in p.items() if k not in own}, server=dict(p["server"], args=args))
+    sides, like, context = {}, None, str(rule["server_context"])
+    for f in sorted(os.listdir(os.path.join(ROOT, "mac", "plans")), key=lambda f: [int(n) for n in re.findall(r"\d+", f)]):
+        p = json.loads(text(ROOT, "mac", "plans", f))
+        if like is None and "rule" not in p and any(u.get("evals") for u in p["units"]):
+            like = rest(p, "8192")
+        if p.get("rule") == LONG:
+            sides.setdefault(p["units"][0].get("side"), []).append((f, p))
+    if sorted(sides, key=str) != sorted((a["name"], b["name"])) or any(len(its) != rule["series"] for its in sides.values()):
+        bad.append("there are not %d plans on the Mac for each side" % rule["series"])
+    for side, its in sides.items():
+        for f, p in its:
+            unit = p["units"][0]
+            if p["series"] != f[:-5] or len(p["units"]) != 1 or {k: v for k, v in unit.items() if k != "deadline_s"} != {
+                    "id": "%s-%s" % (model, side), "model": model, "evals": True, "side": side}:
+                bad.append("%s does not measure one side with the rule's model, under a name that says so" % f)
+            if rest(p, context) != like:
+                bad.append("%s differs from the comparison's plans in more than its question and its context" % f)
+            if {k: v for k, v in p.items() if k not in ("series", "_about")} != {k: v for k, v in its[0][1].items() if k not in ("series", "_about")}:
+                bad.append("the series of the %s side are not of one plan" % side)
+            # The day windows are four hours, as for the comparison's plans.
+            if not 0 < unit.get("deadline_s", 0) + 600 <= p.get("planned_seconds", 0) <= 14100:
+                bad.append("%s does not say how long it takes, or its unit may take longer, or no window holds it" % f)
+            if (p.get("trial"), p.get("runner")) != ("mac/trials/long-context.json", "mac/run_long_context.py"):
+                bad.append("%s does not name the trial and the runner of its question" % f)
+    trial, p = json.loads(text(ROOT, "mac-questions", "long-context-trial.json")), json.loads(text(ROOT, "mac", "trials", "long-context.json"))
+    if any(trial[k] != rule[k] for k in trial if k not in ("_about", "attempts", "models")) \
+            or (trial["attempts"], trial["models"]) != (rule["trial"]["attempts"], rule["trial"]["models"]) or model in trial["models"]:
+        bad.append("the trial's rule differs from the question's in more than its attempts and its model")
+    if (p.get("rule"), p.get("runner")) != ("mac-questions/long-context-trial.json", "mac/run_long_context.py") or rest(p, context) != like \
+            or [(u["model"], u.get("evals"), u.get("side")) for u in p["units"]] != [(trial["models"][0], True, s["name"]) for s in (a, b)]:
+        bad.append("mac/trials/long-context.json is not the series' plan with the trial's model and rule, one unit a side")
+    return "%d entries against the last %d of them, %d series a side with %s, by the comparison's threshold, tasks and seeds, a trial before them" % (
+        a["entries"], b["entries"], rule["series"], model)
+
+
+said = {"carry": carry, "line2": line2, "metal": metal, "questions": questions, "long": long}[check]()
 for b in bad:
     print("FAIL  %s: %s" % (check, b))
 if not bad:
