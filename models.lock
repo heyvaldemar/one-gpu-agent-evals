@@ -31,6 +31,8 @@ granite-4.1-3b https://huggingface.co/ibm-granite/granite-4.1-3b-GGUF/resolve/ab
 # reported as one. gpt-oss is MXFP4 as its publisher ships it.
 # qwen3-30b-a3b, a 30B mixture of experts with 3.3B active, is the publisher's
 # Q4_K_M; with the release's context it fits on the Mac, not in 24 GB.
+# qwen3-32b-q6k is for the Mac alone (ADR 8): the file of 32B that does not fit
+# in 24 GB, by the quantizer of IQ4_XS and from the same revision.
 qwen3-0.6b-q8 https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a/Qwen3-0.6B-Q8_0.gguf 9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031 Apache-2.0 unpinned
 qwen3-1.7b-q8 https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf 061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a Apache-2.0 unpinned
 qwen3-4b https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf 7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5 Apache-2.0 unpinned
@@ -39,6 +41,7 @@ qwen3-8b https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/7c41481f57cb95916b409
 qwen3-14b https://huggingface.co/Qwen/Qwen3-14B-GGUF/resolve/530227a7d994db8eca5ab5ced2fb692b614357fd/Qwen3-14B-Q4_K_M.gguf 500a8806e85ee9c83f3ae08420295592451379b4f8cf2d0f41c15dffeb6b81f0 Apache-2.0 unpinned
 qwen3-14b-iq4xs https://huggingface.co/unsloth/Qwen3-14B-GGUF/resolve/a04a82c4739b3ef5fa6da7d10261db2c67dd1985/Qwen3-14B-IQ4_XS.gguf e24bdda1295a1bb7898b7af9300b86eba0ffba66d8f3dadbc90d00e98ecd5369 Apache-2.0 unpinned
 qwen3-32b-iq4xs https://huggingface.co/unsloth/Qwen3-32B-GGUF/resolve/931c84066f88693a02ab8de820cfcd066d913241/Qwen3-32B-IQ4_XS.gguf 3c4e43713e75b1c445f551fee3876be5529fe124a1adb49b2d192e74ac0e7a66 Apache-2.0 unpinned
+qwen3-32b-q6k https://huggingface.co/unsloth/Qwen3-32B-GGUF/resolve/931c84066f88693a02ab8de820cfcd066d913241/Qwen3-32B-Q6_K.gguf 47eb3b57d774b7c4f730d3ca1d63c987e03a4c19c925145b777fdd530da4c447 Apache-2.0 unpinned
 granite-4.0-h-small https://huggingface.co/ibm-granite/granite-4.0-h-small-GGUF/resolve/6522095069a86fc3186b8632850e4373dd850cac/granite-4.0-h-small-Q4_K_M.gguf 23c6019f2e6fa56eb8872ecf8d9d1e4b2ebf3c087fb5275257ea07602d2a38b6 Apache-2.0 unpinned
 qwen3-30b-a3b https://huggingface.co/Qwen/Qwen3-30B-A3B-GGUF/resolve/e4d4bafdfb96a411a163846265362aceb0b9c63a/Qwen3-30B-A3B-Q4_K_M.gguf 0d003f6662faee786ed5da3e31b29c978de5ae5d275c8794c606a7f3c01aa8f5 Apache-2.0 unpinned
 gpt-oss-20b https://huggingface.co/ggml-org/gpt-oss-20b-GGUF/resolve/41e8a94d15d62070b36cf4553a0250717ecf46b8/gpt-oss-20b-MXFP4.gguf 27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901 Apache-2.0 unpinned

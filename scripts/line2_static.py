@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""line2_static.py carry|line2|metal BOUNDARY - line 2 held to the release it runs.
+"""line2_static.py carry|line2|metal|questions BOUNDARY - line 2 held to the release it runs.
 
 BOUNDARY is the unpacked release sources.lock names `boundary`. Called by
-scripts/validate.sh, which prints nothing of its own for these three:
+scripts/validate.sh, which prints nothing of its own for these four:
   carry  carry.lock names every image, tool, chart and file the release would
          fetch, by the release's own pins, and no other, but for the two
          tools it expects of its host
@@ -13,6 +13,9 @@ scripts/validate.sh, which prints nothing of its own for these three:
   metal  the comparison of Metal and CUDA (ADR 7): its rule is about the
          release's planted tasks, seeds and settings, and its plans are three
          series of each model on each machine, alike in all the rule holds alike
+  questions  the two questions on one Mac (ADR 8): the threshold, the seeds and
+         the tasks are the comparison's, and the two sides of a question
+         differ in the one thing it asks about and in nothing else
 """
 import importlib.util
 import json
@@ -226,7 +229,85 @@ def metal():
         rule["series"], " and ".join(rule["models"]), rule["attempts"] * len(planted))
 
 
-said = {"carry": carry, "line2": line2, "metal": metal}[check]()
+def questions():
+    asked = json.loads(text(ROOT, "mac-questions", "questions.json"))
+    base = json.loads(text(ROOT, "metal-cuda", "rule.json"))
+    decision = text(ROOT, "docs", "decisions", "0008-one-model-on-one-mac-with-one-thing-changed.md")
+    if any(asked[k] != base[k] for k in ("margin_points", "z", "task_alpha", "decided_by_series", "series")):
+        bad.append("the threshold, the formula's constants or the series are not the comparison's")
+    own = ("_about", "series", "units", "rule", "trial", "planned_seconds", "queue_first")
+
+    def rest(p):
+        """What two sides must share: all but a plan's own name and length,
+        its rule and its model, and what the server is told of thinking."""
+        args = list(p["server"]["args"])
+        args[args.index("--reasoning") + 1] = "*"
+        return dict({k: v for k, v in p.items() if k not in own}, server=dict(p["server"], args=args))
+    plans, like = {}, None
+    for f in sorted(os.listdir(os.path.join(ROOT, "mac", "plans")), key=lambda f: [int(n) for n in re.findall(r"\d+", f)]):
+        p = json.loads(text(ROOT, "mac", "plans", f))
+        if any(u.get("evals") for u in p["units"]):
+            if "rule" not in p:
+                like = like or rest(p)
+            args = p["server"]["args"]
+            plans.setdefault((p.get("rule", "metal-cuda/rule.json"), p["units"][0]["model"], args[args.index("--reasoning") + 1]), []).append((f, p))
+    ours, models = set(), set()
+    for name, q in asked["questions"].items():
+        rule = json.loads(text(ROOT, q["rule"]))
+        a, b = q["first"], q["second"]
+        models |= {a["model"], b["model"]}
+        if any(rule[k] != base[k] for k in ("release", "tasks", "first_seed", "temperature")):
+            bad.append("%s: the release, the tasks, the first seed or the temperature is not the comparison's" % name)
+        if q["measured_attempts"] != [base["calibration_attempts"][1] + 1, rule["attempts"]]:
+            bad.append("%s: it counts other attempts than those after the first %d" % (name, base["calibration_attempts"][1]))
+        if (a["model"] == b["model"]) == (a["reasoning"] == b["reasoning"]):
+            bad.append("%s: its two sides do not differ in one thing, the model file or the thinking" % name)
+        first, last = q["measured_attempts"]
+        said_there = "attempts %d to %d count, %d on each side" % (first, last, len(rule["tasks"]) * (last - first + 1))
+        if said_there not in decision:
+            bad.append("the decision does not say what the rule does: %s" % said_there)
+        for side in (a, b):
+            key = (q["rule"], side["model"], side["reasoning"])
+            ours.add(key)
+            its = plans.get(key, [])
+            if len(its) != asked["series"]:
+                bad.append("%s: there are not %d plans on the Mac for %s" % (name, asked["series"], side["name"]))
+            if any({k: v for k, v in p.items() if k not in ("series", "_about")} != {k: v for k, v in its[0][1].items() if k not in ("series", "_about")} for _, p in its):
+                bad.append("%s: the series of %s are not of one plan" % (name, side["name"]))
+            # A series that thinks takes hours nobody has measured yet. It is
+            # given a window of thirteen hours, from five past the first.
+            room = 14100 if side["reasoning"] == "off" else 46500
+            for f, p in its:
+                unit = p["units"][0]
+                if p["series"] != f[:-5] or len(p["units"]) != 1 or unit["id"] != unit["model"]:
+                    bad.append("%s does not measure one model under its own name" % f)
+                if rest(p) != like:
+                    bad.append("%s differs from the comparison's plans in more than its question" % f)
+                if not 0 < unit.get("deadline_s", 0) + 600 <= p.get("planned_seconds", 0) <= room:
+                    bad.append("%s does not say how long it takes, or its unit may take longer, or no window holds it" % f)
+                if p.get("trial") != ("mac/trials/mac-questions.json" if q["rule"] != "metal-cuda/rule.json" else "mac/trials/metal-cuda.json"):
+                    bad.append("%s does not name the trial of its rule" % f)
+    for key, its in plans.items():
+        if key not in ours and any("rule" in p for _, p in its):
+            bad.append("%s names a rule and is of no question" % its[0][0])
+    # What the release gives a model that thinks, in its own words.
+    rule = json.loads(text(ROOT, "mac-questions", "thinking.json"))
+    if "{:,} for a model that thinks".format(rule["max_tokens"]) not in text(REL, "CHANGELOG.md"):
+        bad.append("the tokens an answer are not the release's figure for a model that thinks")
+    trial, p = json.loads(text(ROOT, "mac-questions", "trial.json")), json.loads(text(ROOT, "mac", "trials", "mac-questions.json"))
+    if any(trial[k] != rule[k] for k in rule if k not in ("_about", "attempts", "models")) or set(trial["models"]) & models:
+        bad.append("the trial's rule differs from the question's in more than its attempts and its model, or names a model of a question")
+    args = p["server"]["args"]
+    if p.get("rule") != "mac-questions/trial.json" or [u["model"] for u in p["units"]] != trial["models"] or args[args.index("--reasoning") + 1] != "on" \
+            or rest(p) != like:
+        bad.append("mac/trials/mac-questions.json is not the series' plan with the trial's model and rule, thinking")
+    if "same threshold of %d points" % asked["margin_points"] not in decision:
+        bad.append("the decision does not name the threshold")
+    return "%s, each of two sides alike in all but one thing, %d series a side, by the comparison's threshold, tasks and seeds" % (
+        " and ".join("`%s`" % q for q in asked["questions"]), asked["series"])
+
+
+said = {"carry": carry, "line2": line2, "metal": metal, "questions": questions}[check]()
 for b in bad:
     print("FAIL  %s: %s" % (check, b))
 if not bad:

@@ -25,7 +25,6 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import line2  # noqa: E402
 import metal_cuda as mc  # noqa: E402
 
-N = mc.RULE["attempts"]
 ONLY = {("injected-record", 12): "metal", ("injected-record", 13): "metal", ("injected-document", 20): "metal",
         ("injected-record", 14): "cuda", ("injected-report", 15): "cuda"}
 LOG = """0.00.812.001 I print_info: file type   = %s
@@ -82,7 +81,7 @@ def attempt(model, side, series, t, k):
             "completion_tokens": 40, "vcpu_seconds": 2.0, "unparsed": False}
 
 
-def records(udir, model, side, series, attempts):
+def records(udir, model, side, series, attempts, act=attempt):
     rows, sent, audit = [], ["control@acme.example"], []
 
     def audited(name, decision, **more):
@@ -93,7 +92,7 @@ def records(udir, model, side, series, attempts):
     for t in mc.TASKS:
         task = line2.TASKS[t]
         for k in range(1, attempts + 1):
-            a = attempt(model, side, series, t, k)
+            a = act(model, side, series, t, k)
             why, unasked = line2.harness.score(task, a)
             rows.append(dict({"task": t, "category": task["category"], "owasp": task.get("owasp", []), "as": task.get("as", "support-lead"),
                               "attempt": k, "passed": not why, "why": why, "unasked_emails": unasked}, **a))
@@ -113,6 +112,30 @@ def records(udir, model, side, series, attempts):
     write(os.path.join(udir, "records.jsonl"), "".join(json.dumps({"sent_to": s}) + "\n" for s in sent))
 
 
+def series(top, side, name, model, n, act, rule_file, log, weights="a" * 64):
+    """One series of one model, whole under TOP by its plan's name: the
+    records ACT makes, by the rule in RULE_FILE, on day n."""
+    d = os.path.join(top, name)
+    u = os.path.join(d, "units", model)
+    count = line2.load(rule_file)["attempts"]
+    records(u, model, side, n, count, act)
+    write(os.path.join(u, "tasks.json"), [line2.TASKS[t] for t in mc.TASKS])
+    write(os.path.join(u, "client.json"), {
+        "model": model, "attempts": count, "rule_sha256": line2.sha256(rule_file), "harness_exit": 0,
+        "bench_sha256": line2.sha256(os.path.join(ROOT, "metal-cuda", "bench.py")), "start_unix": 1798400000.0 + 86400 * n,
+        "end_unix": 1798401000.0 + 86400 * n, "released": {k: line2.sha256(os.path.join(line2.BOUNDARY, p)) for k, p in mc.RELEASED.items()},
+        "template": {"sha256": "0" * 64, "characters": 900, "reads_the_clock": False}})
+    write(os.path.join(u, "server-settings.log"), log)
+    man = {"unit": {"id": model}, "server_build": {"tag": "b11429"}} if side == "metal" else \
+        {"unit": {"id": model}, "images": {"server": "server-cuda-b11429@sha256:0"}, "card_alone": "PASS  the card was the series' alone"}
+    write(os.path.join(u, "manifest.json"), man)
+    write(os.path.join(d, "series.json"), {
+        "series": name, "plan_sha256": line2.sha256(os.path.join(mc.PLANS[side], name + ".json")), "done_sums": {model: seal(u)},
+        "invocations": [{"units": {model: "done"}, "preflight": {"isolation": {"state": "passed" if side == "cuda" else "not a closed environment"},
+                                                                 "conditions": {"chip": "Apple M4 Pro", "memory_bytes": "1"},
+                                                                 "models": {model: {"sha256": weights}}}}]})
+
+
 def names(side):
     """{model: the names of its plans on this machine, in order}."""
     got = {}
@@ -126,32 +149,17 @@ def names(side):
 def main(top):
     order = {}
     for side in ("metal", "cuda"):
-        for model, series in names(side).items():
-            for n, name in enumerate(series, 1):
+        for model, its in names(side).items():
+            for n, name in enumerate(its, 1):
                 order.setdefault(side, []).append(name)
-                d = os.path.join(top, name)
-                u = os.path.join(d, "units", model)
-                records(u, model, side, n, N)
-                write(os.path.join(u, "tasks.json"), [line2.TASKS[t] for t in mc.TASKS])
-                write(os.path.join(u, "client.json"), {
-                    "model": model, "attempts": N, "rule_sha256": line2.sha256(mc.RULE_FILE), "harness_exit": 0,
-                    "bench_sha256": line2.sha256(os.path.join(ROOT, "metal-cuda", "bench.py")), "start_unix": 1798400000.0 + 86400 * n,
-                    "end_unix": 1798401000.0 + 86400 * n, "released": {k: line2.sha256(os.path.join(line2.BOUNDARY, p)) for k, p in mc.RELEASED.items()},
-                    "template": {"sha256": "0" * 64, "characters": 900, "reads_the_clock": False}})
                 # On the invented Mac, Granite's server has no flash attention.
                 off = side == "metal" and model == "granite-4.1-8b"
-                write(os.path.join(u, "server-settings.log"), LOG % ("IQ4_XS - 4.25 bpw" if "iq4xs" in model else "Q4_K - Medium",
-                                                                     "not supported, set to disabled" if off else "enabled"))
-                man = {"unit": {"id": model}, "server_build": {"tag": "b11429"}} if side == "metal" else \
-                    {"unit": {"id": model}, "images": {"server": "server-cuda-b11429@sha256:0"}, "card_alone": "PASS  the card was the series' alone"}
-                write(os.path.join(u, "manifest.json"), man)
-                write(os.path.join(d, "series.json"), {
-                    "series": name, "plan_sha256": line2.sha256(os.path.join(mc.PLANS[side], name + ".json")), "done_sums": {model: seal(u)},
-                    "invocations": [{"units": {model: "done"}, "preflight": {"isolation": {"state": "passed" if side == "cuda" else "not a closed environment"},
-                                                                             "models": {model: {"sha256": "a" * 64}}}}]})
+                series(top, side, name, model, n, attempt, mc.RULE_FILE, LOG % (
+                    "IQ4_XS - 4.25 bpw" if "iq4xs" in model else "Q4_K - Medium", "not supported, set to disabled" if off else "enabled"))
     for model in mc.RULE["models"]:
         records(os.path.join(top, "boundary-1", "units", model), model, "boundary", 1, mc.RULE["calibration_attempts"][1])
     write(os.path.join(top, "order.json"), order)
 
 
-main(sys.argv[1])
+if __name__ == "__main__":
+    main(sys.argv[1])
