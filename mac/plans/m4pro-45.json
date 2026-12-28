@@ -81,7 +81,7 @@
     "max_gpu_idle_pct": 10,
     "max_wait_s": 600
   },
-  "planned_seconds": 43200,
+  "planned_seconds": 41400,
   "trial": "mac/trials/mac-questions.json",
   "units": [
     {

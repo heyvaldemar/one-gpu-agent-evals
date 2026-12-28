@@ -67,6 +67,6 @@
 "mac/plans/m4pro-42.json"	"\"8192\""	"\"16384\""	"one side of a question has more room"
 "mac/plans/m4pro-44.json"	"  \"trial\": \"mac/trials/mac-questions.json\",\n"	""	"a series of a question starts without its trial"
 "mac/plans/m4pro-48.json"	"\"deadline_s\": 12900"	"\"deadline_s\": 12000"	"two series of one side are not of one plan"
-"mac/plans/m4pro-41.json"	"\"planned_seconds\": 43200,"	"\"planned_seconds\": 47000,"	"no window holds the series that thinks"
+"mac/plans/m4pro-41.json"	"\"planned_seconds\": 41400,"	"\"planned_seconds\": 47000,"	"no window holds the series that thinks"
 "mac/plans/m4pro-47.json"	"\"planned_seconds\": 14100,"	"\"planned_seconds\": 14400,"	"no window holds the series of the larger file"
 "mac/plans/m4pro-47.json"	"\"rule\": \"metal-cuda/rule.json\""	"\"rule\": \"metal-cuda/trial.json\""	"a series of a question runs by a trial's rule"
