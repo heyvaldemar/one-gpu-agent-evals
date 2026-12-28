@@ -7,7 +7,8 @@ up against the series that open one? For mac/nightly.sh (ADR 5).
 
 A series' window is the UTC date of its earliest unit's start and 1 when that
 start's hour is 6 to 10, 2 when it is 11 to 15; a series that started at any
-other hour was run by hand and is left out. Its place is the order of the
+other hour was run by hand, or in the night window (16:00 to 04:59 UTC, which
+runs only behaviour series), and is left out. Its place is the order of the
 earliest starts among the series of that window: 1 for the series that opened
 it, 2 and more for those that ran after it, back to back.
 
@@ -40,7 +41,8 @@ METRICS = ("calls_per_min", "out_tokens_per_s")
 
 
 def window_of(started):
-    """(date, window) of a UTC start, or None when it is in neither window."""
+    """(date, window) of a UTC start, or None when it is in neither day
+    window: the night window's starts are never a first or a later value."""
     try:
         t = datetime.datetime.strptime(started, "%Y-%m-%dT%H:%M:%SZ")
     except (TypeError, ValueError):

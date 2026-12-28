@@ -1,5 +1,5 @@
 #!/bin/bash
-# mac/nightly.sh - the Mac's series in its two windows, started every hour
+# mac/nightly.sh - the Mac's series in its windows, started every hour
 # by launchd (mac/launchd/local.one-gpu-agent-evals.nightly.plist) with no
 # session watching it. Inside a window it fills the window with series, back
 # to back: the first plan in mac/plans not yet done whole that may run today
@@ -10,29 +10,45 @@
 # too, under the same author and after the same checks.
 #
 # The windows are in UTC, so nothing here or in the plist knows the Mac's own
-# zone: Monday to Saturday (WINDOW_DAY, ISO weekdays as digits; Sunday is the
-# benchmark leg's), a start from 06:00 to 09:59 UTC (WINDOW_FIRST,
+# zone: every day (WINDOW_DAY, ISO weekdays as digits; the benchmark's local
+# leg has no job on this Mac), a start from 06:00 to 09:59 UTC (WINDOW_FIRST,
 # WINDOW_LAST) and a second from 11:00 to 14:59 UTC (WINDOW2_FIRST,
-# WINDOW2_LAST; WINDOW2_FIRST set empty shuts it). Outside both the hourly
-# start returns at once and writes nothing, so a start launchd makes up for
-# on waking does nothing. The Mac is its owner's working machine by day, so
-# also:
+# WINDOW2_LAST; WINDOW2_FIRST set empty shuts it). A third, the night's, runs
+# only behaviour series (plans whose every unit says "evals": true, measured
+# by attempts: what the model did, not how fast) and crosses midnight, from
+# 16:00 to 04:59 UTC as the owner freed it; speed series stay in the first
+# two. It is shut until the bench holds the file $BENCH/window3, placed there
+# by hand on the owner's word and in no repository: one line "FIRST LAST" of
+# UTC hours, "16 4", and as a third field its days (as WINDOW_DAY, by the day
+# the window starts: a Saturday's runs to Sunday 04:59; every day when left
+# out). WINDOW3_FIRST, WINDOW3_LAST and WINDOW3_DAY override the file; a file
+# that is not such a line keeps the window shut and says so in the log of the
+# day windows. Its date, for the state, the log and the status, is the day it
+# began, so 01:00 UTC on 29 December is window 3 of 28 December. Outside the
+# windows the hourly start returns at once and writes nothing, so a start
+# launchd makes up for on waking does nothing. The Mac is its owner's working
+# machine by day, so also:
 #   - the first series of a window may start in any hour of it, unless its
 #     plan says how long it takes (planned_seconds): such a plan runs only if
 #     it ends by the window's end, in any place, and is passed over for the
-#     next one when it does not. After a
+#     next one when it does not. In the night window every plan says its
+#     length, so every series there, the first included, ends by 05:00 UTC.
+#     After a
 #     series ends whole (exit 0, and pick no longer offers it) the job pauses
 #     COOL_MIN minutes (5 by default), picks again, and starts the next plan
 #     only if its planned length (mac/nightly.py length) ends by the window's
-#     end, 10:00 or 15:00 UTC. Up to an hour of continuous load showed no
-#     loss to heat (ADR 5, 28 December 2026); the pause is about three times
-#     the longest gap between units, and mac/window_check.py decides whether
-#     it is enough;
-#   - before any series in place 2 or more, mac/window_check.py holds every
-#     later series' top level against the series that opened their windows.
-#     On a failure the job starts nothing more in that window and goes back
-#     to one series a window, in the log and in the status, until the check
-#     passes again (state/one-series-a-window);
+#     end, 10:00 or 15:00 UTC, or 05:00 UTC the next day. Up to an hour of
+#     continuous load showed no loss to heat (ADR 5, 28 December 2026); the
+#     pause is about three times the longest gap between units, and
+#     mac/window_check.py decides whether it is enough;
+#   - before any series in place 2 or more of a day window,
+#     mac/window_check.py holds every later series' top level against the
+#     series that opened their windows. On a failure the job starts nothing
+#     more in that window and goes back to one series a window, in the log
+#     and in the status, until the check passes again
+#     (state/one-series-a-window). The night window runs no speed series,
+#     whose figures the check compares, so it neither asks the check nor
+#     keeps to its hold;
 #   - $BENCH/state keeps the window's count of whole series (window-filled),
 #     so a later hourly start in the same window carries on filling it, and
 #     its end (window-done): nothing may run, the next plan does not fit, or
@@ -49,8 +65,18 @@
 #     tries again, charging meanwhile;
 #   - no window runs a plan whose units are another plan's, unit for unit,
 #     on a day that plan was measured (mac/nightly.py pick passes it over for
-#     a later plan): the series of one plan stay on different days;
-#   - none while another runs (a lock, and any run_series.py running);
+#     a later plan): the series of one plan stay on different days. The night
+#     window dates a start by the window it fell in, so a twin begun at 01:00
+#     UTC in window 3 of 28 December keeps its repeat out of that window and
+#     out of 29 December's day windows, and lets it run in window 3 of 29;
+#   - a plan whose model file is not in its models_dir is passed over for
+#     the next, and the log names it: the runner would refuse it every hour.
+#     With nothing else to run the window closes and the status says which
+#     model is missing (missing);
+#   - none while another runs (a lock, and any run_series.py running). A
+#     lock older than 15 hours is let go: longer than the longest window
+#     (13 hours, the night's), so a lock is never taken from a start still
+#     filling its window;
 #   - the runner still asks before every unit for mains power, Low Power Mode
 #     off, a quiet machine and no virtual machine beside it, so a model never
 #     shares the GPU's memory with colima;
@@ -65,11 +91,26 @@ REPO="$BENCH/repo"
 RESULTS="$BENCH/results"
 PY="${PY:-$BENCH/python313/bin/python3}"
 SERIES_JOB="${SERIES_JOB:-$REPO/mac/series-job.sh}"
-WINDOW_DAY="${WINDOW_DAY:-123456}"
+WINDOW_DAY="${WINDOW_DAY:-1234567}"
 WINDOW_FIRST="${WINDOW_FIRST:-6}"
 WINDOW_LAST="${WINDOW_LAST:-9}"
 WINDOW2_FIRST="${WINDOW2_FIRST-11}"
 WINDOW2_LAST="${WINDOW2_LAST:-14}"
+# The night window: shut unless $BENCH/window3 opens it (the header).
+w3_first="" w3_last="" w3_day=1234567 w3_bad=""
+if [ -e "$BENCH/window3" ]; then
+  a="" b="" c="" more=""
+  { read -r a b c more <"$BENCH/window3"; } 2>/dev/null
+  hour='^([01]?[0-9]|2[0-3])$'
+  if [[ "$a" =~ $hour ]] && [[ "$b" =~ $hour ]] && [[ "$c" =~ ^[1-7]*$ ]] && [ -z "$more" ]; then
+    w3_first="$a" w3_last="$b"; [ -z "$c" ] || w3_day="$c"
+  else
+    w3_bad=1
+  fi
+fi
+WINDOW3_FIRST="${WINDOW3_FIRST-$w3_first}"
+WINDOW3_LAST="${WINDOW3_LAST-$w3_last}"
+WINDOW3_DAY="${WINDOW3_DAY:-$w3_day}"
 MIN_CHARGE="${MIN_CHARGE:-75}"
 COOL_MIN="${COOL_MIN:-5}"
 # The pause between series; the test hands in a stub.
@@ -77,17 +118,24 @@ NIGHTLY_SLEEP="${NIGHTLY_SLEEP:-sleep}"
 [ -d "$BENCH" ] || exit 0
 now="${NIGHTLY_NOW:-$(date -u +%Y-%m-%dT%H:%M)}"
 if "$PY" -I "$REPO/mac/nightly.py" inside "$now" "$WINDOW_DAY" "$WINDOW_FIRST" "$WINDOW_LAST"; then
-  slot=1; last="$WINDOW_LAST"
+  slot=1; last="$WINDOW_LAST"; first="$WINDOW_FIRST"
 elif "$PY" -I "$REPO/mac/nightly.py" inside "$now" "$WINDOW_DAY" "$WINDOW2_FIRST" "$WINDOW2_LAST"; then
-  slot=2; last="$WINDOW2_LAST"
+  slot=2; last="$WINDOW2_LAST"; first="$WINDOW2_FIRST"
+elif "$PY" -I "$REPO/mac/nightly.py" inside "$now" "$WINDOW3_DAY" "$WINDOW3_FIRST" "$WINDOW3_LAST"; then
+  slot=3; last="$WINDOW3_LAST"; first="$WINDOW3_FIRST"
 else
   exit 0
 fi
-today="${now%%T*}"
+# Behaviour series only in the night window; any plan in the day windows.
+kind=any
+[ "$slot" != 3 ] || kind=evals
+# The window is dated by the day it began: after midnight, the day before.
+today="$("$PY" -I "$REPO/mac/nightly.py" began "$now" "$first" "$last")" || exit 0
 mark="$today $slot"
 mkdir -p "$BENCH/logs" "$BENCH/state" || exit 0
 exec >>"$BENCH/logs/nightly-${today%-*}.log" 2>&1
 say() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
+[ -z "$w3_bad" ] || say "$BENCH/window3 is not one line \"FIRST LAST [DAYS]\" of UTC hours and ISO weekdays: window 3 stays shut"
 # The time after the start, for the fit check: the clock in UTC, or the
 # file the test keeps (NIGHTLY_CLOCK).
 clock() { if [ -n "${NIGHTLY_CLOCK:-}" ]; then cat "$NIGHTLY_CLOCK"; else date -u +%Y-%m-%dT%H:%M:%S; fi; }
@@ -97,8 +145,10 @@ window="$BENCH/state/window-done"
 if [ "$(cat "$window" 2>/dev/null)" = "$mark" ]; then exit 0; fi
 lock="$BENCH/state/nightly.lock"
 # A lock left by a start that was cut off (a restart mid-series) is let go
-# after twelve hours.
-find "$lock" -maxdepth 0 -type d -mmin +720 -exec rmdir {} \; 2>/dev/null
+# after fifteen hours: the night window holds one start for up to 13 hours,
+# series back to back, and in the pause between two of them no run_series.py
+# is running to stop a second start, only this lock.
+find "$lock" -maxdepth 0 -type d -mmin +900 -exec rmdir {} \; 2>/dev/null
 mkdir "$lock" 2>/dev/null || { say "another start is still running: not running"; exit 0; }
 trap 'rmdir "$lock" 2>/dev/null' EXIT
 if pgrep -f "mac/run_series.py" >/dev/null 2>&1; then
@@ -152,12 +202,16 @@ while :; do
   # One time for this pick and for the one that asks, after the series, if it
   # is whole: the same plans are passed over in both.
   picked="$(clock)"
-  read -r action name extra <<<"$("$PY" -I "$REPO/mac/nightly.py" pick "$REPO/mac/plans" "$RESULTS/series" "$today" "$picked" "$last")"
+  read -r action name extra <<<"$("$PY" -I "$REPO/mac/nightly.py" pick "$REPO/mac/plans" "$RESULTS/series" "$today" "$picked" "$last" "$first" "$kind")"
   case "$action" in
     run) ;;
     wait) say "next plan $name is not due before $extra: nothing more in this window"; echo "$mark" >"$window" ;;
     full) say "$name takes $extra s and does not end in this window, and no other plan may run: nothing more in this window"
       extra="$extra s"; echo "$mark" >"$window" ;;
+    day) say "every plan not yet done is for windows 1 and 2 only (a speed series, $name first): nothing more in this window"
+      echo "$mark" >"$window" ;;
+    missing) say "$name is passed over, the file of model $extra is not on the bench, and no other plan may run: nothing more in this window"
+      extra="model $extra has no file"; echo "$mark" >"$window" ;;
     empty) say "every plan is done: nothing more in this window, the queue needs a plan"; echo "$mark" >"$window" ;;
     *) say "cannot pick a plan ($action $name): nothing more in this window"; action=bad; echo "$mark" >"$window" ;;
   esac
@@ -166,13 +220,16 @@ while :; do
   if [ "$place" -ge 2 ]; then
     # A series after the first starts only if it ends inside the window.
     length="$("$PY" -I "$REPO/mac/nightly.py" length "$REPO/mac/plans/$name.json" 2>/dev/null)"
-    if ! ends="$("$PY" -I "$REPO/mac/nightly.py" fits "$(clock)" "$length" "$last")"; then
+    if ! ends="$("$PY" -I "$REPO/mac/nightly.py" fits "$(clock)" "$length" "$last" "$first" "$today")"; then
       action=full; extra="$length s: $ends"
       say "$name, $length s planned, does not fit: $ends; the window is full after $count series"
       echo "$mark" >"$window"; push_status || status_ok=0; break
     fi
-    # And only while the series after the first hold up against those that
-    # opened their windows; otherwise one series a window again.
+  fi
+  if [ "$place" -ge 2 ] && [ "$slot" != 3 ]; then
+    # And in a day window only while the series after the first hold up
+    # against those that opened their windows; otherwise one series a window
+    # again. The night window runs no speed series, which the check compares.
     checked="$("$PY" -I "$REPO/mac/window_check.py" "$RESULTS/series")"
     check_rc=$?
     printf '%s\n' "$checked"
@@ -208,7 +265,7 @@ while :; do
   # Mac never grew quiet is not a failure to it. The series counts only
   # when the queue no longer offers this plan, so the next hour tries the
   # units still missing.
-  read -r again aname _ <<<"$("$PY" -I "$REPO/mac/nightly.py" pick "$REPO/mac/plans" "$RESULTS/series" "$today" "$picked" "$last")"
+  read -r again aname _ <<<"$("$PY" -I "$REPO/mac/nightly.py" pick "$REPO/mac/plans" "$RESULTS/series" "$today" "$picked" "$last" "$first" "$kind")"
   if [ "$again" = run ] && [ "$aname" = "$name" ]; then
     action=incomplete; say "$name is not whole after exit 0: the next hour of the window tries again"
     push_status || status_ok=0; break
