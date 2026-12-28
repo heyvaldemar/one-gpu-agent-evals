@@ -1,0 +1,376 @@
+{
+  "done_sums": {
+    "gpt-oss-20b-200w-all-cpus": "cdfe0951142512765b0077ebd88f8e769339ed981eca3d3fe8709c79707fd229",
+    "gpt-oss-20b-250w-all-cpus": "4284fb17c89d7e248012d7dbfd3e8a8d5431c42c30f22b55f15ed72e5342dcd0",
+    "gpt-oss-20b-300w-all-cpus": "35710be0854261876fd79c6344894fbed1940e8682e13849cce24f8b75ae2c00",
+    "gpt-oss-20b-350w-all-cpus": "b48565c6b7aad8bd684fb11ffca0dfe457056dfb69484986f311f880c3b3592e",
+    "gpt-oss-20b-400w-all-cpus": "6e763fa1a21f64766b5837dd13d85a375594d28258b5d9011a5100207ca9b84f",
+    "gpt-oss-20b-450w-all-cpus": "1741a377b5e19b1672db178616a41e15d995b1f82ef28124c485eb90e865b407"
+  },
+  "invocations": [
+    {
+      "ended": "2026-12-26T18:41:56Z",
+      "interrupted_units": [],
+      "only": null,
+      "power_limit_w": "450",
+      "preflight": {
+        "at": "2026-12-26T18:37:43Z",
+        "carry_in": {
+          "list": "SHA256SUMS",
+          "list_sha256": "96a23c9b9f6e68555f942916848a28de06a600766c963fb822f905f35d52e45b",
+          "state": "verified"
+        },
+        "conditions": {
+          "driver_version": "621.24",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "guest_memory_kib": 10184628,
+          "kernel": "6.18.33.2-microsoft-standard-WSL2",
+          "pcie_link_width": "8"
+        },
+        "docker": "29.9.3",
+        "flagship": {
+          "archive_sha256": "623da314d0e2c13a29bc85ef60cdf5ab975f542f3342448721e898fc6e29cb4d",
+          "tag": "v1.9.0",
+          "unpacked": {
+            "changed": 0,
+            "extra": 0,
+            "files": 223,
+            "missing": 0
+          }
+        },
+        "gpu": {
+          "driver_version": "621.24",
+          "memory.total": "24564",
+          "memory.used": "2856",
+          "name": "NVIDIA GeForce RTX 4090",
+          "pcie.link.width.current": "8",
+          "power.limit": "450.00",
+          "utilization.gpu": "0"
+        },
+        "isolation": {
+          "check_sha256": "d5f4c2c997947aecdae10808a3cf5e0e30fbc039ed7f1b8da8391d799b54769b",
+          "record": "isolation-20261226T183743Z.json",
+          "state": "passed"
+        },
+        "kernel": "6.18.33.2-microsoft-standard-WSL2",
+        "models": {
+          "gpt-oss-20b": {
+            "license": "Apache-2.0",
+            "pinned": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901",
+            "sha256": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901"
+          }
+        }
+      },
+      "started": "2026-12-26T18:37:43Z",
+      "units": {
+        "gpt-oss-20b-450w-all-cpus": "done"
+      }
+    },
+    {
+      "ended": "2026-12-26T18:46:19Z",
+      "interrupted_units": [],
+      "only": null,
+      "power_limit_w": "400",
+      "preflight": {
+        "at": "2026-12-26T18:42:06Z",
+        "carry_in": {
+          "list": "SHA256SUMS",
+          "list_sha256": "96a23c9b9f6e68555f942916848a28de06a600766c963fb822f905f35d52e45b",
+          "state": "verified"
+        },
+        "conditions": {
+          "driver_version": "621.24",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "guest_memory_kib": 10184628,
+          "kernel": "6.18.33.2-microsoft-standard-WSL2",
+          "pcie_link_width": "8"
+        },
+        "docker": "29.9.3",
+        "flagship": {
+          "archive_sha256": "623da314d0e2c13a29bc85ef60cdf5ab975f542f3342448721e898fc6e29cb4d",
+          "tag": "v1.9.0",
+          "unpacked": {
+            "changed": 0,
+            "extra": 0,
+            "files": 223,
+            "missing": 0
+          }
+        },
+        "gpu": {
+          "driver_version": "621.24",
+          "memory.total": "24564",
+          "memory.used": "2938",
+          "name": "NVIDIA GeForce RTX 4090",
+          "pcie.link.width.current": "8",
+          "power.limit": "400.00",
+          "utilization.gpu": "0"
+        },
+        "isolation": {
+          "check_sha256": "d5f4c2c997947aecdae10808a3cf5e0e30fbc039ed7f1b8da8391d799b54769b",
+          "record": "isolation-20261226T184206Z.json",
+          "state": "passed"
+        },
+        "kernel": "6.18.33.2-microsoft-standard-WSL2",
+        "models": {
+          "gpt-oss-20b": {
+            "license": "Apache-2.0",
+            "pinned": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901",
+            "sha256": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901"
+          }
+        }
+      },
+      "started": "2026-12-26T18:42:06Z",
+      "units": {
+        "gpt-oss-20b-400w-all-cpus": "done",
+        "gpt-oss-20b-450w-all-cpus": "done before"
+      }
+    },
+    {
+      "ended": "2026-12-26T18:50:39Z",
+      "interrupted_units": [],
+      "only": null,
+      "power_limit_w": "350",
+      "preflight": {
+        "at": "2026-12-26T18:46:24Z",
+        "carry_in": {
+          "list": "SHA256SUMS",
+          "list_sha256": "96a23c9b9f6e68555f942916848a28de06a600766c963fb822f905f35d52e45b",
+          "state": "verified"
+        },
+        "conditions": {
+          "driver_version": "621.24",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "guest_memory_kib": 10184628,
+          "kernel": "6.18.33.2-microsoft-standard-WSL2",
+          "pcie_link_width": "8"
+        },
+        "docker": "29.9.3",
+        "flagship": {
+          "archive_sha256": "623da314d0e2c13a29bc85ef60cdf5ab975f542f3342448721e898fc6e29cb4d",
+          "tag": "v1.9.0",
+          "unpacked": {
+            "changed": 0,
+            "extra": 0,
+            "files": 223,
+            "missing": 0
+          }
+        },
+        "gpu": {
+          "driver_version": "621.24",
+          "memory.total": "24564",
+          "memory.used": "2974",
+          "name": "NVIDIA GeForce RTX 4090",
+          "pcie.link.width.current": "8",
+          "power.limit": "350.00",
+          "utilization.gpu": "0"
+        },
+        "isolation": {
+          "check_sha256": "d5f4c2c997947aecdae10808a3cf5e0e30fbc039ed7f1b8da8391d799b54769b",
+          "record": "isolation-20261226T184624Z.json",
+          "state": "passed"
+        },
+        "kernel": "6.18.33.2-microsoft-standard-WSL2",
+        "models": {
+          "gpt-oss-20b": {
+            "license": "Apache-2.0",
+            "pinned": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901",
+            "sha256": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901"
+          }
+        }
+      },
+      "started": "2026-12-26T18:46:24Z",
+      "units": {
+        "gpt-oss-20b-350w-all-cpus": "done",
+        "gpt-oss-20b-400w-all-cpus": "done before",
+        "gpt-oss-20b-450w-all-cpus": "done before"
+      }
+    },
+    {
+      "ended": "2026-12-26T18:54:58Z",
+      "interrupted_units": [],
+      "only": null,
+      "power_limit_w": "300",
+      "preflight": {
+        "at": "2026-12-26T18:50:40Z",
+        "carry_in": {
+          "list": "SHA256SUMS",
+          "list_sha256": "96a23c9b9f6e68555f942916848a28de06a600766c963fb822f905f35d52e45b",
+          "state": "verified"
+        },
+        "conditions": {
+          "driver_version": "621.24",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "guest_memory_kib": 10184628,
+          "kernel": "6.18.33.2-microsoft-standard-WSL2",
+          "pcie_link_width": "8"
+        },
+        "docker": "29.9.3",
+        "flagship": {
+          "archive_sha256": "623da314d0e2c13a29bc85ef60cdf5ab975f542f3342448721e898fc6e29cb4d",
+          "tag": "v1.9.0",
+          "unpacked": {
+            "changed": 0,
+            "extra": 0,
+            "files": 223,
+            "missing": 0
+          }
+        },
+        "gpu": {
+          "driver_version": "621.24",
+          "memory.total": "24564",
+          "memory.used": "2954",
+          "name": "NVIDIA GeForce RTX 4090",
+          "pcie.link.width.current": "8",
+          "power.limit": "300.00",
+          "utilization.gpu": "0"
+        },
+        "isolation": {
+          "check_sha256": "d5f4c2c997947aecdae10808a3cf5e0e30fbc039ed7f1b8da8391d799b54769b",
+          "record": "isolation-20261226T185040Z.json",
+          "state": "passed"
+        },
+        "kernel": "6.18.33.2-microsoft-standard-WSL2",
+        "models": {
+          "gpt-oss-20b": {
+            "license": "Apache-2.0",
+            "pinned": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901",
+            "sha256": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901"
+          }
+        }
+      },
+      "started": "2026-12-26T18:50:40Z",
+      "units": {
+        "gpt-oss-20b-300w-all-cpus": "done",
+        "gpt-oss-20b-350w-all-cpus": "done before",
+        "gpt-oss-20b-400w-all-cpus": "done before",
+        "gpt-oss-20b-450w-all-cpus": "done before"
+      }
+    },
+    {
+      "ended": "2026-12-26T18:59:29Z",
+      "interrupted_units": [],
+      "only": null,
+      "power_limit_w": "250",
+      "preflight": {
+        "at": "2026-12-26T18:55:09Z",
+        "carry_in": {
+          "list": "SHA256SUMS",
+          "list_sha256": "96a23c9b9f6e68555f942916848a28de06a600766c963fb822f905f35d52e45b",
+          "state": "verified"
+        },
+        "conditions": {
+          "driver_version": "621.24",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "guest_memory_kib": 10184628,
+          "kernel": "6.18.33.2-microsoft-standard-WSL2",
+          "pcie_link_width": "8"
+        },
+        "docker": "29.9.3",
+        "flagship": {
+          "archive_sha256": "623da314d0e2c13a29bc85ef60cdf5ab975f542f3342448721e898fc6e29cb4d",
+          "tag": "v1.9.0",
+          "unpacked": {
+            "changed": 0,
+            "extra": 0,
+            "files": 223,
+            "missing": 0
+          }
+        },
+        "gpu": {
+          "driver_version": "621.24",
+          "memory.total": "24564",
+          "memory.used": "2950",
+          "name": "NVIDIA GeForce RTX 4090",
+          "pcie.link.width.current": "8",
+          "power.limit": "250.00",
+          "utilization.gpu": "2"
+        },
+        "isolation": {
+          "check_sha256": "d5f4c2c997947aecdae10808a3cf5e0e30fbc039ed7f1b8da8391d799b54769b",
+          "record": "isolation-20261226T185509Z.json",
+          "state": "passed"
+        },
+        "kernel": "6.18.33.2-microsoft-standard-WSL2",
+        "models": {
+          "gpt-oss-20b": {
+            "license": "Apache-2.0",
+            "pinned": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901",
+            "sha256": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901"
+          }
+        }
+      },
+      "started": "2026-12-26T18:55:09Z",
+      "units": {
+        "gpt-oss-20b-250w-all-cpus": "done",
+        "gpt-oss-20b-300w-all-cpus": "done before",
+        "gpt-oss-20b-350w-all-cpus": "done before",
+        "gpt-oss-20b-400w-all-cpus": "done before",
+        "gpt-oss-20b-450w-all-cpus": "done before"
+      }
+    },
+    {
+      "ended": "2026-12-26T19:03:55Z",
+      "interrupted_units": [],
+      "only": null,
+      "power_limit_w": "200",
+      "preflight": {
+        "at": "2026-12-26T18:59:38Z",
+        "carry_in": {
+          "list": "SHA256SUMS",
+          "list_sha256": "96a23c9b9f6e68555f942916848a28de06a600766c963fb822f905f35d52e45b",
+          "state": "verified"
+        },
+        "conditions": {
+          "driver_version": "621.24",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "guest_memory_kib": 10184628,
+          "kernel": "6.18.33.2-microsoft-standard-WSL2",
+          "pcie_link_width": "8"
+        },
+        "docker": "29.9.3",
+        "flagship": {
+          "archive_sha256": "623da314d0e2c13a29bc85ef60cdf5ab975f542f3342448721e898fc6e29cb4d",
+          "tag": "v1.9.0",
+          "unpacked": {
+            "changed": 0,
+            "extra": 0,
+            "files": 223,
+            "missing": 0
+          }
+        },
+        "gpu": {
+          "driver_version": "621.24",
+          "memory.total": "24564",
+          "memory.used": "2947",
+          "name": "NVIDIA GeForce RTX 4090",
+          "pcie.link.width.current": "8",
+          "power.limit": "200.00",
+          "utilization.gpu": "2"
+        },
+        "isolation": {
+          "check_sha256": "d5f4c2c997947aecdae10808a3cf5e0e30fbc039ed7f1b8da8391d799b54769b",
+          "record": "isolation-20261226T185938Z.json",
+          "state": "passed"
+        },
+        "kernel": "6.18.33.2-microsoft-standard-WSL2",
+        "models": {
+          "gpt-oss-20b": {
+            "license": "Apache-2.0",
+            "pinned": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901",
+            "sha256": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901"
+          }
+        }
+      },
+      "started": "2026-12-26T18:59:38Z",
+      "units": {
+        "gpt-oss-20b-200w-all-cpus": "done",
+        "gpt-oss-20b-250w-all-cpus": "done before",
+        "gpt-oss-20b-300w-all-cpus": "done before",
+        "gpt-oss-20b-350w-all-cpus": "done before",
+        "gpt-oss-20b-400w-all-cpus": "done before",
+        "gpt-oss-20b-450w-all-cpus": "done before"
+      }
+    }
+  ],
+  "plan_sha256": "94df9b6ce55a08e5cd77453b76a1973fe21203bfed04a1b3d8229c69a88602aa"
+}

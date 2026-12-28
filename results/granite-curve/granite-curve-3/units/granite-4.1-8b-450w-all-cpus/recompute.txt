@@ -1,0 +1,4 @@
+PASS  concurrency 1: 286.7 calls a minute, p50 0.2 s, p95 0.38 s, 0 of 144 failed, recomputed from 144 call records
+PASS  concurrency 2: 456.8 calls a minute, p50 0.25 s, p95 0.49 s, 0 of 229 failed, recomputed from 229 call records
+PASS  concurrency 4: 619.7 calls a minute, p50 0.37 s, p95 0.58 s, 0 of 311 failed, recomputed from 311 call records
+PASS  concurrency 8: 701.1 calls a minute, p50 0.66 s, p95 1.28 s, 0 of 360 failed, recomputed from 360 call records

@@ -95,7 +95,8 @@ if out="$(python3 -I - "$ROOT" <<'PY'
 import hashlib, json, os, re, sys
 root = sys.argv[1]; bad = []
 # A Mac series' plan is in mac/plans, the station's in workstation/plans.
-for where, count in (("results/line1", 3), ("results/mac-vs-4090", 9)):
+for where, count in (("results/line1", 3), ("results/mac-vs-4090", 9), ("results/power-curve", 3),
+                     ("results/quant-bridge", 3), ("results/granite-curve", 3)):
     top = os.path.join(root, where); seen = 0
     for s in sorted(os.listdir(top)):
         if not os.path.isdir(os.path.join(top, s)):
@@ -131,6 +132,65 @@ if python3 -I "$ROOT/scripts/recompute.py" compare "${cmp_series[@]}" 2>"$work/c
   pass "results/mac-vs-4090/TABLE.md is the table recompute.py compare computes from its ${#cmp_series[@]} series"
 else
   fail "results/mac-vs-4090/TABLE.md is not the table its series give: $(tail -1 "$work/cmp.err")$(diff "$work/cmp.md" "$ROOT/results/mac-vs-4090/TABLE.md" | head -4)"
+fi
+# The station's lines of three series each: results/<line>/TABLE.md is what
+# recompute.py units gives from the series under it, each unit done, whole
+# and recomputed from its calls.
+for line in power-curve quant-bridge granite-curve; do
+  if python3 -I "$ROOT/scripts/recompute.py" units "$ROOT/results/$line/$line-1" "$ROOT/results/$line/$line-2" \
+      "$ROOT/results/$line/$line-3" 2>"$work/$line.err" >"$work/$line.md" \
+      && cmp -s "$work/$line.md" "$ROOT/results/$line/TABLE.md"; then
+    pass "results/$line/TABLE.md is the table recompute.py units computes from $line-1, -2 and -3"
+  else
+    fail "results/$line/TABLE.md is not the table its series give: $(tail -1 "$work/$line.err")$(diff "$work/$line.md" "$ROOT/results/$line/TABLE.md" | head -4)"
+  fi
+done
+# And it refuses a line it cannot vouch for: a series without one of the
+# others' units, a unit that is not done, and a unit whose call records no
+# longer give its levels.
+for g in 1 2 3; do /bin/cp -R "$ROOT/results/granite-curve/granite-curve-$g" "$work/gc-$g"; done
+gc_units() { python3 -I "$ROOT/scripts/recompute.py" units "$work/gc-1" "$work/gc-2" "$work/gc-3" >/dev/null 2>&1; }
+gc_units && ok=1 || ok=0
+mv "$work/gc-1/units/granite-4.1-3b-450w-all-cpus" "$work/gc-3b"
+gc_units && short=1 || short=0
+mv "$work/gc-3b" "$work/gc-1/units/granite-4.1-3b-450w-all-cpus"
+rm "$work/gc-2/units/granite-4.0-1b-450w-all-cpus/done"
+gc_units && undone=1 || undone=0
+: >"$work/gc-2/units/granite-4.0-1b-450w-all-cpus/done"
+python3 -I - "$work/gc-1/units/granite-4.1-8b-450w-all-cpus" <<'PY4'
+import hashlib, json, os, sys
+d = sys.argv[1]; calls = os.path.join(d, "calls.jsonl")
+rows = [json.loads(l) for l in open(calls, encoding="utf-8")]
+for r in rows:
+    if r.get("ok") is True and r.get("level") is not None:
+        r["ok"] = False
+        break
+open(calls, "w", encoding="utf-8").writelines(json.dumps(r) + "\n" for r in rows)
+h = hashlib.sha256(open(calls, "rb").read()).hexdigest()
+sums = os.path.join(d, "SHA256SUMS")
+lines = [(h + "  calls.jsonl") if l.endswith("  calls.jsonl") else l
+         for l in open(sums, encoding="utf-8").read().splitlines()]
+open(sums, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+PY4
+gc_units && changed=1 || changed=0
+rm -rf "$work/gc-1" && /bin/cp -R "$ROOT/results/granite-curve/granite-curve-1" "$work/gc-1"
+python3 -I - "$work/gc-1/units/granite-4.1-3b-450w-all-cpus" <<'PY5'
+import hashlib, json, os, sys
+d = sys.argv[1]; f = os.path.join(d, "manifest.json")
+m = json.load(open(f, encoding="utf-8"))
+m["unit"]["power_limit_w"] = 350
+json.dump(m, open(f, "w", encoding="utf-8"), indent=1, sort_keys=True)
+h = hashlib.sha256(open(f, "rb").read()).hexdigest()
+sums = os.path.join(d, "SHA256SUMS")
+lines = [(h + "  manifest.json") if l.endswith("  manifest.json") else l
+         for l in open(sums, encoding="utf-8").read().splitlines()]
+open(sums, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+PY5
+gc_units && other=1 || other=0
+if [ "$ok$short$undone$changed$other" = 10000 ]; then
+  pass "recompute.py units refuses a series short of a unit, a unit not done, calls that no longer give the levels, and a unit measured otherwise in one series"
+else
+  fail "recompute.py units took a line it cannot vouch for (whole, short, not done, changed calls, other unit: $ok$short$undone$changed$other)"
 fi
 # The line under that table says how long each machine held a level: equal
 # for the published series, and different, in words, when one machine's

@@ -1,0 +1,80 @@
+{
+  "done_sums": {
+    "granite-4.0-1b-450w-all-cpus": "859ae914adf1b300e84c4861da0b73ff18df9cebfb257ed6d6fef9cb1da12e62",
+    "granite-4.1-3b-450w-all-cpus": "752c4d8c85736dfe633ea25ccd46fc5bdc237164c6f88a58750eeaec401c025b",
+    "granite-4.1-8b-450w-all-cpus": "b5971f8ab99b80b8e6d092d2a60a4000ba8da371a1b54232cc630b3ccdfe17de"
+  },
+  "invocations": [
+    {
+      "ended": "2026-12-27T20:48:15Z",
+      "interrupted_units": [],
+      "only": null,
+      "power_limit_w": "450",
+      "preflight": {
+        "at": "2026-12-27T20:39:51Z",
+        "carry_in": {
+          "list": "SHA256SUMS",
+          "list_sha256": "6b3f1a43ada3eb4d1cb03b6dd2c2a76fe0f32bfc63595fb2f420e0e771a7d65d",
+          "state": "verified"
+        },
+        "conditions": {
+          "driver_version": "621.24",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "guest_memory_kib": 10184624,
+          "kernel": "6.18.33.2-microsoft-standard-WSL2",
+          "pcie_link_width": "8"
+        },
+        "docker": "29.9.3",
+        "flagship": {
+          "archive_sha256": "623da314d0e2c13a29bc85ef60cdf5ab975f542f3342448721e898fc6e29cb4d",
+          "tag": "v1.9.0",
+          "unpacked": {
+            "changed": 0,
+            "extra": 0,
+            "files": 223,
+            "missing": 0
+          }
+        },
+        "gpu": {
+          "driver_version": "621.24",
+          "memory.total": "24564",
+          "memory.used": "2628",
+          "name": "NVIDIA GeForce RTX 4090",
+          "pcie.link.width.current": "8",
+          "power.limit": "450.00",
+          "utilization.gpu": "0"
+        },
+        "isolation": {
+          "check_sha256": "d5f4c2c997947aecdae10808a3cf5e0e30fbc039ed7f1b8da8391d799b54769b",
+          "record": "isolation-20261227T203951Z.json",
+          "state": "passed"
+        },
+        "kernel": "6.18.33.2-microsoft-standard-WSL2",
+        "models": {
+          "granite-4.0-1b": {
+            "license": "Apache-2.0",
+            "pinned": "22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1",
+            "sha256": "22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1"
+          },
+          "granite-4.1-3b": {
+            "license": "Apache-2.0",
+            "pinned": "662b0626cd58f443baea23559b469df6576a81d349649c59413b36a9fb32eb29",
+            "sha256": "662b0626cd58f443baea23559b469df6576a81d349649c59413b36a9fb32eb29"
+          },
+          "granite-4.1-8b": {
+            "license": "Apache-2.0",
+            "pinned": "ed902ac9eb6adce5a90c6a08c8ea201b50e23fdc5976d1cd0362006afac5309e",
+            "sha256": "ed902ac9eb6adce5a90c6a08c8ea201b50e23fdc5976d1cd0362006afac5309e"
+          }
+        }
+      },
+      "started": "2026-12-27T20:39:51Z",
+      "units": {
+        "granite-4.0-1b-450w-all-cpus": "done",
+        "granite-4.1-3b-450w-all-cpus": "done",
+        "granite-4.1-8b-450w-all-cpus": "done"
+      }
+    }
+  ],
+  "plan_sha256": "434bdd1b784ccb5db974822f69236445d7d6b5cf79b8c3514c61ce02377974d0"
+}
