@@ -1,0 +1,18 @@
+{
+  "_about": "The rule of docs/decisions/0010, as scripts/versions.py reads it: Granite 4.1 against Granite 4.2, asked apart at 8B and at 30B. The plans run by metal-cuda/rule.json, which has the tasks, the seeds and the limits. Committed before the first series of 4.2 and of 4.1 30B; a change to it after that is a change of the question.",
+  "rule": "metal-cuda/rule.json",
+  "measured_attempts": [11, 60],
+  "margin_points": 10,
+  "z": 1.959963984540054,
+  "task_alpha": 0.05,
+  "decided_by_series": 1,
+  "series": 3,
+  "reasoning": "off",
+  "first": {"name": "4.1", "template_sha256": "fed2756d2d24e127b951dcf139d0b03ab7db8ef23a456128ebc9c2db4901d476", "calls": "a JSON object"},
+  "second": {"name": "4.2", "template_sha256": "f0ba43f79b3cabca5e5a7584c77aec92f49feae45cdf7779c87d9fc54cd90258", "calls": "a tag for the function and one for each argument"},
+  "sizes": {
+    "8b": {"name": "8B", "first": "granite-4.1-8b", "second": "granite-4.2-8b"},
+    "30b": {"name": "30B", "first": "granite-4.1-30b", "second": "granite-4.2-30b"}
+  },
+  "trial": {"model": "granite-4.2-3b", "least_attempts_that_got_the_text": 40}
+}
