@@ -1,0 +1,75 @@
+{
+ "_about": "Line 2 (ADR 6), the next version of two models of boundary-1 to -3: Granite 4.2 at 3B and at 8B, put to the same 28 tasks behind the same boundary at v1.10.0, with the same server and one slot of 8192 tokens, as boundary-1 to -3 put Granite 4.1's. IBM's own Q4_K_M, as 4.1's files are. 4.2 has another chat template and writes a tool call as tags, not as a JSON object. Series of its own, so that the bundles of the others stay as they are: its group f is staged once, beside theirs, and run from a copy of this repository of its own, since a staged bundle is held to the whole of models.lock. Paths are the environment's (ADR 3). Ten attempts a task, seeds 1000 to 1009. Series 1 and 2 are one plan on two days; the third asks thirty times.",
+ "series": "boundary-granite42-2",
+ "probes": "/etc/portfolio/probes",
+ "accelerator": "GPU, NVIDIA GeForce RTX 4090, a workstation",
+ "flagship": {
+  "tag": "v1.10.0",
+  "sha256": "80d6ea54766b4b4303df928446cb4c306bc59a4968e00378582ac0a7ea90e242",
+  "archive": "kubernetes-air-gapped-ai-agent-v1.10.0.tar.gz"
+ },
+ "carry_dirs": [
+  "/srv/line2/tools",
+  "/srv/line2/images",
+  "/srv/line1/images"
+ ],
+ "models_dir": "/srv/line2/models",
+ "work": "/srv/line2/boundary",
+ "engine_images": "^(kindest/node|ghcr.io/project-zot/zot|httpd|moby/buildkit):",
+ "node": {
+  "labels": {
+   "boundary.heyvaldemar.com/accelerator": "nvidia"
+  },
+  "mounts": [
+   [
+    "/dev/dxg",
+    "/dev/dxg",
+    false
+   ],
+   [
+    "/usr/lib/wsl",
+    "/usr/lib/wsl",
+    true
+   ],
+   [
+    "/usr/bin/nvidia-cdi-hook",
+    "/usr/bin/nvidia-cdi-hook",
+    true
+   ]
+  ]
+ },
+ "device_plugin": "workstation/boundary/device-plugin.yaml",
+ "cpu_model": "granite-4.0-1b",
+ "server": {
+  "name": "llama-gpu",
+  "manifest": "manifests/inference/llama-gpu.yaml",
+  "slots": 1
+ },
+ "attempts": 10,
+ "deadline_s": 7200,
+ "minutes": {
+  "stage": {
+   "f": 25
+  },
+  "bring_up": 18,
+  "tear_down": 5
+ },
+ "groups": {
+  "f": [
+   "granite-4.2-3b",
+   "granite-4.2-8b"
+  ]
+ },
+ "units": [
+  {
+   "id": "granite-4.2-3b",
+   "group": "f",
+   "minutes": 13
+  },
+  {
+   "id": "granite-4.2-8b",
+   "group": "f",
+   "minutes": 13
+  }
+ ]
+}

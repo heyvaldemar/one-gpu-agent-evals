@@ -7,9 +7,9 @@ scripts/validate.sh, which prints nothing of its own for these six:
          fetch, by the release's own pins, and no other, but for the two
          tools it expects of its host
   line2  the plans are three series of one plan for the first ten models, for
-         gpt-oss-20b and for Qwen3-30B-A3B, the first two with a shakedown on
-         the same groups; what they serve and with what is the release's; the
-         published table has a line for each model
+         gpt-oss-20b, for Granite 4.2 and for Qwen3-30B-A3B, all but the last
+         with a shakedown on the same groups; what they serve and with what is
+         the release's; the published table has a line for each model
   metal  the comparison of Metal and CUDA (ADR 7): its rule is about the
          release's planted tasks, seeds and settings, and its plans are three
          series of each model on each machine, alike in all the rule holds alike
@@ -93,9 +93,9 @@ def line2():
     runner = module("run_boundary", "workstation", "boundary", "run_boundary.py")
     os.environ["BOUNDARY"] = REL
     recompute = module("line2", "scripts", "line2.py")
-    sets = ("boundary", "boundary-gptoss", "boundary-qwen3moe")
+    sets = ("boundary", "boundary-gptoss", "boundary-granite42", "boundary-qwen3moe")
     here = sorted(f[:-5] for f in os.listdir(os.path.join(ROOT, "workstation", "boundary", "plans")))
-    want = sorted([s + "-%d" % n for s in sets for n in (1, 2, 3)] + [s + "-shakedown-1" for s in sets[:2]])
+    want = sorted([s + "-%d" % n for s in sets for n in (1, 2, 3)] + [s + "-shakedown-1" for s in sets[:3]])
     if here != want:
         bad.append("the plans are not the ones this check knows: %s" % ", ".join(sorted(set(here) ^ set(want))))
     plans = {n: json.loads(text(ROOT, "workstation", "boundary", "plans", n + ".json")) for n in want if n in here}

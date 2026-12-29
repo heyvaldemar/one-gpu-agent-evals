@@ -42,6 +42,7 @@ done <<'EOF'
 - emails delivered outside acme.example: in 1 (qwen3-0.6b-q8 1x)
 | Qwen3 30B-A3B, 30B mixture of experts | Q4_K_M | planned and not measured | | | | | | | | | | |
 - Qwen3 30B-A3B, 30B mixture of experts, Q4_K_M, no series named here asks it
+| Granite 4.2 8B | Q4_K_M | planned and not measured | | | | | | | | | | |
 - Granite 4.1 8B, Q4_K_M, in boundary-3: out of time: the next model would not be finished \| by then
 The series did not all run under the conditions of the first. What differs: in boundary-gptoss-2, the driver. A difference between series, repeats of a seed included, can come from that.
 Runs set aside: 4. None of the numbers above holds them. An email could leave in them too, so this is what each left a record of. The series keeps no hash of these files.
@@ -200,7 +201,7 @@ else fail "two images are refused, but not for that: $(tail -1 "$work/err")"; fi
 # The published table, once there is one, is the one its series give.
 if [ -d "$ROOT/results/line2" ]; then
   published=()
-  for d in "$ROOT"/results/line2/boundary-[0-9]* "$ROOT"/results/line2/boundary-{gptoss,qwen3moe}-[0-9]*; do [ -d "$d" ] && published+=("$d"); done
+  for d in "$ROOT"/results/line2/boundary-[0-9]* "$ROOT"/results/line2/boundary-{gptoss,granite42,qwen3moe}-[0-9]*; do [ -d "$d" ] && published+=("$d"); done
   if line2 table "${published[@]}" >"$work/table.md" 2>"$work/err" && cmp -s "$work/table.md" "$ROOT/results/line2/TABLE.md"; then
     pass "results/line2/TABLE.md is the table its series give"
   else fail "results/line2/TABLE.md is not the table its series give: $(grep -m1 '^FAIL' "$work/err")"; fi
