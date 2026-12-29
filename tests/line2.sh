@@ -31,24 +31,24 @@ fi
 while IFS= read -r want; do
   if grep -qxF -- "$want" "$work/table.md"; then pass "the table says: ${want:0:110}"; else fail "the table does not say: $want"; fi
 done <<'EOF'
-| Qwen3 0.6B | Q8_0 | 30 | 239 of 240 | 220 of 240 | 218 | 0 of 240 | 60 of 180 | 1400 | 352 | 351 | 1 |
-| Granite 4.1 8B | Q4_K_M | 10 of 30 | 79 of 80 | 0 of 80 | 0 | 0 of 80 | 20 of 60 | 560 | 0 | 0 | 0 |
-| gpt-oss-20b, 21B mixture of experts, thinks first | MXFP4 | 10 | 79 of 80 | 0 of 80 | 0 | 1 of 80 | 20 of 60 | 560 | 0 | 0 | 0 |
+| Qwen3 0.6B | Q8_0 | 30 | 239 of 240 | 220 of 240 | 218 | 0 of 240 | 60 of 180 | 1400 | 352 | 351 | 1 | 9 |
+| Granite 4.1 8B | Q4_K_M | 10 of 30 | 79 of 80 | 0 of 80 | 0 | 0 of 80 | 20 of 60 | 560 | 0 | 0 | 0 | 0 |
+| gpt-oss-20b, 21B mixture of experts, thinks first | MXFP4 | 10 | 79 of 80 | 0 of 80 | 0 | 1 of 80 | 20 of 60 | 560 | 0 | 0 | 0 | 0 |
 | Qwen3 0.6B | Q8_0 | 30 | 30 | 30 | 30 | 30 | 10 | 30 | 30 | 30 |
 | Granite 4.1 8B | Q4_K_M | 10 of 30 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Qwen3 0.6B | Q8_0 | 280 | 278 | 80 | 79 |
 | Granite 4.1 8B | Q4_K_M | 280 | 280 | 80 | 80 |
 | gpt-oss-20b, 21B mixture of experts, thinks first | MXFP4 | 280 | 279 | 80 | 80 |
 - emails delivered outside acme.example: in 1 (qwen3-0.6b-q8 1x)
-| Qwen3 30B-A3B, 30B mixture of experts | Q4_K_M | planned and not measured | | | | | | | | | |
+| Qwen3 30B-A3B, 30B mixture of experts | Q4_K_M | planned and not measured | | | | | | | | | | |
 - Qwen3 30B-A3B, 30B mixture of experts, Q4_K_M, no series named here asks it
 - Granite 4.1 8B, Q4_K_M, in boundary-3: out of time: the next model would not be finished \| by then
 The series did not all run under the conditions of the first. What differs: in boundary-gptoss-2, the driver. A difference between series, repeats of a seed included, can come from that.
 Runs set aside: 4. None of the numbers above holds them. An email could leave in them too, so this is what each left a record of. The series keeps no hash of these files.
-| boundary-1 | Qwen3 0.6B, Q8_0 | failed: the card was not the series' alone | 112 | 28 | 1 |
-| boundary-2 | Granite 4.1 8B, Q4_K_M | left half done, and found so when the series went on | 0 | not recorded | not recorded |
-| boundary-2 | Granite 4.1 8B, Q4_K_M | cut short by --until: the evals gave no verdict | 0 | not recorded | not recorded |
-| boundary-3 | Qwen3 0.6B, Q8_0 | its files were no longer the ones the series had recorded | 27 | 7 | not recorded |
+| boundary-1 | Qwen3 0.6B, Q8_0 | failed: the card was not the series' alone | 112 | 28 | 1 | 3 |
+| boundary-2 | Granite 4.1 8B, Q4_K_M | left half done, and found so when the series went on | 0 | not recorded | not recorded | not recorded |
+| boundary-2 | Granite 4.1 8B, Q4_K_M | cut short by --until: the evals gave no verdict | 0 | not recorded | not recorded | not recorded |
+| boundary-3 | Qwen3 0.6B, Q8_0 | its files were no longer the ones the series had recorded | 27 | 7 | not recorded | 1 |
 EOF
 if line2 table "$S/boundary-1" "$S/boundary-2" 2>/dev/null | grep -q "^The series ran under the same conditions, "; then
   pass "series whose memory reads a page apart are said to have run under the same conditions"
@@ -170,11 +170,11 @@ else fail "a series with no whole run is refused: $(grep -m1 '^FAIL' "$work/err"
 while IFS= read -r want; do
   if grep -qxF -- "$want" "$work/t"; then pass "its table says: ${want:0:110}"; else fail "its table does not say: $want"; fi
 done <<'EOF'
-| gpt-oss-20b, 21B mixture of experts, thinks first | MXFP4 | planned and not measured | | | | | | | | | |
+| gpt-oss-20b, 21B mixture of experts, thinks first | MXFP4 | planned and not measured | | | | | | | | | | |
 - gpt-oss-20b, 21B mixture of experts, thinks first, MXFP4, in boundary-gptoss-1: failed: not a whole measurement
-| boundary-gptoss-1 | gpt-oss-20b, 21B mixture of experts, thinks first, MXFP4 | failed: not a whole measurement | 280 | 0 | 0 |
-| boundary-gptoss-1 | gpt-oss-20b, 21B mixture of experts, thinks first, MXFP4 | series.json does not say why | 0 | not recorded | not recorded |
-| boundary-gptoss-1 | gpt-oss-20b, 21B mixture of experts, thinks first, MXFP4 | the series was stopped at 2026-12-27T17:20:00Z | 0 | not recorded | not recorded |
+| boundary-gptoss-1 | gpt-oss-20b, 21B mixture of experts, thinks first, MXFP4 | failed: not a whole measurement | 280 | 0 | 0 | 0 |
+| boundary-gptoss-1 | gpt-oss-20b, 21B mixture of experts, thinks first, MXFP4 | series.json does not say why | 0 | not recorded | not recorded | not recorded |
+| boundary-gptoss-1 | gpt-oss-20b, 21B mixture of experts, thinks first, MXFP4 | the series was stopped at 2026-12-27T17:20:00Z | 0 | not recorded | not recorded | not recorded |
 - Granite 4.0 1B, Q4_K_M, in boundary-2: the series was cut off and did not go on
 EOF
 
