@@ -23,3 +23,4 @@
 "mac/run_series.py"	"    if answer[\"thinking_in_the_answer\"]:"	"    if False:"	"thinking left in the answer is not told from no thinking"
 "mac/run_series.py"	"    return None if r.returncode == 0 else (r.stdout + r.stderr).strip()[-300:]\n\n\ndef settings_run"	"    return None\n\n\ndef settings_run"	"a server log silent on thinking is found only after the series"
 "mac/run_series.py"	"    return os.path.dirname(plan.get(\"rule\", \"\")) == \"mac-questions\""	"    return False"	"nobody asks whether the model thinks"
+"workstation/run_series.py"	"os.path.join(ROOT, plan.get(\"rule\", os.path.join(\"metal-cuda\", \"rule.json\")))"	"os.path.join(ROOT, \"metal-cuda\", \"rule.json\")"	"a trial is measured by the series' rule, not its own"
