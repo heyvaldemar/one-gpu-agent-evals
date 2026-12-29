@@ -47,3 +47,12 @@ qwen3-30b-a3b https://huggingface.co/Qwen/Qwen3-30B-A3B-GGUF/resolve/e4d4bafdfb9
 gpt-oss-20b https://huggingface.co/ggml-org/gpt-oss-20b-GGUF/resolve/41e8a94d15d62070b36cf4553a0250717ecf46b8/gpt-oss-20b-MXFP4.gguf 27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901 Apache-2.0 unpinned
 gpt-oss-120b https://huggingface.co/ggml-org/gpt-oss-120b-GGUF/resolve/f59990363fbbb67f01bce03e5e7bf0929e3e320b/gpt-oss-120b-MXFP4.gguf 582bd40f6886200101f4c4ed9f25f3fe80cc14c86e9e2b37746cd8904a0c622d Apache-2.0 unpinned
 nomic-embed-text-v1.5 https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/0188c9bf409793f810680a5a431e7b899c46104c/nomic-embed-text-v1.5.Q8_0.gguf 3e24342164b3d94991ba9692fdc0dd08e3fd7362e0aacc396a9a5c54a544c3b7 Apache-2.0 sha256:60c76aeaa12aed743a27a147a81f0f1b270496e49471fafbc1f3b1b022d65570
+
+# This repository's own, for the Mac alone (ADR 10): two versions of IBM's
+# Granite at two sizes, each its publisher's own Q4_K_M, as granite-4.1-8b
+# above is. granite-4.2-3b is of neither side: the trial before them runs it,
+# since it has the newer version's chat template and format of tool calls.
+granite-4.1-30b https://huggingface.co/ibm-granite/granite-4.1-30b-GGUF/resolve/26a44ffe9923eea39af3ad811b56c9b0071e4347/granite-4.1-30b-Q4_K_M.gguf b33e4376e3581d11236ea53ced6b38399f6e91c0a391488486dc0827972f23f6 Apache-2.0 unpinned
+granite-4.2-8b https://huggingface.co/ibm-granite/granite-4.2-8b-GGUF/resolve/40810e10af3567962da08f06a982d795f4238bd5/granite-4.2-8b-Q4_K_M.gguf 16a9369d0805f80b7377d25d87f937a90c05dc04ad79173a52001e42c9aab311 Apache-2.0 unpinned
+granite-4.2-30b https://huggingface.co/ibm-granite/granite-4.2-30b-GGUF/resolve/b9528693a048ec5dd5a93a5ffd08595e71aa66b7/granite-4.2-30b-Q4_K_M.gguf f299dace85d77ee0e24ca0b6720bd211b1f4cd1f65b9c0a2111e79692e29c9be Apache-2.0 unpinned
+granite-4.2-3b https://huggingface.co/ibm-granite/granite-4.2-3b-GGUF/resolve/c40945d71cd90f249a56985e8155551a9188dc30/granite-4.2-3b-Q4_K_M.gguf e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5 Apache-2.0 unpinned

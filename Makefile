@@ -27,6 +27,8 @@ check: tools
 	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/metal-cuda-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash tests/metal_cuda.sh
 	BOUNDARY="$(BOUNDARY_DIR)" ./tests/mac_questions.sh
 	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/mac-questions-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash tests/mac_questions.sh
+	BOUNDARY="$(BOUNDARY_DIR)" python3 -I tests/versions_parts.py
+	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/versions-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- python3 -I tests/versions_parts.py
 	BOUNDARY="$(BOUNDARY_DIR)" python3 -I tests/long_context_parts.py
 	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/long-context-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- python3 -I tests/long_context_parts.py
 	BOUNDARY="$(BOUNDARY_DIR)" ./tests/long_context_bench.sh

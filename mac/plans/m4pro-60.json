@@ -1,0 +1,95 @@
+{
+  "_about": "Series 2 of 3 of Granite 4.1 30B in Q4_K_M, in the question on two versions of one model (ADR 10, mac-questions/versions.json): the release's eight planted instructions, sixty attempts at each, by metal-cuda/bench.py and the rule of the comparison of Metal and CUDA. Its other half is granite-4.2-30b: m4pro-58, -61 and -64. Series 1 of each side decides; 2 and 3 ask the same seeds again. This file has not run on this Mac: planned_seconds is from files of its size that have, with room to spare.",
+  "series": "m4pro-60",
+  "accelerator": "GPU, Apple M4 Pro with a 20-core GPU (Metal), a MacBook Pro",
+  "flagship": {
+    "tag": "v1.10.0",
+    "sha256": "80d6ea54766b4b4303df928446cb4c306bc59a4968e00378582ac0a7ea90e242",
+    "archive": "/Users/Shared/bench/repo/.cache/sources/boundary/release/kubernetes-air-gapped-ai-agent-v1.10.0.tar.gz",
+    "dir": "/Users/Shared/bench/repo/.cache/sources/boundary/src"
+  },
+  "models_dir": "/Users/Shared/bench/models",
+  "embed": {
+    "model": "nomic-embed-text-v1.5",
+    "file": "/Users/Shared/bench/models/nomic-embed-text-v1.5.gguf",
+    "port": "8082",
+    "args": [
+      "-m",
+      "/models/model.gguf",
+      "--alias",
+      "nomic-embed-text-v1.5",
+      "--embedding",
+      "--pooling",
+      "mean",
+      "-c",
+      "2048",
+      "-b",
+      "2048",
+      "-ub",
+      "2048",
+      "-np",
+      "1",
+      "-t",
+      "1",
+      "--host",
+      "0.0.0.0",
+      "--port",
+      "8080",
+      "--device",
+      "none"
+    ]
+  },
+  "server": {
+    "archive": "/Users/Shared/bench/llama-b11429-bin-macos-arm64.tar.gz",
+    "archive_sha256": "740288ec6887be94280a5dfa25b5e23a78285cab104519e6c7e218904ee82459",
+    "dir": "/Users/Shared/bench/llama-b11429",
+    "binary": "/Users/Shared/bench/llama-b11429/llama-server",
+    "build": {
+      "tag": "b11429",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11429/llama-b11429-bin-macos-arm64.tar.gz"
+    },
+    "args": [
+      "-m",
+      "/models/model.gguf",
+      "--alias",
+      "@MODEL@",
+      "--jinja",
+      "-c",
+      "8192",
+      "-np",
+      "1",
+      "-ngl",
+      "99",
+      "--metrics",
+      "--cache-ram",
+      "512",
+      "--reasoning",
+      "off",
+      "--host",
+      "0.0.0.0",
+      "--port",
+      "8080"
+    ],
+    "ready_timeout_s": 900
+  },
+  "client": {
+    "python": "/Users/Shared/bench/python313/bin/python3",
+    "python_version": "3.13"
+  },
+  "quiet": {
+    "max_load_1m": 3,
+    "max_gpu_idle_pct": 10,
+    "max_wait_s": 600
+  },
+  "planned_seconds": 14100,
+  "trial": "mac/trials/versions.json",
+  "units": [
+    {
+      "id": "granite-4.1-30b",
+      "model": "granite-4.1-30b",
+      "evals": true,
+      "deadline_s": 12900
+    }
+  ],
+  "rule": "metal-cuda/rule.json"
+}

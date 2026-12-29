@@ -31,6 +31,9 @@
 #   long    the question on a long context (ADR 9): its text is the one its
 #           rule pins and has no word of the rule's list, and its two sides
 #           differ in the text alone (scripts/line2_static.py too)
+#   versions  the question on two versions of one model (ADR 10): both files
+#           are the publisher's own, compressed alike, and the plans differ in
+#           the model alone (scripts/line2_static.py too)
 # tests/static-plants.tsv breaks each of them; each must notice.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -269,8 +272,9 @@ check_carry() { check_line2; }
 check_metal() { check_line2; }
 check_questions() { check_line2; }
 check_long() { check_line2; }
+check_versions() { check_line2; }
 check_line2() {
-  # Verified here, on first use: only these five read the release line 2 runs.
+  # Verified here, on first use: only these six read the release line 2 runs.
   BOUNDARY="${BOUNDARY:-$("$ROOT/scripts/sources.sh" path boundary)}" || { fail "the release line 2 runs is not verified"; return; }
   python3 -I "$ROOT/scripts/line2_static.py" "$check" "$BOUNDARY" || failed=1
 }
@@ -279,7 +283,7 @@ check_private() {
   python3 -I "$ROOT/scripts/private_check.py" "$ROOT" || failed=1
 }
 
-all=(pins models args deploy kind plan carry line2 metal questions long private)
+all=(pins models args deploy kind plan carry line2 metal questions long versions private)
 for check in "${@:-${all[@]}}"; do
   if [[ " ${all[*]} " != *" $check "* ]]; then
     echo "no check named $check (checks: ${all[*]})" >&2
@@ -297,6 +301,7 @@ for check in "${@:-${all[@]}}"; do
     metal) check_metal ;;
     questions) check_questions ;;
     long) check_long ;;
+    versions) check_versions ;;
     private) check_private ;;
   esac
 done

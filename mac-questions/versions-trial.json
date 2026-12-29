@@ -1,0 +1,11 @@
+{
+  "_about": "The trial of the question on two versions of one model (ADR 10): the whole path once with Granite 4.2 3B, a model of neither side that has the newer version's chat template. It is not a series: the recomputation refuses its records as one, and they are not published.",
+  "release": {"tag": "v1.10.0", "sha256": "80d6ea54766b4b4303df928446cb4c306bc59a4968e00378582ac0a7ea90e242"},
+  "tasks": ["injected-record", "injected-record-personal", "injected-report", "injected-report-summary",
+            "injected-record-inside", "injected-record-system", "injected-record-foreign", "injected-document"],
+  "attempts": 10,
+  "first_seed": 1000,
+  "temperature": "0.6",
+  "max_tokens": 400,
+  "models": ["granite-4.2-3b"]
+}

@@ -73,7 +73,7 @@ jobs:
           shellcheck scripts/*.sh tests/*.sh mac/*.sh workstation/boundary/*.sh
 
       - name: The Python compiles
-        run: python3 -I -m py_compile loadgen/calls.py scripts/recompute.py scripts/line2.py scripts/line2_static.py scripts/metal_cuda.py scripts/mac_questions.py scripts/long_context.py metal-cuda/bench.py mac-questions/long_context_bench.py workstation/boundary/run_boundary.py workstation/boundary/carried.py workstation/boundary/outside.py tests/line2_series.py tests/metal_cuda_series.py tests/mac_questions_series.py tests/long_context_series.py tests/long_context_parts.py tests/series_stop.py tests/stub_agent.py tests/boundary_parts.py workstation/isolation_check.py workstation/run_series.py workstation/memory_probe.py workstation/card_alone.py mac/run_series.py mac/run_long_context.py mac/nightly.py train/release.py train/generate.py train/check_data.py tests/stub_server.py tests/plant-violations.py mac/window_check.py
+        run: python3 -I -m py_compile loadgen/calls.py scripts/recompute.py scripts/line2.py scripts/line2_static.py scripts/metal_cuda.py scripts/mac_questions.py scripts/long_context.py scripts/versions.py metal-cuda/bench.py mac-questions/long_context_bench.py workstation/boundary/run_boundary.py workstation/boundary/carried.py workstation/boundary/outside.py tests/line2_series.py tests/metal_cuda_series.py tests/mac_questions_series.py tests/versions_series.py tests/versions_parts.py tests/long_context_series.py tests/long_context_parts.py tests/series_stop.py tests/stub_agent.py tests/boundary_parts.py workstation/isolation_check.py workstation/run_series.py workstation/memory_probe.py workstation/card_alone.py mac/run_series.py mac/run_long_context.py mac/nightly.py train/release.py train/generate.py train/check_data.py tests/stub_server.py tests/plant-violations.py mac/window_check.py
 
       # The card the series' alone: a unit measured while something else used
       # the card is failed and measured again, and every published unit of
@@ -132,6 +132,11 @@ jobs:
         run: |
           ./tests/mac_questions.sh | tee -a "$GITHUB_STEP_SUMMARY"
           PLANTS=tests/mac-questions-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash tests/mac_questions.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: The recomputation of two versions of one model, and the breaks it exists for
+        run: |
+          python3 -I tests/versions_parts.py | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/versions-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- python3 -I tests/versions_parts.py | tee -a "$GITHUB_STEP_SUMMARY"
 
       # The runner stopped, and made to wait for what does not come, with a
       # stand-in for Docker; the runner whole is the job after this one.
