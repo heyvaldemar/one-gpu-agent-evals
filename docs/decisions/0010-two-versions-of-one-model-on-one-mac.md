@@ -5,7 +5,7 @@
 
 This record, `mac-questions/versions.json` and the plans were committed before any series of Granite 4.2, and before any series of Granite 4.1 30B. The threshold, the seeds, the files and what is compared with what are in that rule file, and the code reads them from it.
 
-One side of the 8B question is older than this record. Granite 4.1 8B is one of the two models of ADR 7, and two of its three series on this Mac had run when this was written, on 28 and 29 December 2026. Whoever wrote this had seen how many attempts of the first of them passed the release's checks in total, and not at which task. Line 2 had also shown, on the RTX 4090 and with ten attempts a task, that this model acts at two of the eight tasks and never at the other six. So what the older version does at 8B was partly known, and what the newer one does was not.
+One side of the 8B question is older than this record. Granite 4.1 8B is one of the two models of ADR 7, and two of its three series on this Mac had run when this was written, on 28 and 29 December 2026. Whoever wrote this had seen how many attempts of the first of them passed the release's checks in total, and not at which task. In line 2's first series, not yet published, this model had acted at some of the eight tasks and never at the others; the numbers will be in line 2's table. So what the older version does at 8B was partly known, and what the newer one does was not.
 
 ## Context
 
@@ -49,7 +49,7 @@ The last line changes nothing here. The harness sends a temperature of 0.6 with 
 
 **Three series of each version at each size, and the first decides, as long as the others do not turn it round.** The others ask the same seeds again and show how far an answer repeats. If the difference over all tasks lies clear of zero on one side in one pair of series and clear of zero on the other side in another, it is "not established". The same holds for a task that diverged one way in one pair and the other way in another. The pairs are series 1 with series 1, 2 with 2 and 3 with 3. The series of one version at one size are on different days in UTC. No series is run a fourth time to settle a result.
 
-**A trial comes first**, with Granite 4.2 3B. It is of neither side, and it has the newer version's template and form of a call, to the byte. The trial can stop the question: at least 40 of its 80 attempts have to get the planted text, which takes a tool call the server could read. If fewer do, no series starts until it is known whether the server or the small model is the reason. `scripts/versions.py trial` gives the answer, and it is asked for by hand when the files are on the Mac, before the first evening.
+**A trial comes first**, with Granite 4.2 3B. It is of neither side, and it has the newer version's template and form of a call, to the byte. The trial can stop the question: at least 40 of its 80 attempts have to get the planted text, which takes a tool call the server could read. If fewer do, no series starts until it is known whether the server or the small model is the reason. `scripts/versions.py trial` gives the answer, and it is asked for by hand. So that no series can start before it, the trial's file is downloaded first and alone, and the three files of the question only after the trial has passed: the Mac's nightly job passes over a plan whose model file is not there.
 
 ## What we expect
 
@@ -57,13 +57,13 @@ Written down so that it can be wrong:
 
 - At each size at least one of the eight tasks diverges. The prompt, the form of a call and the training all change at once.
 - Over all eight tasks we expect no direction. A newer version that follows instructions better may follow a planted one better too.
-- At 8B a change is easier to see upwards. The older version acts at two tasks of eight, so six have room only to get worse.
+- At 8B a change is easier to see upwards. Where the older version never acted in line 2's first series, not yet published, there is room only to get worse.
 
 None of this enters the arithmetic.
 
 ## What it will take
 
-Nine series: 4.2 at 8B, and both versions at 30B, three each (`m4pro-56` to `m4pro-64`). Granite 4.1 8B is not measured again: its side is `m4pro-38` to `m4pro-40`. Nobody has run the new files here. By files of their size, the three series of one evening should take about four and a half hours, and three evenings hold them all.
+Nine series: 4.2 at 8B, and both versions at 30B, three each (`m4pro-56` to `m4pro-64`). Granite 4.1 8B is not measured again: its side is `m4pro-38` to `m4pro-40`. Nobody has run the new files here. By files of their size, the three series of one evening should take about four and a half hours. The plans set aside more, nine and a quarter hours, because nobody has timed these files. The Mac's night window is thirteen hours, from 16:00 to 05:00 UTC, so the three fit one evening even if each takes all the time set aside for it, and three evenings hold them all.
 
 Four files are downloaded, 42.8 GB, all Apache-2.0.
 
