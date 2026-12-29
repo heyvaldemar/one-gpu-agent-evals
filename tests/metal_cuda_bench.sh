@@ -27,6 +27,8 @@
 # test must notice.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# What the trial asks, from its own rule: every attempt of every task.
+trial_attempts="$(python3 -I -c 'import json, sys; r = json.load(open(sys.argv[1])); print(r["attempts"] * len(r["tasks"]))' "$ROOT/metal-cuda/trial.json")"
 BOUNDARY="${BOUNDARY:-$("$ROOT/scripts/sources.sh" path boundary)}"
 IMAGE="$(sed -n 's/^PYTHON_IMAGE=//p' "$ROOT/images.lock")"
 PY="$(command -v python3)"
@@ -228,8 +230,8 @@ for side in mac station; do
   if compgen -G "$out-silent/units/*/evals.jsonl" >/dev/null; then fail "$side: the silent server was measured all the same"
   else pass "$side: the silent server was never measured"; fi
   if (unset RULE; "$side" "$work/$side-trial.json" "$out-trial") >"$work/$side-trial.txt" 2>&1 \
-     && grep -q '^PASS  24 attempts' "$out-trial/units/qwen3-32b-iq4xs/recompute.txt"; then
-    pass "$side: the trial's rule runs whole, three attempts a task"
+     && grep -q "^PASS  $trial_attempts attempts" "$out-trial/units/qwen3-32b-iq4xs/recompute.txt"; then
+    pass "$side: the trial's rule runs whole, $trial_attempts attempts by metal-cuda/trial.json"
   else fail "$side: the trial's rule does not run: $(tail -2 "$work/$side-trial.txt" | tr '\n' ' ')"; fi
   refused broken "a model server that refuses every chat" "the evals did not finish"
   refused clock "a chat template that writes the date" "the evals' records are not whole"
