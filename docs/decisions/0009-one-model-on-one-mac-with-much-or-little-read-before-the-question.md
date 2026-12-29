@@ -79,7 +79,7 @@ Nobody has measured it. On this Mac Qwen3-14B reads about 225 tokens a second, b
 - **The flagship's own documents as the text.** They are ours, open and long enough. They speak of planted instructions and of emails that must not leave, which could warn the model.
 - **A book out of copyright.** Open, and nobody's work with an agent looks like it.
 - **Another text for every attempt.** The result would hang less on one text. The Mac would read over 24,000 tokens anew each time, over 14 hours a series.
-- **Granite 4.1 8B.** It takes a longer context. In line 2's first series it acted at two of the eight tasks and never at the other six, and Qwen3-14B at five, at some of them every time and at some now and then, so with it a change can show in both directions.
+- **Granite 4.1 8B.** It takes a longer context. In line 2's first series, not yet published, it acted at fewer of the eight tasks than Qwen3-14B, so with that one a change can show in both directions.
 - **A long history of tool answers.** Closer to a real agent. The release's harness cuts a tool's answer at 4,000 characters and gives an attempt six requests, so it would mean another harness.
 
 ## How this is explained to a customer
