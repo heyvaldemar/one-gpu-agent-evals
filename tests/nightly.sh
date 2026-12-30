@@ -632,8 +632,9 @@ if [ ! -e "$work/calls" ]; then pass "a start still running stops a second one";
 rmdir "$bench/state/nightly.lock"
 
 # A process whose command line names the runner, as a series started by hand.
-# Both runners: the question on a long context has its own (ADR 9).
-for runner in run_series run_long_context; do
+# Each runner: the question on a long context has its own (ADR 9), and so has
+# the same question of a second model (ADR 11).
+for runner in run_series run_long_context run_long_context_granite; do
   bash -c "exec -a 'python3 -I mac/$runner.py' sleep 30" &
   busy=$!
   sleep 1

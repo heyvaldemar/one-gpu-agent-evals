@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""line2_static.py carry|line2|metal|questions|long|versions BOUNDARY - line 2 held to the release it runs.
+"""line2_static.py carry|line2|metal|questions|long|second|versions BOUNDARY - line 2 held to the release it runs.
 
 BOUNDARY is the unpacked release sources.lock names `boundary`. Called by
-scripts/validate.sh, which prints nothing of its own for these six:
+scripts/validate.sh, which prints nothing of its own for these seven:
   carry  carry.lock names every image, tool, chart and file the release would
          fetch, by the release's own pins, and no other, but for the two
          tools it expects of its host
@@ -20,6 +20,9 @@ scripts/validate.sh, which prints nothing of its own for these six:
          but for what the decision changes, its text is the one the rule pins
          and holds to the rule's list, and its plans differ in the text before
          the question and in nothing else
+  second  the same question of a second model (ADR 11): its rule is ADR 9's but
+         for the fields the decision names, and its trial and its plans are ADR
+         9's, one for one, but for the model, the rule and the runner
   versions  the question on two versions of one model (ADR 10): both files of
          a size are the publisher's own, compressed alike, the plans are the
          comparison's but for the model, and the trial's model is of neither side
@@ -33,6 +36,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOST_TOOLS = ("l2-docker-buildx-", "l2-jq-")
 LONG = "mac-questions/long-context.json"
+SECOND = "mac-questions/long-context-granite.json"
 with open(os.path.join(ROOT, "mac-questions", "versions.json"), encoding="utf-8") as f:
     VERSIONS = json.load(f)
 check, REL = sys.argv[1:]
@@ -301,8 +305,8 @@ def questions():
                 if p.get("trial") != ("mac/trials/mac-questions.json" if q["rule"] != "metal-cuda/rule.json" else "mac/trials/metal-cuda.json"):
                     bad.append("%s does not name the trial of its rule" % f)
     for key, its in plans.items():
-        if key[0] == LONG:
-            continue  # the `long` check holds these
+        if key[0] in (LONG, SECOND):
+            continue  # the `long` and `second` checks hold these
         if key in {(VERSIONS["rule"], size[s], VERSIONS["reasoning"]) for size in VERSIONS["sizes"].values() for s in ("first", "second")}:
             continue  # and `versions` these
         if key not in ours and any("rule" in p for _, p in its):
@@ -394,6 +398,59 @@ def long():
         a["entries"], b["entries"], rule["series"], model)
 
 
+
+def second():
+    rule, theirs = json.loads(text(ROOT, SECOND)), json.loads(text(ROOT, LONG))
+    decision = text(ROOT, "docs", "decisions", "0011-the-same-long-text-asked-of-a-second-model.md")
+    a, b = rule["first"], rule["second"]
+
+    def held(r):
+        """The rule without what the decision lets differ."""
+        return dict({k: v for k, v in r.items() if k not in ("_about", "models", "template_sha256", "publisher_context")},
+                    first={k: v for k, v in r["first"].items() if "tokens" not in k}, second={k: v for k, v in r["second"].items() if "tokens" not in k},
+                    text={k: v for k, v in r["text"].items() if k != "tokens"}, trial={k: v for k, v in r["trial"].items() if k != "models"})
+    bad.extend("the rule's %s is not ADR 9's" % k for k in sorted(set(held(rule)) | set(held(theirs))) if held(rule).get(k) != held(theirs).get(k))
+    if a["most_tokens"] + 8192 > rule["server_context"]:
+        bad.append("the release's own context on top of the longest text allowed does not fit the server's")
+    if rule["text"]["tokens"] != a["least_tokens"]:
+        bad.append("the trial's threshold is not taken from the least the long side may have")
+    n = "{:,}".format
+    for said_there in ("between %s and %s tokens" % (n(a["least_tokens"]), n(a["most_tokens"])), "between %s and %s." % (n(b["least_tokens"]), n(b["most_tokens"])),
+                       "fewer than %s tokens anew" % n(round(rule["trial"]["most_computed_anew_share_of_text"] * rule["text"]["tokens"])),
+                       "%s tokens of context" % n(rule["publisher_context"]), "`%s`" % rule["template_sha256"][:12], "threshold of %d points" % rule["margin_points"]):
+        if said_there not in decision:
+            bad.append("the decision does not say what the rule does: %s" % said_there)
+    model, = rule["models"]
+    small, = rule["trial"]["models"]
+    if {model, small} & set(theirs["models"] + theirs["trial"]["models"]) or model == small or rule["template_sha256"] != VERSIONS["first"]["template_sha256"]:
+        bad.append("the model or the trial's is one of ADR 9's, or the template is not the one ADR 10 read from the model's file")
+    lock = {r[0] for r in rows(ROOT, "models.lock")}
+    bad.extend("models.lock does not name %s" % m for m in (model, small) if m not in lock)
+
+    def renamed(p, model, **new):
+        """A plan of ADR 9's as this question has it."""
+        units = [dict(u, id="%s-%s" % (model, u["side"]), model=model) for u in p["units"]]
+        return {k: v for k, v in dict(p, units=units, runner="mac/run_long_context_granite.py", **new).items() if k != "_about"}
+    where = os.path.join(ROOT, "mac", "plans")
+    plans = [json.loads(text(where, f)) for f in sorted(os.listdir(where), key=lambda f: [int(n) for n in re.findall(r"\d+", f)])]
+    ours, its = ([p for p in plans if p.get("rule") == r] for r in (SECOND, LONG))
+    if len(ours) != 2 * rule["series"] or len(its) != len(ours):
+        bad.append("there are not %d plans on the Mac for each side" % rule["series"])
+    for p, q in zip(ours, its):
+        if not os.path.isfile(os.path.join(where, p["series"] + ".json")) or {k: v for k, v in p.items() if k != "_about"} != renamed(
+                q, model, series=p["series"], rule=SECOND, trial="mac/trials/long-context-granite.json"):
+            bad.append("%s differs from ADR 9's %s in more than its model, its rule, its trial and its runner" % (p["series"], q["series"]))
+    if len({p["series"] for p in ours}) != len(ours):
+        bad.append("two plans of this question have one name")
+    trial, q = json.loads(text(ROOT, "mac-questions", "long-context-granite-trial.json")), json.loads(text(ROOT, "mac-questions", "long-context-trial.json"))
+    if {k: v for k, v in trial.items() if k != "_about"} != {k: v for k, v in dict(q, models=[small]).items() if k != "_about"}:
+        bad.append("the trial's rule differs from the trial's of ADR 9 in more than its model")
+    p, q = json.loads(text(ROOT, "mac", "trials", "long-context-granite.json")), json.loads(text(ROOT, "mac", "trials", "long-context.json"))
+    if {k: v for k, v in p.items() if k != "_about"} != renamed(q, small, series="long-context-granite-trial", rule="mac-questions/long-context-granite-trial.json"):
+        bad.append("mac/trials/long-context-granite.json differs from ADR 9's trial in more than its model, its rule and its runner")
+    return "ADR 9's question of %s, by its rule and its plans but for what the decision names, a trial with %s before them" % (model, small)
+
+
 def versions():
     rule, base = VERSIONS, json.loads(text(ROOT, "metal-cuda", "rule.json"))
     decision = text(ROOT, "docs", "decisions", "0010-two-versions-of-one-model-on-one-mac.md")
@@ -427,7 +484,7 @@ def versions():
         if any(u.get("evals") for u in p["units"]):
             if like is None and "rule" not in p:
                 like = rest(p, *own)
-            if p["units"][0]["model"] in named:
+            if p["units"][0]["model"] in named and p.get("rule") != SECOND:
                 plans.setdefault(p["units"][0]["model"], []).append((f, p))
     args = like["server"]["args"]
     if args[args.index("--reasoning") + 1] != rule["reasoning"]:
@@ -461,7 +518,7 @@ def versions():
         rule["first"]["name"], rule["second"]["name"], " and ".join(s["name"] for s in rule["sizes"].values()), rule["series"])
 
 
-said = {"carry": carry, "line2": line2, "metal": metal, "questions": questions, "long": long, "versions": versions}[check]()
+said = {"carry": carry, "line2": line2, "metal": metal, "questions": questions, "long": long, "second": second, "versions": versions}[check]()
 for b in bad:
     print("FAIL  %s: %s" % (check, b))
 if not bad:

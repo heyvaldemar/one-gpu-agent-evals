@@ -119,7 +119,7 @@ import time
 NAME = re.compile(r"^m4pro-([0-9]+)\.json$")
 DATE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 UNIT = re.compile(r"[a-z0-9][a-z0-9.-]{0,63}")
-RUNNERS = ("mac/run_series.py", "mac/run_long_context.py")
+RUNNERS = ("mac/run_series.py", "mac/run_long_context.py", "mac/run_long_context_granite.py")
 
 
 def queue_first(plans, name):

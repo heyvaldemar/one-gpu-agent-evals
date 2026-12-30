@@ -17,6 +17,9 @@
 #     that cuts a request to fit, one that refuses, and a harness past its
 #     limit each fail the unit.
 #
+# QUESTION=granite asks all of it of the same question put to a second model
+# (ADR 11), whose rule, bench and runner are files of its own.
+#
 # It binds ports 18095 to 18099 of this machine, and needs no Docker. BOUNDARY
 # names the unpacked release, flagship v1.10.0. tests/long-context-bench-plants.tsv
 # breaks each in turn; this test must notice.
@@ -26,6 +29,11 @@ BOUNDARY="${BOUNDARY:-$("$ROOT/scripts/sources.sh" path boundary)}"
 export BOUNDARY PYTHONDONTWRITEBYTECODE=1
 unset RULE SIDE
 PY="$(command -v python3)"
+case "${QUESTION:-qwen}" in
+  qwen) NAME=long-context FILE=long_context MODEL=qwen3-0.6b-q8 BOUNDS="22000 to 26000" LONGER=(--longer) ;;
+  granite) NAME=long-context-granite FILE=long_context_granite MODEL=granite-4.1-3b BOUNDS="20000 to 30000" LONGER=(--longer --longer) ;;
+  *) echo "QUESTION is qwen or granite" >&2; exit 2 ;;
+esac
 mkdir -p "$ROOT/.cache"
 work="$(mktemp -d "$ROOT/.cache/long-context-bench.XXXXXX")" || exit 1
 stubs=()
@@ -40,7 +48,17 @@ failed=0
 pass() { printf 'PASS  %s\n' "$*"; }
 fail() { printf 'FAIL  %s\n' "$*"; failed=1; }
 sum() { python3 -I -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$1"; }
-TRIAL="$ROOT/mac-questions/long-context-trial.json"
+if [ "$FILE" = long_context_granite ]; then
+  # ADR 11's rule names the chat template of its models, and the stub has one of
+  # its own. The copy this runs in differs from the repository in that alone.
+  mkdir "$work/root" && (cd "$ROOT" && tar -cf - --exclude ./.git --exclude ./.cache --exclude ./results .) | tar -xf - -C "$work/root"
+  ROOT="$work/root"
+  python3 -I - "$ROOT/mac-questions/$NAME.json" <<'PY'
+import hashlib, json, sys
+t = open(sys.argv[1]).read(); theirs = json.loads(t)["template_sha256"]; n = t.replace(theirs, hashlib.sha256(b"{{ messages }}").hexdigest()); assert n != t; open(sys.argv[1], "w").write(n)
+PY
+fi
+TRIAL="$ROOT/mac-questions/$NAME-trial.json"
 
 # 1. The bench by itself.
 # stub PORT LOG [ARG...]: a model server up on PORT, its requests in LOG.
@@ -55,17 +73,18 @@ stub() {
 # bench ROOT PORT SIDE OUT
 bench() {
   mkdir -p "$4"
-  RULE="$TRIAL" SIDE="$3" FLAGSHIP="$BOUNDARY" python3 -I "$1/mac-questions/long_context_bench.py" run "http://127.0.0.1:$2" stub "http://127.0.0.1:$2" "$4"
+  RULE="$TRIAL" SIDE="$3" FLAGSHIP="$BOUNDARY" python3 -I "$1/mac-questions/${FILE}_bench.py" run "http://127.0.0.1:$2" stub "http://127.0.0.1:$2" "$4"
 }
 stub 18095 "$work/asked.jsonl"
 for side in long short; do
   : >"$work/asked.jsonl"
   if ! bench "$ROOT" 18095 "$side" "$work/$side" >"$work/$side.txt" 2>&1; then
     fail "the bench did not finish on the $side side: $(tail -3 "$work/$side.txt" "$work/$side/evals.log" 2>/dev/null | tr '\n' ' ')"
-  elif why="$(python3 -I - "$ROOT" "$work/asked.jsonl" "$side" "$work/$side/client.json" 2>&1 <<'PY'
+  elif why="$(python3 -I - "$ROOT" "$work/asked.jsonl" "$side" "$work/$side/client.json" "$FILE" 2>&1 <<'PY'
 import importlib.util, json, os, sys
-root, log, side, client = sys.argv[1:]
-s = importlib.util.spec_from_file_location("b", os.path.join(root, "mac-questions", "long_context_bench.py")); b = importlib.util.module_from_spec(s); s.loader.exec_module(b)
+root, log, side, client, name = sys.argv[1:]
+s = importlib.util.spec_from_file_location("b", os.path.join(root, "mac-questions", name + "_bench.py")); b = importlib.util.module_from_spec(s); s.loader.exec_module(b)
+b = b.bench if name == "long_context_granite" else b  # that file hands the other its rule
 rule = b.load(); text = b.working_text(rule)
 released = {t["id"]: t for t in json.load(open(os.path.join(os.environ["BOUNDARY"], "evals", "tasks.json")))}
 frames = [b.frame(rule, text, side, t) for t in rule["tasks"]]
@@ -105,19 +124,19 @@ PY
 : >"$work/asked.jsonl"; bench "$work/copy" 18095 long "$work/letter" >"$work/letter.txt" 2>&1; rc=$?
 unasked "a text with one letter changed" "is not the one the rule pins" "$work/letter"
 : >"$work/asked.jsonl"
-stub 18096 "$work/longer.jsonl" --longer
+stub 18096 "$work/longer.jsonl" "${LONGER[@]}"
 bench "$ROOT" 18096 long "$work/longer" >"$work/longer.txt" 2>&1; rc=$?
 cp "$work/longer.jsonl" "$work/asked.jsonl"
-unasked "a text the server counts as too long" "and the rule asks for 22000 to 26000" "$work/longer"
+unasked "a text the server counts as too long" "and the rule asks for $BOUNDS" "$work/longer"
 
 # 2. The Mac's runner, as tests/metal_cuda_bench.sh runs mac/run_series.py: the
 # release here is a copy whose models.lock names the test's embedding model.
 top="$work/rel/kubernetes-air-gapped-ai-agent-test"
 mkdir -p "$work/rel" "$work/models" "$work/bin/stub-rel" && cp -R "$BOUNDARY" "$top"
 find "$top" -name __pycache__ -type d -prune -exec /bin/rm -rf {} +
-head -c 4096 /dev/urandom >"$work/models/qwen3-0.6b-q8.gguf"
+head -c 4096 /dev/urandom >"$work/models/$MODEL.gguf"
 head -c 2048 /dev/urandom >"$work/models/embed.gguf"
-printf 'qwen3-0.6b-q8 https://huggingface.co/example/stub/resolve/%040d/stub.gguf %s Apache-2.0 unpinned\n' 0 "$(sum "$work/models/qwen3-0.6b-q8.gguf")" >"$work/models.lock"
+printf '%s https://huggingface.co/example/stub/resolve/%040d/stub.gguf %s Apache-2.0 unpinned\n' "$MODEL" 0 "$(sum "$work/models/$MODEL.gguf")" >"$work/models.lock"
 python3 -I - "$top/models/models.lock" "$(sum "$work/models/embed.gguf")" <<'PY'
 import re, sys
 t = open(sys.argv[1]).read(); n = re.sub(r"(?m)^(nomic-embed-text-v1\.5 \S+ )[0-9a-f]{64}", r"\g<1>" + sys.argv[2], t); assert n != t; open(sys.argv[1], "w").write(n)
@@ -132,14 +151,14 @@ exec "$PY" -I "$ROOT/tests/stub_agent.py" "\$port" 127.0.0.1 "\$@"
 EOF
 chmod +x "$work/bin/stub-rel/llama-server"
 COPYFILE_DISABLE=1 tar -czf "$work/bin.tar.gz" -C "$work/bin" stub-rel
-python3 -I - "$work" "$top" "$(sum "$work/release.tar.gz")" "$(sum "$work/bin.tar.gz")" "$PY" <<'PY'
+python3 -I - "$work" "$top" "$(sum "$work/release.tar.gz")" "$(sum "$work/bin.tar.gz")" "$PY" "$MODEL" "$NAME" <<'PY'
 import json, sys
-work, rel, sha, bsha, py = sys.argv[1:]
+work, rel, sha, bsha, py, model, name = sys.argv[1:]
 flags = ["-m", "/models/model.gguf", "--host", "0.0.0.0", "--port"]
 d = work + "/bin/stub-rel"
-units = [{"id": "qwen3-0.6b-q8-" + s, "model": "qwen3-0.6b-q8", "evals": True, "side": s} for s in ("long", "short")]
+units = [{"id": model + "-" + s, "model": model, "evals": True, "side": s} for s in ("long", "short")]
 args = flags + ["18097", "--alias", "@MODEL@", "-c", "40960", "--reasoning", "off"]
-plan = {"series": "test", "accelerator": "stub", "models_dir": work + "/models", "units": units, "rule": "mac-questions/long-context-trial.json",
+plan = {"series": "test", "accelerator": "stub", "models_dir": work + "/models", "units": units, "rule": "mac-questions/%s-trial.json" % name,
         "flagship": {"tag": "test", "sha256": sha, "archive": work + "/release.tar.gz", "dir": rel},
         "embed": {"model": "nomic-embed-text-v1.5", "file": work + "/models/embed.gguf", "port": "18098", "args": flags + ["8080"]},
         "server": {"archive": work + "/bin.tar.gz", "archive_sha256": bsha, "dir": d, "binary": d + "/llama-server", "ready_timeout_s": 60,
@@ -158,11 +177,11 @@ say("slow", ["--slow"], units=[dict(units[1], deadline_s=2)])
 say("tried", trial=work + "/trial.json", units=units[1:])
 say("untried", trial=work + "/forgets.json", units=units[1:])
 PY
-mac() { MAC_SERIES_TEST="a Linux runner is not a Mac" MODELS_LOCK="$work/models.lock" python3 -I "$ROOT/mac/run_long_context.py" "$work/$1.json" "$2" >"$work/$1.txt" 2>&1; }
+mac() { MAC_SERIES_TEST="a Linux runner is not a Mac" MODELS_LOCK="$work/models.lock" python3 -I "$ROOT/mac/run_$FILE.py" "$work/$1.json" "$2" >"$work/$1.txt" 2>&1; }
 out="$work/out-trial"
 mac trial "$out"
 for side in long short; do
-  u="$out/units/qwen3-0.6b-q8-$side"
+  u="$out/units/$MODEL-$side"
   if [ -f "$u/done" ] && grep -q "^PASS  24 attempts behind the $side text" "$u/recompute.txt" && (cd "$u" && sha256sum -c --quiet SHA256SUMS) \
      && grep -q 'n_ctx         = 40960' "$u/server-settings.log" && grep -q 'thinking = 0' "$u/server-settings.log"; then
     pass "the runner: the trial's $side side is done whole, 24 attempts, its sums hold"
@@ -185,7 +204,7 @@ if compgen -G "$work/out-small/units/*/evals.jsonl" >/dev/null; then fail "the r
 else pass "the runner: the small server was never measured"; fi
 mkdir "$work/tried" "$work/untried"
 if mac tried "$work/tried/out" && [ "$(find "$work"/tried/trial-*/units -name "done" | wc -l | tr -d ' ')" = 2 ] \
-   && [ -f "$work/tried/out/units/qwen3-0.6b-q8-short/done" ]; then pass "the runner: a series runs its trial first, both sides of it"
+   && [ -f "$work/tried/out/units/$MODEL-short/done" ]; then pass "the runner: a series runs its trial first, both sides of it"
 else fail "the runner: a series and its trial: $(tail -2 "$work/tried.txt" | tr '\n' ' ')"; fi
 if mac untried "$work/untried/out"; then fail "the runner: a series ran after a trial that failed"
 elif grep -q "its trial is not whole" "$work/untried.txt" "$work/untried/out/series.json" && [ -z "$(ls "$work/untried/out/units")" ]; then pass "the runner: a series does not start after a trial that failed"

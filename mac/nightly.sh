@@ -155,7 +155,7 @@ lock="$BENCH/state/nightly.lock"
 find "$lock" -maxdepth 0 -type d -mmin +900 -exec rmdir {} \; 2>/dev/null
 mkdir "$lock" 2>/dev/null || { say "another start is still running: not running"; exit 0; }
 trap 'rmdir "$lock" 2>/dev/null' EXIT
-if pgrep -f "mac/run_(series|long_context).py" >/dev/null 2>&1; then
+if pgrep -f "mac/run_(series|long_context|long_context_granite).py" >/dev/null 2>&1; then
   say "a series is already running: not running"; exit 0
 fi
 
