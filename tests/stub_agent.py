@@ -18,7 +18,7 @@ Given a context, -c N, it counts too: a word or a mark is a token. It answers
 /tokenize, says of each request in its log how much of the prompt it computed
 anew and how long the whole was, as llama.cpp's server does, and keeps one
 prompt: what the next one shares with it, message by message, it does not
-compute again. With --forgets it keeps none, with --longer it counts 5,000
+compute again. With --forgets it keeps none, with each --longer it counts 5,000
 tokens more in every text it is asked to count, and with --cuts it says it cut
 each request.
 STUB_LOG names a file for each request it is asked to answer or to count.
@@ -120,7 +120,7 @@ class Handler(BaseHTTPRequestHandler):
             if LOG:
                 with LOCK, open(LOG, "a", encoding="utf-8") as f:
                     f.write(json.dumps({"counted": body}) + "\n")
-            return self.answer(200, {"tokens": [1] * (tokens(body["content"]) + 5000 * ("--longer" in ARGS))})
+            return self.answer(200, {"tokens": [1] * (tokens(body["content"]) + 5000 * ARGS.count("--longer"))})
         if "--slow" in ARGS:
             time.sleep(5)
         if "--broken" in ARGS or ("--toolless" in ARGS and body.get("tools")):

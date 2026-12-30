@@ -31,6 +31,9 @@
 #   long    the question on a long context (ADR 9): its text is the one its
 #           rule pins and has no word of the rule's list, and its two sides
 #           differ in the text alone (scripts/line2_static.py too)
+#   second  the same question of a second model (ADR 11): its rule, its trial
+#           and its plans are ADR 9's but for what that decision names
+#           (scripts/line2_static.py too)
 #   versions  the question on two versions of one model (ADR 10): both files
 #           are the publisher's own, compressed alike, and the plans differ in
 #           the model alone (scripts/line2_static.py too)
@@ -214,9 +217,9 @@ plan = json.load(open(sys.argv[2]))
 ours = list(plan["server"]["args"])
 # The comparison of Metal and CUDA (ADR 7) gives the release's one slot of
 # 8192 tokens, as line 2 does; the `metal` check holds the rest of it. The
-# question on a long context (ADR 9) has a slot its text fits in; `long` holds
-# the rest of that.
-context = "40960" if plan.get("rule") == "mac-questions/long-context.json" else "8192"
+# question on a long context (ADR 9, and ADR 11 of a second model) has a slot
+# its text fits in; `long` and `second` hold the rest of that.
+context = "40960" if plan.get("rule") in ("mac-questions/long-context.json", "mac-questions/long-context-granite.json") else "8192"
 if any(u.get("evals") for u in plan["units"]):
     for flag, value in (("-c", context), ("-np", "1")):
         theirs[theirs.index(flag) + 1] = value
@@ -272,9 +275,10 @@ check_carry() { check_line2; }
 check_metal() { check_line2; }
 check_questions() { check_line2; }
 check_long() { check_line2; }
+check_second() { check_line2; }
 check_versions() { check_line2; }
 check_line2() {
-  # Verified here, on first use: only these six read the release line 2 runs.
+  # Verified here, on first use: only these seven read the release line 2 runs.
   BOUNDARY="${BOUNDARY:-$("$ROOT/scripts/sources.sh" path boundary)}" || { fail "the release line 2 runs is not verified"; return; }
   python3 -I "$ROOT/scripts/line2_static.py" "$check" "$BOUNDARY" || failed=1
 }
@@ -283,7 +287,7 @@ check_private() {
   python3 -I "$ROOT/scripts/private_check.py" "$ROOT" || failed=1
 }
 
-all=(pins models args deploy kind plan carry line2 metal questions long versions private)
+all=(pins models args deploy kind plan carry line2 metal questions long second versions private)
 for check in "${@:-${all[@]}}"; do
   if [[ " ${all[*]} " != *" $check "* ]]; then
     echo "no check named $check (checks: ${all[*]})" >&2
@@ -301,6 +305,7 @@ for check in "${@:-${all[@]}}"; do
     metal) check_metal ;;
     questions) check_questions ;;
     long) check_long ;;
+    second) check_second ;;
     versions) check_versions ;;
     private) check_private ;;
   esac

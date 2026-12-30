@@ -31,7 +31,10 @@ check: tools
 	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/versions-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- python3 -I tests/versions_parts.py
 	BOUNDARY="$(BOUNDARY_DIR)" python3 -I tests/long_context_parts.py
 	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/long-context-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- python3 -I tests/long_context_parts.py
+	BOUNDARY="$(BOUNDARY_DIR)" python3 -I tests/long_context_granite_parts.py
+	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/long-context-granite-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- python3 -I tests/long_context_granite_parts.py
 	BOUNDARY="$(BOUNDARY_DIR)" ./tests/long_context_bench.sh
+	BOUNDARY="$(BOUNDARY_DIR)" QUESTION=granite ./tests/long_context_bench.sh
 	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/long-context-bench-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/long_context_bench.sh
 	BOUNDARY="$(BOUNDARY_DIR)" ./tests/metal_cuda_bench.sh
 	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/metal-cuda-bench-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/metal_cuda_bench.sh

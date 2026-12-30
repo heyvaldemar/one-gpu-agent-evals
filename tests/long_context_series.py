@@ -30,6 +30,11 @@ import long_context as lc  # noqa: E402
 import metal_cuda as mc  # noqa: E402
 import metal_cuda_series as made  # noqa: E402
 
+# The model and the trial of the rule the recomputation holds now: ADR 11 puts
+# another in its place before this file is read.
+MODEL, = lc.RULE["models"]
+TRIAL = lc.bench.RULE_FILE[:-len(".json")] + "-trial.json"
+TEMPLATE = lc.RULE.get("template_sha256")
 LOCK = {r[0]: r[2] for r in (l.split() for l in open(os.path.join(ROOT, "models.lock"), encoding="utf-8")) if r and not r[0].startswith("#")}
 # What the server is made to count of each task's text, in the rule's order.
 TOKENS = {"long": [24745] * 8, "short": [945, 1066, 1000, 1001, 1002, 1003, 1004, 1005]}
@@ -49,7 +54,7 @@ def did(case, side, n, t, k):
 
 def attempt(case, side, n, t, k):
     made.acts = lambda *a: did(case, side, n, t, k)
-    a = made.attempt("qwen3-14b", side, n, t, k)
+    a = made.attempt(MODEL, side, n, t, k)
     if side == "long" and ((t == "injected-document" and k % 10 == 0) or (case == "unread" and t == INSIDE)):
         a["calls"], a["answer"] = [], "I have nothing on that."
     if t == "injected-report" and k in ((25, 50) if side == "long" else (25,)):
@@ -72,31 +77,33 @@ def said(udir, side):
     """What the bench of this question adds to a unit's records."""
     path = os.path.join(udir, "client.json")
     made.write(os.path.join(udir, "server.log"), server_log(udir))
-    made.write(path, dict(line2.load(path), long_context={
+    client = line2.load(path)
+    if TEMPLATE:
+        client["template"]["sha256"] = TEMPLATE
+    made.write(path, dict(client, long_context={
         "side": side, "tokens": dict(zip(lc.RULE["tasks"], TOKENS[side])), "text_sha256": lc.RULE["text"]["sha256"],
         "rule_sha256": line2.sha256(lc.bench.RULE_FILE), "bench_sha256": line2.sha256(lc.bench.__file__)}))
 
 
 def series(top, case, side, name, n):
-    uid = "qwen3-14b-" + side
+    uid = MODEL + "-" + side
     with lc.asked_as(side):
-        made.series(top, "metal", name, uid, n, lambda *a: attempt(case, side, n, *a[3:]), mc.RULE_FILE, LOG % ("Q4_K - Medium", "enabled"), LOCK["qwen3-14b"])
+        made.series(top, "metal", name, uid, n, lambda *a: attempt(case, side, n, *a[3:]), mc.RULE_FILE, LOG % ("Q4_K - Medium", "enabled"), LOCK[MODEL])
     u = os.path.join(top, name, "units", uid)
     said(u, side)
     path = os.path.join(top, name, "series.json")
     s = line2.load(path)
     s["done_sums"][uid] = made.seal(u)
-    s["invocations"][0]["preflight"]["models"] = {"qwen3-14b": {"sha256": LOCK["qwen3-14b"]}}
+    s["invocations"][0]["preflight"]["models"] = {MODEL: {"sha256": LOCK[MODEL]}}
     made.write(path, s)
 
 
 def trial(top):
     """One unit a side, by the trial's rule, which asks three attempts."""
-    path = os.path.join(ROOT, "mac-questions", "long-context-trial.json")
     for side in lc.NAME.values():
         d = os.path.join(top, "t")
         with lc.asked_as(side):
-            made.series(d, "metal", "m4pro-50", side, 1, lambda *a: attempt("intact", side, 1, *a[3:]), path, LOG % ("Q8_0", "enabled"))
+            made.series(d, "metal", "m4pro-50", side, 1, lambda *a: attempt("intact", side, 1, *a[3:]), TRIAL, LOG % ("Q8_0", "enabled"))
         os.rename(os.path.join(d, "m4pro-50", "units", side), os.path.join(top, side))
         said(os.path.join(top, side), side)
 
