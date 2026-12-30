@@ -1,0 +1,23 @@
+{
+  "_about": "The rule of docs/decisions/0013, as scripts/files.py reads it: three choices between two files of one publisher on one Mac. The plans run by metal-cuda/rule.json, which has the tasks, the seeds and the limits. Committed before the first series of any of them; a change to it after that is a change of the question.",
+  "rule": "metal-cuda/rule.json",
+  "measured_attempts": [11, 60],
+  "margin_points": 10,
+  "z": 1.959963984540054,
+  "task_alpha": 0.05,
+  "decided_by_series": 1,
+  "series": 3,
+  "reasoning": "off",
+  "template_sha256": "57f1fd00f0013a2be96aa79b857391f27e23df5b5f847072b524c897e24d0361",
+  "files": {
+    "qwen3-4b-q8": {"name": "4B in Q8_0", "weights": "Q8_0"},
+    "qwen3-4b": {"name": "4B in Q4_K_M", "weights": "Q4_K - Medium"},
+    "qwen3-14b": {"name": "14B", "weights": "Q4_K - Medium"},
+    "qwen3-30b-a3b": {"name": "30B-A3B", "weights": "Q4_K - Medium"}
+  },
+  "questions": {
+    "compressed": {"asks": "Qwen3-4B, compressed less or more", "first": "qwen3-4b-q8", "second": "qwen3-4b"},
+    "smaller": {"asks": "Qwen3 in Q4_K_M, the larger model or the smaller", "first": "qwen3-14b", "second": "qwen3-4b"},
+    "experts": {"asks": "Qwen3 in Q4_K_M, a mixture of experts or a dense model", "first": "qwen3-30b-a3b", "second": "qwen3-14b"}
+  }
+}

@@ -18,9 +18,10 @@
 #     over for the next plan, and a next plan left incomplete still reads so;
 #   - a series' planned length is 60 s plus, a unit, (min_seconds + 30) a
 #     level and 120 s, and a series fits when it ends by the window's end;
-#   - outside the windows (every day, Sunday included, starts 06:00 to 09:59
-#     and 11:00 to 14:59 UTC) an hourly start runs nothing, pushes nothing
-#     and writes nothing;
+#   - outside the windows (every day, Sunday included, starts 05:00 to 10:59
+#     and 11:00 to 15:59 UTC) an hourly start runs nothing, pushes nothing
+#     and writes nothing. The tests after that one give the job hours of their
+#     own, 06 to 09 and 11 to 14, with a closed hour between the windows;
 #   - the night window (window 3) is shut with no $BENCH/window3 and with a
 #     file that is not one line "FIRST LAST [DAYS]", which the log of a day
 #     window names; with "16 4" it opens at 16:00, 23:59, 00:00 and 04:59 UTC
@@ -445,7 +446,7 @@ def unit(series, uid, started, top, low=(30.0, 40.0), held=240, done=True):
         open(os.path.join(d, "done"), "w").close()
 # x: first series 100, 103, 101 tokens a second (median 101, spread 3) and
 # 70, 72, 71 calls a minute (median 71, spread 2).
-unit("m4pro-80", "x", "2026-12-14T06:05:30Z", (70.0, 100.0))
+unit("m4pro-80", "x", "2026-12-14T05:05:30Z", (70.0, 100.0))
 unit("m4pro-80", "y", "2026-12-14T06:30:00Z", (20.0, 50.0))
 unit("m4pro-80", "z", "2026-12-14T06:50:00Z", (20.0, 100.0), held=30)
 unit("m4pro-80", "w", "2026-12-14T07:10:00Z", (20.0, 100.0))
@@ -586,8 +587,9 @@ head0="$(git -C "$bench/repo" rev-parse HEAD)"
 # Wednesday.
 # CHARGE is the battery's charge the job reads, 80 unless a test sets it;
 # empty is a Mac with no battery. at_pmset reads it from the pmset stub.
-at() { printf '%s\n' "$1" >"$clockf"; TZ=Asia/Kathmandu BENCH="$bench" PY=python3 SERIES_JOB="$bench/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" NIGHTLY_CHARGE="${CHARGE-80}" bash "$bench/repo/mac/nightly.sh"; }
-at_pmset() { printf '%s\n' "$1" >"$clockf"; TZ=Asia/Kathmandu PATH="$bench/stub/bin:$PATH" BENCH="$bench" PY=python3 SERIES_JOB="$bench/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" bash "$bench/repo/mac/nightly.sh"; }
+hours=(WINDOW_FIRST=6 WINDOW_LAST=9 WINDOW2_LAST=14)
+at() { printf '%s\n' "$1" >"$clockf"; env ${hours[@]+"${hours[@]}"} TZ=Asia/Kathmandu BENCH="$bench" PY=python3 SERIES_JOB="$bench/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" NIGHTLY_CHARGE="${CHARGE-80}" bash "$bench/repo/mac/nightly.sh"; }
+at_pmset() { printf '%s\n' "$1" >"$clockf"; env "${hours[@]}" TZ=Asia/Kathmandu PATH="$bench/stub/bin:$PATH" BENCH="$bench" PY=python3 SERIES_JOB="$bench/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" bash "$bench/repo/mac/nightly.sh"; }
 pushed() { git -C "$work/remote.git" show "${1:-HEAD}:status/nightly.json" 2>/dev/null; }
 calls() { wc -l <"$work/calls" 2>/dev/null | tr -d ' ' || echo 0; }
 lastcalls() { tail -"$1" "$work/calls" 2>/dev/null | tr '\n' ' '; }
@@ -595,9 +597,11 @@ sleeps() { tr '\n' ' ' <"$work/sleeps" 2>/dev/null; }
 field() { python3 -I -c 'import json,sys; print(json.loads(sys.argv[1]).get(sys.argv[2], ""))' "$(pushed "${2:-HEAD}")" "$1" 2>/dev/null; }
 subjects() { git -C "$work/remote.git" log -"$1" --format=%s 2>/dev/null | tr '\n' '|'; }
 
-for t in 2026-12-09T05:59 2026-12-09T10:05 2026-12-16T15:05 2026-12-16T16:05 2026-12-20T05:59 2026-12-20T15:05; do at "$t"; done
+own=("${hours[@]}"); hours=()
+for t in 2026-12-09T04:59 2026-12-16T16:00 2026-12-16T23:05 2026-12-20T04:59 2026-12-20T16:05; do at "$t"; done
+hours=("${own[@]}")
 if [ ! -e "$work/calls" ] && [ -z "$(pushed)" ] && [ ! -e "$bench/logs" ]; then
-  pass "outside 06:00 to 09:59 and 11:00 to 14:59 UTC (before 06:00, from 10:00 to 10:59, after 14:59, on Sunday too) an hourly start runs nothing, pushes nothing, writes nothing"
+  pass "outside 05:00 to 10:59 and 11:00 to 15:59 UTC (before 05:00 and from 16:00, on Sunday too) an hourly start runs nothing, pushes nothing, writes nothing"
 else
   fail "the job ran, pushed or wrote outside its window"
 fi
@@ -826,7 +830,7 @@ python3 -I "$work/advance.py" "$clockf" "\$(( \$(cat "$work/stub-min" 2>/dev/nul
 touch "$b3/results/series/\$1/units/a/done"
 EOF
 chmod +x "$b3/stub/series-job.sh"
-at3() { printf '%s\n' "$1" >"$clockf"; TZ=Asia/Kathmandu BENCH="$b3" PY=python3 SERIES_JOB="$b3/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" NIGHTLY_CHARGE=80 bash "$b3/repo/mac/nightly.sh"; }
+at3() { printf '%s\n' "$1" >"$clockf"; env "${hours[@]}" TZ=Asia/Kathmandu BENCH="$b3" PY=python3 SERIES_JOB="$b3/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" NIGHTLY_CHARGE=80 bash "$b3/repo/mac/nightly.sh"; }
 calls3() { tr '\n' ' ' <"$work/calls3" 2>/dev/null; }
 field3() { python3 -I -c 'import json,sys; print(json.loads(sys.argv[1]).get(sys.argv[2], ""))' "$(git -C "$work/remote3.git" show "${2:-HEAD}:status/nightly.json" 2>/dev/null)" "$1" 2>/dev/null; }
 subjects3() { git -C "$work/remote3.git" log -"$1" --format=%s 2>/dev/null | tr '\n' '|'; }
@@ -981,15 +985,15 @@ when = p.get("StartCalendarInterval", {})
 ok = (p.get("Label") == "local.one-gpu-agent-evals.nightly"
       and p.get("ProgramArguments") == ["/bin/bash", "/Users/Shared/bench/repo/mac/nightly.sh"]
       and isinstance(when, dict) and set(when) == {"Minute"}
-      and (default("WINDOW_DAY"), default("WINDOW_FIRST"), default("WINDOW_LAST")) == ("1234567", "6", "9")
-      and (default("WINDOW2_FIRST"), default("WINDOW2_LAST"), default("MIN_CHARGE")) == ("11", "14", "75")
+      and (default("WINDOW_DAY"), default("WINDOW_FIRST"), default("WINDOW_LAST")) == ("1234567", "5", "10")
+      and (default("WINDOW2_FIRST"), default("WINDOW2_LAST"), default("MIN_CHARGE")) == ("11", "15", "75")
       and default("COOL_MIN") == "5"
       and p.get("RunAtLoad") is False and "ProcessType" not in p and "KeepAlive" not in p
       and all(v.startswith("/Users/Shared/bench/") for k, v in p.items() if k.endswith("Path")))
 sys.exit(0 if ok else 1)
 PY2
 then
-  pass "the LaunchAgent starts the job hourly, the windows are every day 06 to 09 and 11 to 14 UTC with a 75 % floor and a 5-minute pause, at normal priority, not at load"
+  pass "the LaunchAgent starts the job hourly, the windows are every day 05 to 10 and 11 to 15 UTC with a 75 % floor and a 5-minute pause, at normal priority, not at load"
 else
   fail "the LaunchAgent names a local hour, starts at load, keeps the job alive or lowers its priority, or the window, the floor or the pause moved"
 fi

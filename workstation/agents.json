@@ -1,0 +1,35 @@
+{
+  "_about": "The rule of docs/decisions/0012, as scripts/agents.py reads it: how many agents one machine holds within a limit on the wait for one step, and whether a card keeps its pace for an hour. Committed before the first series of either; a change to it after that is a change of the question.",
+  "release": {"tag": "v1.9.0", "sha256": "623da314d0e2c13a29bc85ef60cdf5ab975f542f3342448721e898fc6e29cb4d"},
+  "series": 3,
+  "slots": 8,
+  "tokens_a_slot": 8192,
+  "agents": {
+    "p95_limit_s": 5,
+    "min_seconds": 240,
+    "machines": {
+      "workstation": {
+        "plans": ["agents-1", "agents-2", "agents-3"],
+        "levels": [8, 16, 24, 32, 48, 64, 96],
+        "models": ["qwen3-4b", "qwen3-8b", "qwen3-14b", "granite-4.1-3b", "granite-4.1-8b", "gpt-oss-20b"]
+      },
+      "mac": {
+        "plans": ["m4pro-71", "m4pro-72", "m4pro-73"],
+        "levels": [8, 16, 24, 32, 40],
+        "models": ["granite-4.1-3b", "qwen3-4b", "granite-4.1-8b"]
+      }
+    }
+  },
+  "hour": {
+    "min_seconds": 3600,
+    "compared_seconds": 600,
+    "least_share": 0.95,
+    "level": 8,
+    "machines": {
+      "workstation": {
+        "plans": ["card-hour-1", "card-hour-2", "card-hour-3"],
+        "models": ["gpt-oss-20b", "qwen3-14b"]
+      }
+    }
+  }
+}

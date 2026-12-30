@@ -29,6 +29,10 @@ check: tools
 	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/mac-questions-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash tests/mac_questions.sh
 	BOUNDARY="$(BOUNDARY_DIR)" python3 -I tests/versions_parts.py
 	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/versions-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- python3 -I tests/versions_parts.py
+	BOUNDARY="$(BOUNDARY_DIR)" python3 -I tests/files_parts.py
+	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/files-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- python3 -I tests/files_parts.py
+	FLAGSHIP="$(FLAGSHIP_DIR)" python3 -I tests/agents_parts.py
+	FLAGSHIP="$(FLAGSHIP_DIR)" PLANTS=tests/agents-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- python3 -I tests/agents_parts.py
 	BOUNDARY="$(BOUNDARY_DIR)" python3 -I tests/long_context_parts.py
 	BOUNDARY="$(BOUNDARY_DIR)" PLANTS=tests/long-context-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- python3 -I tests/long_context_parts.py
 	BOUNDARY="$(BOUNDARY_DIR)" python3 -I tests/long_context_granite_parts.py

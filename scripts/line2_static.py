@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""line2_static.py carry|line2|metal|questions|long|second|versions BOUNDARY - line 2 held to the release it runs.
+"""line2_static.py CHECK BOUNDARY - line 2 held to the release it runs.
 
 BOUNDARY is the unpacked release sources.lock names `boundary`. Called by
-scripts/validate.sh, which prints nothing of its own for these seven:
+scripts/validate.sh, which prints nothing of its own for these nine:
   carry  carry.lock names every image, tool, chart and file the release would
          fetch, by the release's own pins, and no other, but for the two
          tools it expects of its host
@@ -26,6 +26,12 @@ scripts/validate.sh, which prints nothing of its own for these seven:
   versions  the question on two versions of one model (ADR 10): both files of
          a size are the publisher's own, compressed alike, the plans are the
          comparison's but for the model, and the trial's model is of neither side
+  files  the three choices of a model file (ADR 13): all four files are the
+         publisher's own and compressed as the rule says, and the plans are
+         the comparison's but for the model
+  agents  how many agents one machine holds, and an hour on the card (ADR
+         12): the plans ask the rule's models at the rule's levels for the
+         rule's time, three alike of each, and serve as the plans before them
 """
 import importlib.util
 import json
@@ -39,6 +45,8 @@ LONG = "mac-questions/long-context.json"
 SECOND = "mac-questions/long-context-granite.json"
 with open(os.path.join(ROOT, "mac-questions", "versions.json"), encoding="utf-8") as f:
     VERSIONS = json.load(f)
+with open(os.path.join(ROOT, "mac-questions", "files.json"), encoding="utf-8") as f:
+    FILES = json.load(f)
 check, REL = sys.argv[1:]
 bad = []
 
@@ -309,6 +317,8 @@ def questions():
             continue  # the `long` and `second` checks hold these
         if key in {(VERSIONS["rule"], size[s], VERSIONS["reasoning"]) for size in VERSIONS["sizes"].values() for s in ("first", "second")}:
             continue  # and `versions` these
+        if key in {(FILES["rule"], model, FILES["reasoning"]) for model in FILES["files"]}:
+            continue  # and `files` these
         if key not in ours and any("rule" in p for _, p in its):
             bad.append("%s names a rule and is of no question" % its[0][0])
     # What the release gives a model that thinks, in its own words.
@@ -518,7 +528,104 @@ def versions():
         rule["first"]["name"], rule["second"]["name"], " and ".join(s["name"] for s in rule["sizes"].values()), rule["series"])
 
 
-said = {"carry": carry, "line2": line2, "metal": metal, "questions": questions, "long": long, "second": second, "versions": versions}[check]()
+def files():
+    rule, base = FILES, json.loads(text(ROOT, "metal-cuda", "rule.json"))
+    decision = text(ROOT, "docs", "decisions", "0013-three-choices-of-a-model-file-on-one-mac.md")
+    if rule["rule"] != "metal-cuda/rule.json" or any(rule[k] != base[k] for k in (
+            "measured_attempts", "margin_points", "z", "task_alpha", "decided_by_series", "series")):
+        bad.append("the attempts, the threshold, the formula's constants or the series are not the comparison's")
+    first, last = rule["measured_attempts"]
+    said_here = ["Attempts %d to %d count, %d on each side" % (first, last, len(base["tasks"]) * (last - first + 1)),
+                 "same threshold of %d points" % rule["margin_points"], "one chat template (`%s`)" % rule["template_sha256"][:12]]
+    lock, parts = {r[0]: r[1] for r in rows(ROOT, "models.lock")}, {}
+    for model, f in rule["files"].items():
+        found = re.fullmatch(r"https://huggingface\.co/Qwen/(Qwen3-[0-9A-Za-z-]+)-GGUF/resolve/[0-9a-f]{40}/\1-(Q8_0|Q4_K_M)\.gguf", lock.get(model, ""))
+        if not found or {"Q8_0": "Q8_0", "Q4_K_M": "Q4_K - Medium"}[found.group(2)] != f["weights"]:
+            bad.append("%s is not the publisher's own file, compressed as the rule says" % model)
+        parts[model] = found.groups() if found else (model, "")
+    for which, q in rule["questions"].items():
+        a, b = parts[q["first"]], parts[q["second"]]
+        said_here.append("| `%s` | %s, %s | %s, %s |" % ((which,) + a + b))
+        if (a[0] == b[0]) == (a[1] == b[1]):
+            bad.append("%s: its two files do not differ in one thing, the model or its compression" % which)
+    bad.extend("the decision does not say what the rule does: %s" % s for s in said_here if s not in decision)
+    own = ("_about", "series", "units", "rule", "planned_seconds", "queue_first")
+
+    def rest(p, *names):
+        return {k: v for k, v in p.items() if k not in names}
+    plans, like = {}, None
+    for f in sorted(os.listdir(os.path.join(ROOT, "mac", "plans")), key=lambda f: [int(n) for n in re.findall(r"\d+", f)]):
+        p = json.loads(text(ROOT, "mac", "plans", f))
+        if any(u.get("evals") for u in p["units"]):
+            if like is None and "rule" not in p:
+                like = rest(p, *own)
+            if p.get("rule") == rule["rule"] and p["units"][0]["model"] in rule["files"]:
+                plans.setdefault(p["units"][0]["model"], []).append((f, p))
+    for model in rule["files"]:
+        its = plans.get(model, [])
+        if len(its) != rule["series"]:
+            bad.append("there are not %d plans on the Mac for %s" % (rule["series"], model))
+        for f, p in its:
+            if p["series"] != f[:-5] or [(u["id"], u["model"]) for u in p["units"]] != [(model, model)]:
+                bad.append("%s does not measure one model under its own name" % f)
+            if rest(p, *own) != like:
+                bad.append("%s differs from the comparison's plans in more than its model" % f)
+            if rest(p, "series", "_about") != rest(its[0][1], "series", "_about"):
+                bad.append("the series of %s are not of one plan" % model)
+            # They are for the ends of windows: an hour and a half at the most.
+            if not 0 < p["units"][0].get("deadline_s", 0) + 600 <= p.get("planned_seconds", 0) <= 5400:
+                bad.append("%s does not say how long it takes, or its unit may take longer, or it is no short plan" % f)
+    return "%d choices between %d files of one publisher, by the comparison's rule and plans, %d series a file" % (len(rule["questions"]), len(rule["files"]), rule["series"])
+
+
+def agents():
+    rule = json.loads(text(ROOT, "workstation", "agents.json"))
+    decision = text(ROOT, "docs", "decisions", "0012-how-many-agents-one-machine-holds.md")
+    pin = next(r for r in rows(ROOT, "sources.lock") if r[0] == "flagship")
+    ask, hour = rule["agents"], rule["hour"]
+    card, mac = ask["machines"]["workstation"], ask["machines"]["mac"]
+    if rule["release"]["tag"] not in pin or rule["release"]["sha256"] not in pin:
+        bad.append("the rule is of another release than sources.lock pins")
+
+    def numbers(xs):
+        return "%s and %d" % (", ".join(map(str, xs[:-1])), xs[-1])
+    for said_there in ("p95 for one step is %g seconds or less in every one of three series" % ask["p95_limit_s"], "Why %g seconds" % ask["p95_limit_s"],
+                       "{:,} tokens of context in eight slots, {:,} for each".format(rule["slots"] * rule["tokens_a_slot"], rule["tokens_a_slot"]),
+                       "at %s agents, %d seconds each, at 450 W (`agents-1` to" % (numbers(card["levels"]), ask["min_seconds"]),
+                       "at %s agents (`m4pro-71` to" % numbers(mac["levels"]), "at eight agents for {:,} seconds".format(hour["min_seconds"]),
+                       "the last ten minutes answered at least %d%% as many calls as the first ten" % round(100 * hour["least_share"])):
+        if said_there not in decision:
+            bad.append("the decision does not say what the rule does: %s" % said_there)
+    if (rule["series"], hour["level"], hour["compared_seconds"]) != (3, 8, 600):
+        bad.append("the rule's series, the agents of the hour or its ten minutes are not the decision's")
+    kinds = [(m, asked, asked["levels"], ask["min_seconds"]) for m, asked in ask["machines"].items()]
+    kinds += [(m, asked, [hour["level"]], hour["min_seconds"]) for m, asked in hour["machines"].items()]
+    like = {"workstation": json.loads(text(ROOT, "workstation", "plans", "mac-twin-1.json")), "mac": json.loads(text(ROOT, "mac", "plans", "m4pro-30.json"))}
+    own = ("_about", "series", "units")
+    for machine, asked, levels, seconds in kinds:
+        if len(set(asked["plans"])) != rule["series"]:
+            bad.append("there are not %d plans on the %s for %s" % (rule["series"], machine, asked["plans"]))
+        for name in asked["plans"]:
+            path = os.path.join(ROOT, machine, "plans", name + ".json")
+            if not os.path.isfile(path):
+                bad.append("%s is not there" % name)
+                continue
+            p = json.loads(text(path))
+            if p["series"] != name or [u["model"] for u in p["units"]] != asked["models"]:
+                bad.append("%s does not ask the rule's models under its own name" % name)
+            power = [(450, "all") if machine == "workstation" else (None, None)] * len(p["units"])
+            if any((u["levels"], u["min_seconds"]) != (levels, seconds) for u in p["units"]) or [(u.get("power_limit_w"), u.get("server_cpus")) for u in p["units"]] != power:
+                bad.append("%s does not hold the rule's levels for the rule's time, the card at 450 W and on all cores" % name)
+            if {k: v for k, v in p.items() if k not in own} != {k: v for k, v in like[machine].items() if k not in own}:
+                bad.append("%s differs from the machine's earlier plans in more than what it asks" % name)
+            args = p["server"]["args"]
+            if [args[args.index(a) + 1] for a in ("-c", "-np")] != [str(rule["slots"] * rule["tokens_a_slot"]), str(rule["slots"])]:
+                bad.append("%s serves with another context or other slots than the rule says" % name)
+    return "p95 within %g seconds, asked at up to %d agents on the card and %d on the Mac, and an hour at %d; three plans alike of each" % (
+        ask["p95_limit_s"], card["levels"][-1], mac["levels"][-1], hour["level"])
+
+
+said = {"carry": carry, "line2": line2, "metal": metal, "questions": questions, "long": long, "second": second, "versions": versions, "files": files, "agents": agents}[check]()
 for b in bad:
     print("FAIL  %s: %s" % (check, b))
 if not bad:

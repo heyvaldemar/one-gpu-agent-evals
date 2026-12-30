@@ -6,7 +6,7 @@ up against the series that open one? For mac/nightly.sh (ADR 5).
         SERIES   series/ in the results clone, what has been pushed
 
 A series' window is the UTC date of its earliest unit's start and 1 when that
-start's hour is 6 to 10, 2 when it is 11 to 15; a series that started at any
+start's hour is 5 to 10, 2 when it is 11 to 15; a series that started at any
 other hour was run by hand, or in the night window (16:00 to 04:59 UTC, which
 runs only behaviour series), and is left out. Its place is the order of the
 earliest starts among the series of that window: 1 for the series that opened
@@ -47,7 +47,7 @@ def window_of(started):
         t = datetime.datetime.strptime(started, "%Y-%m-%dT%H:%M:%SZ")
     except (TypeError, ValueError):
         return None
-    if 6 <= t.hour <= 10:
+    if 5 <= t.hour <= 10:
         return (t.date().isoformat(), 1)
     if 11 <= t.hour <= 15:
         return (t.date().isoformat(), 2)

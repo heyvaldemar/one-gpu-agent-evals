@@ -11,8 +11,8 @@
 #
 # The windows are in UTC, so nothing here or in the plist knows the Mac's own
 # zone: every day (WINDOW_DAY, ISO weekdays as digits; the benchmark's local
-# leg has no job on this Mac), a start from 06:00 to 09:59 UTC (WINDOW_FIRST,
-# WINDOW_LAST) and a second from 11:00 to 14:59 UTC (WINDOW2_FIRST,
+# leg has no job on this Mac), a start from 05:00 to 10:59 UTC (WINDOW_FIRST,
+# WINDOW_LAST) and a second from 11:00 to 15:59 UTC (WINDOW2_FIRST,
 # WINDOW2_LAST; WINDOW2_FIRST set empty shuts it). A third, the night's, runs
 # only behaviour series (plans whose every unit says "evals": true, measured
 # by attempts: what the model did, not how fast) and crosses midnight, from
@@ -37,7 +37,7 @@
 #     series ends whole (exit 0, and pick no longer offers it) the job pauses
 #     COOL_MIN minutes (5 by default), picks again, and starts the next plan
 #     only if its planned length (mac/nightly.py length) ends by the window's
-#     end, 10:00 or 15:00 UTC, or 05:00 UTC the next day. Up to an hour of
+#     end, 11:00 or 16:00 UTC, or 05:00 UTC the next day. Up to an hour of
 #     continuous load showed no loss to heat (ADR 5, 28 December 2026); the
 #     pause is about three times the longest gap between units, and
 #     mac/window_check.py decides whether it is enough;
@@ -64,7 +64,7 @@
 #     every series. A 65 W adapter cannot carry the larger models, so the
 #     battery gives the rest during a unit (every manifest says so); the
 #     floor makes the second window start from the charge the first starts
-#     from, every morning series so far having started at 76 % or more.
+#     from, with no hour kept free between them to recharge (ADR 5).
 #     Below it the job stops without closing the window and the next hour
 #     tries again, charging meanwhile;
 #   - no window runs a plan whose units are another plan's, unit for unit,
@@ -96,10 +96,10 @@ RESULTS="$BENCH/results"
 PY="${PY:-$BENCH/python313/bin/python3}"
 SERIES_JOB="${SERIES_JOB:-$REPO/mac/series-job.sh}"
 WINDOW_DAY="${WINDOW_DAY:-1234567}"
-WINDOW_FIRST="${WINDOW_FIRST:-6}"
-WINDOW_LAST="${WINDOW_LAST:-9}"
+WINDOW_FIRST="${WINDOW_FIRST:-5}"
+WINDOW_LAST="${WINDOW_LAST:-10}"
 WINDOW2_FIRST="${WINDOW2_FIRST-11}"
-WINDOW2_LAST="${WINDOW2_LAST:-14}"
+WINDOW2_LAST="${WINDOW2_LAST:-15}"
 # The night window: shut unless $BENCH/window3 opens it (the header).
 w3_first="" w3_last="" w3_day=1234567 w3_bad=""
 if [ -e "$BENCH/window3" ]; then
