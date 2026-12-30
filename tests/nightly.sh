@@ -18,7 +18,7 @@
 #     over for the next plan, and a next plan left incomplete still reads so;
 #   - a series' planned length is 60 s plus, a unit, (min_seconds + 30) a
 #     level and 120 s, and a series fits when it ends by the window's end;
-#   - outside the windows (every day, Sunday included, starts 05:00 to 10:59
+#   - outside the windows (every day, Sunday included, starts 06:00 to 10:59
 #     and 11:00 to 15:59 UTC) an hourly start runs nothing, pushes nothing
 #     and writes nothing. The tests after that one give the job hours of their
 #     own, 06 to 09 and 11 to 14, with a closed hour between the windows;
@@ -430,7 +430,7 @@ else
 fi
 
 # mac/window_check.py on a made-up results tree. m4pro-80, -82 and -83 open
-# their windows, m4pro-81 and -84 follow one; m4pro-85 started outside both.
+# their days, m4pro-81 and -84 follow one; m4pro-85 started outside both.
 wc_tree() {
 python3 -I - "$1" "$2" <<'PY'
 import json, os, sys
@@ -446,7 +446,7 @@ def unit(series, uid, started, top, low=(30.0, 40.0), held=240, done=True):
         open(os.path.join(d, "done"), "w").close()
 # x: first series 100, 103, 101 tokens a second (median 101, spread 3) and
 # 70, 72, 71 calls a minute (median 71, spread 2).
-unit("m4pro-80", "x", "2026-12-14T05:05:30Z", (70.0, 100.0))
+unit("m4pro-80", "x", "2026-12-14T06:05:30Z", (70.0, 100.0))
 unit("m4pro-80", "y", "2026-12-14T06:30:00Z", (20.0, 50.0))
 unit("m4pro-80", "z", "2026-12-14T06:50:00Z", (20.0, 100.0), held=30)
 unit("m4pro-80", "w", "2026-12-14T07:10:00Z", (20.0, 100.0))
@@ -460,6 +460,8 @@ unit("m4pro-82", "w", "2026-12-15T06:50:00Z", (20.0, 100.0))
 unit("m4pro-83", "x", "2026-12-16T11:05:30Z", (71.0, 101.0))
 unit("m4pro-84", "x", "2026-12-16T12:00:00Z", (80.0, 110.0), low=(5.0, 5.0))
 unit("m4pro-85", "x", "2026-12-16T03:00:00Z", (1.0, 1.0))
+# It opened window 2 of a day that m4pro-82 had opened: a later value.
+unit("m4pro-89", "x", "2026-12-15T11:05:00Z", (70.0, 99.0))
 # The night window's: a series that opens it at 16:00, one after it at 22:00,
 # and one after midnight. None is a first or a later value.
 unit("m4pro-86", "x", "2026-12-16T16:00:00Z", (1.0, 1.0))
@@ -471,10 +473,11 @@ wc_tree "$work/wc-pass" 98.5
 wc_tree "$work/wc-fail" 97
 wc_pass="$(python3 -I "$ROOT/mac/window_check.py" "$work/wc-pass")"; wc_pass_rc=$?
 wc_fail="$(python3 -I "$ROOT/mac/window_check.py" "$work/wc-fail")"; wc_fail_rc=$?
-if [ "$wc_pass_rc" = 0 ] && [ "$(grep -c '^PASS  ' <<<"$wc_pass")" = 4 ] && [ "$(grep -c '^FAIL  ' <<<"$wc_pass")" = 0 ] \
+if [ "$wc_pass_rc" = 0 ] && [ "$(grep -c '^PASS  ' <<<"$wc_pass")" = 6 ] && [ "$(grep -c '^FAIL  ' <<<"$wc_pass")" = 0 ] \
    && grep -q '^PASS  x out_tokens_per_s in m4pro-81 (2026-12-14 window 1, place 2): 98.5; .*median 101.0, their spread 3.0 ' <<<"$wc_pass" \
-   && grep -q '^PASS  x out_tokens_per_s in m4pro-84 (2026-12-16 window 2, place 2): 110.0;' <<<"$wc_pass"; then
-  pass "window_check: a later value no worse than the first series' median by more than their spread passes, a higher one too"
+   && grep -q '^PASS  x out_tokens_per_s in m4pro-84 (2026-12-16 window 2, place 2): 110.0;' <<<"$wc_pass" \
+   && grep -q '^PASS  x out_tokens_per_s in m4pro-89 (2026-12-15 window 2, place 2): 99.0;' <<<"$wc_pass"; then
+  pass "window_check: a later value no worse than the first series' median by more than their spread passes, a higher one too, and window 2's first is held to the day's"
 else
   fail "window_check fails a later series inside the first series' spread, or one above their median (exit $wc_pass_rc): $wc_pass"
 fi
@@ -598,10 +601,10 @@ field() { python3 -I -c 'import json,sys; print(json.loads(sys.argv[1]).get(sys.
 subjects() { git -C "$work/remote.git" log -"$1" --format=%s 2>/dev/null | tr '\n' '|'; }
 
 own=("${hours[@]}"); hours=()
-for t in 2026-12-09T04:59 2026-12-16T16:00 2026-12-16T23:05 2026-12-20T04:59 2026-12-20T16:05; do at "$t"; done
+for t in 2026-12-09T05:05 2026-12-09T05:59 2026-12-16T16:00 2026-12-16T23:05 2026-12-20T05:59 2026-12-20T16:05; do at "$t"; done
 hours=("${own[@]}")
 if [ ! -e "$work/calls" ] && [ -z "$(pushed)" ] && [ ! -e "$bench/logs" ]; then
-  pass "outside 05:00 to 10:59 and 11:00 to 15:59 UTC (before 05:00 and from 16:00, on Sunday too) an hourly start runs nothing, pushes nothing, writes nothing"
+  pass "outside 06:00 to 10:59 and 11:00 to 15:59 UTC (before 06:00 and from 16:00, on Sunday too) an hourly start runs nothing, pushes nothing, writes nothing"
 else
   fail "the job ran, pushed or wrote outside its window"
 fi
@@ -985,7 +988,7 @@ when = p.get("StartCalendarInterval", {})
 ok = (p.get("Label") == "local.one-gpu-agent-evals.nightly"
       and p.get("ProgramArguments") == ["/bin/bash", "/Users/Shared/bench/repo/mac/nightly.sh"]
       and isinstance(when, dict) and set(when) == {"Minute"}
-      and (default("WINDOW_DAY"), default("WINDOW_FIRST"), default("WINDOW_LAST")) == ("1234567", "5", "10")
+      and (default("WINDOW_DAY"), default("WINDOW_FIRST"), default("WINDOW_LAST")) == ("1234567", "6", "10")
       and (default("WINDOW2_FIRST"), default("WINDOW2_LAST"), default("MIN_CHARGE")) == ("11", "15", "75")
       and default("COOL_MIN") == "5"
       and p.get("RunAtLoad") is False and "ProcessType" not in p and "KeepAlive" not in p
@@ -993,7 +996,7 @@ ok = (p.get("Label") == "local.one-gpu-agent-evals.nightly"
 sys.exit(0 if ok else 1)
 PY2
 then
-  pass "the LaunchAgent starts the job hourly, the windows are every day 05 to 10 and 11 to 15 UTC with a 75 % floor and a 5-minute pause, at normal priority, not at load"
+  pass "the LaunchAgent starts the job hourly, the windows are every day 06 to 10 and 11 to 15 UTC with a 75 % floor and a 5-minute pause, at normal priority, not at load"
 else
   fail "the LaunchAgent names a local hour, starts at load, keeps the job alive or lowers its priority, or the window, the floor or the pause moved"
 fi
