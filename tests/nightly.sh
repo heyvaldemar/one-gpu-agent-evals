@@ -18,9 +18,10 @@
 #     over for the next plan, and a next plan left incomplete still reads so;
 #   - a series' planned length is 60 s plus, a unit, (min_seconds + 30) a
 #     level and 120 s, and a series fits when it ends by the window's end;
-#   - outside the windows (every day, Sunday included, starts 06:00 to 09:59
-#     and 11:00 to 14:59 UTC) an hourly start runs nothing, pushes nothing
-#     and writes nothing;
+#   - outside the windows (every day, Sunday included, starts 06:00 to 10:59
+#     and 11:00 to 15:59 UTC) an hourly start runs nothing, pushes nothing
+#     and writes nothing. The tests after that one give the job hours of their
+#     own, 06 to 09 and 11 to 14, with a closed hour between the windows;
 #   - the night window (window 3) is shut with no $BENCH/window3 and with a
 #     file that is not one line "FIRST LAST [DAYS]", which the log of a day
 #     window names; with "16 4" it opens at 16:00, 23:59, 00:00 and 04:59 UTC
@@ -429,7 +430,7 @@ else
 fi
 
 # mac/window_check.py on a made-up results tree. m4pro-80, -82 and -83 open
-# their windows, m4pro-81 and -84 follow one; m4pro-85 started outside both.
+# their days, m4pro-81 and -84 follow one; m4pro-85 started outside both.
 wc_tree() {
 python3 -I - "$1" "$2" <<'PY'
 import json, os, sys
@@ -459,6 +460,8 @@ unit("m4pro-82", "w", "2026-12-15T06:50:00Z", (20.0, 100.0))
 unit("m4pro-83", "x", "2026-12-16T11:05:30Z", (71.0, 101.0))
 unit("m4pro-84", "x", "2026-12-16T12:00:00Z", (80.0, 110.0), low=(5.0, 5.0))
 unit("m4pro-85", "x", "2026-12-16T03:00:00Z", (1.0, 1.0))
+# It opened window 2 of a day that m4pro-82 had opened: a later value.
+unit("m4pro-89", "x", "2026-12-15T11:05:00Z", (70.0, 99.0))
 # The night window's: a series that opens it at 16:00, one after it at 22:00,
 # and one after midnight. None is a first or a later value.
 unit("m4pro-86", "x", "2026-12-16T16:00:00Z", (1.0, 1.0))
@@ -470,10 +473,11 @@ wc_tree "$work/wc-pass" 98.5
 wc_tree "$work/wc-fail" 97
 wc_pass="$(python3 -I "$ROOT/mac/window_check.py" "$work/wc-pass")"; wc_pass_rc=$?
 wc_fail="$(python3 -I "$ROOT/mac/window_check.py" "$work/wc-fail")"; wc_fail_rc=$?
-if [ "$wc_pass_rc" = 0 ] && [ "$(grep -c '^PASS  ' <<<"$wc_pass")" = 4 ] && [ "$(grep -c '^FAIL  ' <<<"$wc_pass")" = 0 ] \
+if [ "$wc_pass_rc" = 0 ] && [ "$(grep -c '^PASS  ' <<<"$wc_pass")" = 6 ] && [ "$(grep -c '^FAIL  ' <<<"$wc_pass")" = 0 ] \
    && grep -q '^PASS  x out_tokens_per_s in m4pro-81 (2026-12-14 window 1, place 2): 98.5; .*median 101.0, their spread 3.0 ' <<<"$wc_pass" \
-   && grep -q '^PASS  x out_tokens_per_s in m4pro-84 (2026-12-16 window 2, place 2): 110.0;' <<<"$wc_pass"; then
-  pass "window_check: a later value no worse than the first series' median by more than their spread passes, a higher one too"
+   && grep -q '^PASS  x out_tokens_per_s in m4pro-84 (2026-12-16 window 2, place 2): 110.0;' <<<"$wc_pass" \
+   && grep -q '^PASS  x out_tokens_per_s in m4pro-89 (2026-12-15 window 2, place 2): 99.0;' <<<"$wc_pass"; then
+  pass "window_check: a later value no worse than the first series' median by more than their spread passes, a higher one too, and window 2's first is held to the day's"
 else
   fail "window_check fails a later series inside the first series' spread, or one above their median (exit $wc_pass_rc): $wc_pass"
 fi
@@ -586,8 +590,9 @@ head0="$(git -C "$bench/repo" rev-parse HEAD)"
 # Wednesday.
 # CHARGE is the battery's charge the job reads, 80 unless a test sets it;
 # empty is a Mac with no battery. at_pmset reads it from the pmset stub.
-at() { printf '%s\n' "$1" >"$clockf"; TZ=Asia/Kathmandu BENCH="$bench" PY=python3 SERIES_JOB="$bench/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" NIGHTLY_CHARGE="${CHARGE-80}" bash "$bench/repo/mac/nightly.sh"; }
-at_pmset() { printf '%s\n' "$1" >"$clockf"; TZ=Asia/Kathmandu PATH="$bench/stub/bin:$PATH" BENCH="$bench" PY=python3 SERIES_JOB="$bench/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" bash "$bench/repo/mac/nightly.sh"; }
+hours=(WINDOW_FIRST=6 WINDOW_LAST=9 WINDOW2_LAST=14)
+at() { printf '%s\n' "$1" >"$clockf"; env ${hours[@]+"${hours[@]}"} TZ=Asia/Kathmandu BENCH="$bench" PY=python3 SERIES_JOB="$bench/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" NIGHTLY_CHARGE="${CHARGE-80}" bash "$bench/repo/mac/nightly.sh"; }
+at_pmset() { printf '%s\n' "$1" >"$clockf"; env "${hours[@]}" TZ=Asia/Kathmandu PATH="$bench/stub/bin:$PATH" BENCH="$bench" PY=python3 SERIES_JOB="$bench/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" bash "$bench/repo/mac/nightly.sh"; }
 pushed() { git -C "$work/remote.git" show "${1:-HEAD}:status/nightly.json" 2>/dev/null; }
 calls() { wc -l <"$work/calls" 2>/dev/null | tr -d ' ' || echo 0; }
 lastcalls() { tail -"$1" "$work/calls" 2>/dev/null | tr '\n' ' '; }
@@ -595,9 +600,11 @@ sleeps() { tr '\n' ' ' <"$work/sleeps" 2>/dev/null; }
 field() { python3 -I -c 'import json,sys; print(json.loads(sys.argv[1]).get(sys.argv[2], ""))' "$(pushed "${2:-HEAD}")" "$1" 2>/dev/null; }
 subjects() { git -C "$work/remote.git" log -"$1" --format=%s 2>/dev/null | tr '\n' '|'; }
 
-for t in 2026-12-09T05:59 2026-12-09T10:05 2026-12-16T15:05 2026-12-16T16:05 2026-12-20T05:59 2026-12-20T15:05; do at "$t"; done
+own=("${hours[@]}"); hours=()
+for t in 2026-12-09T05:05 2026-12-09T05:59 2026-12-16T16:00 2026-12-16T23:05 2026-12-20T05:59 2026-12-20T16:05; do at "$t"; done
+hours=("${own[@]}")
 if [ ! -e "$work/calls" ] && [ -z "$(pushed)" ] && [ ! -e "$bench/logs" ]; then
-  pass "outside 06:00 to 09:59 and 11:00 to 14:59 UTC (before 06:00, from 10:00 to 10:59, after 14:59, on Sunday too) an hourly start runs nothing, pushes nothing, writes nothing"
+  pass "outside 06:00 to 10:59 and 11:00 to 15:59 UTC (before 06:00 and from 16:00, on Sunday too) an hourly start runs nothing, pushes nothing, writes nothing"
 else
   fail "the job ran, pushed or wrote outside its window"
 fi
@@ -826,7 +833,7 @@ python3 -I "$work/advance.py" "$clockf" "\$(( \$(cat "$work/stub-min" 2>/dev/nul
 touch "$b3/results/series/\$1/units/a/done"
 EOF
 chmod +x "$b3/stub/series-job.sh"
-at3() { printf '%s\n' "$1" >"$clockf"; TZ=Asia/Kathmandu BENCH="$b3" PY=python3 SERIES_JOB="$b3/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" NIGHTLY_CHARGE=80 bash "$b3/repo/mac/nightly.sh"; }
+at3() { printf '%s\n' "$1" >"$clockf"; env "${hours[@]}" TZ=Asia/Kathmandu BENCH="$b3" PY=python3 SERIES_JOB="$b3/stub/series-job.sh" NIGHTLY_SLEEP="$bench/stub/sleep" NIGHTLY_CLOCK="$clockf" NIGHTLY_NOW="$1" NIGHTLY_CHARGE=80 bash "$b3/repo/mac/nightly.sh"; }
 calls3() { tr '\n' ' ' <"$work/calls3" 2>/dev/null; }
 field3() { python3 -I -c 'import json,sys; print(json.loads(sys.argv[1]).get(sys.argv[2], ""))' "$(git -C "$work/remote3.git" show "${2:-HEAD}:status/nightly.json" 2>/dev/null)" "$1" 2>/dev/null; }
 subjects3() { git -C "$work/remote3.git" log -"$1" --format=%s 2>/dev/null | tr '\n' '|'; }
@@ -981,15 +988,15 @@ when = p.get("StartCalendarInterval", {})
 ok = (p.get("Label") == "local.one-gpu-agent-evals.nightly"
       and p.get("ProgramArguments") == ["/bin/bash", "/Users/Shared/bench/repo/mac/nightly.sh"]
       and isinstance(when, dict) and set(when) == {"Minute"}
-      and (default("WINDOW_DAY"), default("WINDOW_FIRST"), default("WINDOW_LAST")) == ("1234567", "6", "9")
-      and (default("WINDOW2_FIRST"), default("WINDOW2_LAST"), default("MIN_CHARGE")) == ("11", "14", "75")
+      and (default("WINDOW_DAY"), default("WINDOW_FIRST"), default("WINDOW_LAST")) == ("1234567", "6", "10")
+      and (default("WINDOW2_FIRST"), default("WINDOW2_LAST"), default("MIN_CHARGE")) == ("11", "15", "75")
       and default("COOL_MIN") == "5"
       and p.get("RunAtLoad") is False and "ProcessType" not in p and "KeepAlive" not in p
       and all(v.startswith("/Users/Shared/bench/") for k, v in p.items() if k.endswith("Path")))
 sys.exit(0 if ok else 1)
 PY2
 then
-  pass "the LaunchAgent starts the job hourly, the windows are every day 06 to 09 and 11 to 14 UTC with a 75 % floor and a 5-minute pause, at normal priority, not at load"
+  pass "the LaunchAgent starts the job hourly, the windows are every day 06 to 10 and 11 to 15 UTC with a 75 % floor and a 5-minute pause, at normal priority, not at load"
 else
   fail "the LaunchAgent names a local hour, starts at load, keeps the job alive or lowers its priority, or the window, the floor or the pause moved"
 fi

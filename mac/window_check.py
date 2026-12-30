@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""mac/window_check.py - do the series that follow another in a window hold
-up against the series that open one? For mac/nightly.sh (ADR 5).
+"""mac/window_check.py - do the series that follow another in a day hold up
+against the series that open one? For mac/nightly.sh (ADR 5).
 
     window_check.py SERIES
         SERIES   series/ in the results clone, what has been pushed
@@ -9,8 +9,11 @@ A series' window is the UTC date of its earliest unit's start and 1 when that
 start's hour is 6 to 10, 2 when it is 11 to 15; a series that started at any
 other hour was run by hand, or in the night window (16:00 to 04:59 UTC, which
 runs only behaviour series), and is left out. Its place is the order of the
-earliest starts among the series of that window: 1 for the series that opened
-it, 2 and more for those that ran after it, back to back.
+earliest starts among the series of that day, both windows together: 1 for the
+series that opened the day, after the hour from 05:00 in which nothing runs, 2
+and more for those that ran after it. No hour is closed between the windows,
+so the series that opens window 2 may follow another by minutes. It is held to
+the day's first ones, and is not one of them.
 
 For every unit id with 240-second levels (min_seconds 240 in capacity.json,
 from m4pro-7 on) and a done marker, the top level (the highest concurrency)
@@ -88,15 +91,15 @@ def series(root):
 
 def places(found):
     """{series: (date, window, place)} for the series that started in a window."""
-    by_window = {}
+    by_day = {}
     for name, (start, _) in found.items():
         w = window_of(start)
         if w:
-            by_window.setdefault(w, []).append((start, name))
+            by_day.setdefault(w[0], []).append((start, name, w[1]))
     out = {}
-    for w, members in by_window.items():
-        for place, (_, name) in enumerate(sorted(members), 1):
-            out[name] = (w[0], w[1], place)
+    for day, members in by_day.items():
+        for place, (_, name, window) in enumerate(sorted(members), 1):
+            out[name] = (day, window, place)
     return out
 
 

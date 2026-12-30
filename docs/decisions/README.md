@@ -15,3 +15,5 @@ Each record states the context, the decision, what it costs, what was considered
 | 9 | [One model on one Mac, with much or little read before the question](0009-one-model-on-one-mac-with-much-or-little-read-before-the-question.md) | accepted |
 | 10 | [Two versions of one model on one Mac](0010-two-versions-of-one-model-on-one-mac.md) | accepted |
 | 11 | [The same long text before the question, asked of a second model](0011-the-same-long-text-asked-of-a-second-model.md) | accepted |
+| 12 | [How many agents one machine holds](0012-how-many-agents-one-machine-holds.md) | accepted |
+| 13 | [Three choices of a model file on one Mac](0013-three-choices-of-a-model-file-on-one-mac.md) | accepted |

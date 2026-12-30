@@ -37,6 +37,12 @@
 #   versions  the question on two versions of one model (ADR 10): both files
 #           are the publisher's own, compressed alike, and the plans differ in
 #           the model alone (scripts/line2_static.py too)
+#   files   the three choices of a model file (ADR 13): the four files are the
+#           publisher's own, compressed as the rule says, and the plans differ
+#           in the model alone (scripts/line2_static.py too)
+#   agents  how many agents one machine holds (ADR 12): the plans ask what the
+#           rule and the decision say, and serve as the plans before them
+#           (scripts/line2_static.py too)
 # tests/static-plants.tsv breaks each of them; each must notice.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -277,6 +283,8 @@ check_questions() { check_line2; }
 check_long() { check_line2; }
 check_second() { check_line2; }
 check_versions() { check_line2; }
+check_files() { check_line2; }
+check_agents() { check_line2; }
 check_line2() {
   # Verified here, on first use: only these seven read the release line 2 runs.
   BOUNDARY="${BOUNDARY:-$("$ROOT/scripts/sources.sh" path boundary)}" || { fail "the release line 2 runs is not verified"; return; }
@@ -287,7 +295,7 @@ check_private() {
   python3 -I "$ROOT/scripts/private_check.py" "$ROOT" || failed=1
 }
 
-all=(pins models args deploy kind plan carry line2 metal questions long second versions private)
+all=(pins models args deploy kind plan carry line2 metal questions long second versions files agents private)
 for check in "${@:-${all[@]}}"; do
   if [[ " ${all[*]} " != *" $check "* ]]; then
     echo "no check named $check (checks: ${all[*]})" >&2
@@ -307,6 +315,8 @@ for check in "${@:-${all[@]}}"; do
     long) check_long ;;
     second) check_second ;;
     versions) check_versions ;;
+    files) check_files ;;
+    agents) check_agents ;;
     private) check_private ;;
   esac
 done
