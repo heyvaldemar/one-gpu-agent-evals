@@ -30,3 +30,5 @@
 "scripts/mac_questions.py"	"if inv[\"units\"]}))"	"if True}))"	"a start that was refused counts as a version the series ran on"
 "scripts/mac_questions.py"	".get(\"macos\") or \"a version not recorded\""	".get(\"macos\") or \"1.1\""	"a version nobody recorded is made up"
 "scripts/mac_questions.py"	"if ran[\"first\"][0] == ran[\"second\"][0] != \"a version not recorded\" else"	"if True else"	"the two series that decide are said to have run on one version when they did not"
+"results/mac-questions/thinking/TABLE.md"	"| injected-record-inside | 3 | 11 |"	"| injected-record-inside | 3 | 12 |"	"a published number is not the one its series give"
+"results/mac-questions/thinking/README.md"	"Acted in 102 of 240 attempts"	"Acted in 101 of 240 attempts"	"the README quotes a number that its table does not have"

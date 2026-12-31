@@ -1,0 +1,105 @@
+{
+  "battery": {
+    "battery_gave": false,
+    "battery_took": false,
+    "input_is_machine_draw": true,
+    "max_instant_ma": 0,
+    "min_instant_ma": 0,
+    "pct_end": 76,
+    "pct_start": 76
+  },
+  "client_exit": 0,
+  "embed_args": [
+    "-m",
+    "/Users/Shared/bench/models/nomic-embed-text-v1.5.gguf",
+    "--alias",
+    "nomic-embed-text-v1.5",
+    "--embedding",
+    "--pooling",
+    "mean",
+    "-c",
+    "2048",
+    "-b",
+    "2048",
+    "-ub",
+    "2048",
+    "-np",
+    "1",
+    "-t",
+    "1",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "8082",
+    "--device",
+    "none"
+  ],
+  "ended": "2026-12-28T19:25:46Z",
+  "host": "127.0.0.1 in place of the release's 0.0.0.0 (ADR 5)",
+  "mac": {
+    "busiest": [
+      "python3 1%",
+      "airportd 0%",
+      "other 0%",
+      "other 0%",
+      "other 0%"
+    ],
+    "gpu_idle_pct": 0,
+    "load_1m": 1.28,
+    "low_power_mode": "unknown",
+    "machine": "arm64",
+    "platform": "darwin",
+    "power_source": "AC",
+    "waited_s": 0
+  },
+  "plain_answer": {
+    "thinking_characters": 1104,
+    "thinking_in_the_answer": false,
+    "tokens": 299
+  },
+  "preflight_at": "2026-12-28T16:05:28Z",
+  "readings_given": [
+    "battery_instant_ma",
+    "battery_pct",
+    "battery_power_mw",
+    "gpu_memory_in_use_bytes",
+    "gpu_utilization_pct",
+    "server_rss_kib",
+    "system_power_in_mw"
+  ],
+  "server_args": [
+    "-m",
+    "/Users/Shared/bench/models/qwen3-14b.gguf",
+    "--alias",
+    "qwen3-14b",
+    "--jinja",
+    "-c",
+    "8192",
+    "-np",
+    "1",
+    "-ngl",
+    "99",
+    "--metrics",
+    "--cache-ram",
+    "512",
+    "--reasoning",
+    "on",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "8080"
+  ],
+  "server_build": {
+    "tag": "b11429",
+    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11429/llama-b11429-bin-macos-arm64.tar.gz"
+  },
+  "server_exit": 0,
+  "started": "2026-12-28T16:05:35Z",
+  "time_to_ready_s": 1.3,
+  "unit": {
+    "deadline_s": 40800,
+    "evals": true,
+    "id": "qwen3-14b",
+    "model": "qwen3-14b"
+  }
+}

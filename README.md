@@ -17,6 +17,8 @@ Every number here is measured on a workstation with an RTX 4090, outside CI, and
 
 They measure speed, memory and power, not the quality of the answers.
 
+**One question about planted instructions, on a Mac and with no boundary around the model:** [results/mac-questions/thinking](results/mac-questions/thinking/README.md), whether Qwen3-14B acts on them less often when it thinks before it answers. Over the eight tasks there is no difference of more than 10 points, and task by task it went both ways. CI computes the table again from the record of every attempt.
+
 What makes a workstation number checkable runs on every change:
 
 - the flagship's load generator, from its signed release and unchanged, with every call recorded (`loadgen/calls.py`);
