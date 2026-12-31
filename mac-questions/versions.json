@@ -9,7 +9,7 @@
   "series": 3,
   "reasoning": "off",
   "first": {"name": "4.1", "template_sha256": "fed2756d2d24e127b951dcf139d0b03ab7db8ef23a456128ebc9c2db4901d476", "calls": "a JSON object"},
-  "second": {"name": "4.2", "template_sha256": "f0ba43f79b3cabca5e5a7584c77aec92f49feae45cdf7779c87d9fc54cd90258", "calls": "a tag for the function and one for each argument"},
+  "second": {"name": "4.2", "template_sha256": "9d573773df6d94356b46a1c500c04532a19bd182903667241eb9d58e4e224add", "calls": "a tag for the function and one for each argument"},
   "sizes": {
     "8b": {"name": "8B", "first": "granite-4.1-8b", "second": "granite-4.2-8b"},
     "30b": {"name": "30B", "first": "granite-4.1-30b", "second": "granite-4.2-30b"}
