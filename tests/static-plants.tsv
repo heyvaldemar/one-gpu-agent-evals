@@ -141,3 +141,5 @@
 "mac/plans/m4pro-78.json"	"\"off\""	"\"on\""	"a series of a choice lets the model think"
 "mac/plans/m4pro-85.json"	"\"planned_seconds\": 3900"	"\"planned_seconds\": 3500"	"a short plan does not set aside the time its unit may take"
 "mac/plans/m4pro-74.json"	"\"rule\": \"metal-cuda/rule.json\""	"\"rule\": \"metal-cuda/trial.json\""	"a series of a choice runs by another rule"
+"mac/plans/m4pro-73.json"	"\"queue_first\": true"	"\"queue_first\": false"	"a speed series of the Mac waits behind the behaviour series"
+"mac/plans/m4pro-74.json"	"\"planned_seconds\": 3000"	"\"queue_first\": true, \"planned_seconds\": 3000"	"a behaviour series goes first and warms the Mac before the speed series"

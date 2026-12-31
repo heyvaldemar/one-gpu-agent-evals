@@ -572,6 +572,8 @@ def files():
                 bad.append("%s differs from the comparison's plans in more than its model" % f)
             if rest(p, "series", "_about") != rest(its[0][1], "series", "_about"):
                 bad.append("the series of %s are not of one plan" % model)
+            if "queue_first" in p:
+                bad.append("%s goes first, and warms the Mac before the series that measure speed" % f)
             # They are for the ends of windows: an hour and a half at the most.
             if not 0 < p["units"][0].get("deadline_s", 0) + 600 <= p.get("planned_seconds", 0) <= 5400:
                 bad.append("%s does not say how long it takes, or its unit may take longer, or it is no short plan" % f)
@@ -601,7 +603,7 @@ def agents():
     kinds = [(m, asked, asked["levels"], ask["min_seconds"]) for m, asked in ask["machines"].items()]
     kinds += [(m, asked, [hour["level"]], hour["min_seconds"]) for m, asked in hour["machines"].items()]
     like = {"workstation": json.loads(text(ROOT, "workstation", "plans", "mac-twin-1.json")), "mac": json.loads(text(ROOT, "mac", "plans", "m4pro-30.json"))}
-    own = ("_about", "series", "units")
+    own = ("_about", "series", "units", "queue_first")
     for machine, asked, levels, seconds in kinds:
         if len(set(asked["plans"])) != rule["series"]:
             bad.append("there are not %d plans on the %s for %s" % (rule["series"], machine, asked["plans"]))
@@ -618,6 +620,8 @@ def agents():
                 bad.append("%s does not hold the rule's levels for the rule's time, the card at 450 W and on all cores" % name)
             if {k: v for k, v in p.items() if k not in own} != {k: v for k, v in like[machine].items() if k not in own}:
                 bad.append("%s differs from the machine's earlier plans in more than what it asks" % name)
+            if p.get("queue_first") is not (True if machine == "mac" else None):
+                bad.append("%s does not open a day on the Mac, or asks a queue the workstation does not have" % name)
             args = p["server"]["args"]
             if [args[args.index(a) + 1] for a in ("-c", "-np")] != [str(rule["slots"] * rule["tokens_a_slot"]), str(rule["slots"])]:
                 bad.append("%s serves with another context or other slots than the rule says" % name)
