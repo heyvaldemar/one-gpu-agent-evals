@@ -82,14 +82,15 @@ In CI, nothing: GitHub-hosted runners, open weights, no cloud account. On the wo
 The logger runs on a machine that is always on and is not measured itself, as a user of its own. Its file for a plug holds the plug's address and a hash made from its password. **That hash is as good as the password: it opens the plug fully, to switch it off as much as to read it.** Keep the file as you would a password, and the password hard to guess:
 
 - the plug's password is long and random, 12 characters at the least: HTTP is not encrypted, so whoever hears the network or poses as the plug can try passwords against one answer;
+- the plug's password is its own and used nowhere else: SHA-256 is fast, so the password itself can be guessed from a leaked file;
 - the file's owner is the logger's user and its mode is 0600; the logger refuses a file that anyone else can read;
 - the file never goes into a repository, a log, a message or a command's output;
 - if the file leaks, set a new password on the plug and run `--pair` again from a file with the address alone.
 
-The address goes into the file first, as `{"host": "ADDRESS"}`. The password is asked for once, at a terminal, and is not shown:
+The address goes into the file first, as `{"host": "ADDRESS"}`. The password is asked for once, at a terminal, and is not shown. Run it as the logger's user, not as root, whose file the logger could not read:
 
 ```bash
-python3 power/shelly_log.py --pair FILE
+sudo -u LOGGER_USER python3 power/shelly_log.py --pair FILE
 ```
 
 Days are kept compressed on that machine, and only the rows of each series go into the private repository of results.
