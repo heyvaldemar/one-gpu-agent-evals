@@ -216,6 +216,7 @@ check "a reading is one row, its plug and firmware in it, in that UTC day's file
 import os
 out = os.path.join(sys.argv[2], "rows")
 os.makedirs(out)
+os.umask(0)
 t, slept, logged = [1798761593.25], [], []  # 2026-12-31T23:59:53.250Z
 fake = Fake()
 plug = fake.plug()
@@ -236,7 +237,8 @@ done([sorted(os.listdir(out)) == ["station-2026-12-31.csv", "station-2027-01-01.
       b[1:] == ["2027-01-01T00:00:03.250Z,station,312.5,120.1,2.61,1000.75,2.2.2,0", "2027-01-01T00:00:23.250Z,station,312.5,120.1,2.61,1001.0,2.2.2,0"],
       slept == [5.0, 5.0, 5.0, 5, 10, 5.0],
       len(logged) == 2 and all("OSError" in x and HOST not in x and "route" not in x for x in logged),
-      open(os.path.join(out, "station.last-ok")).read() == "2027-01-01T00:00:23.250Z\n", odd])
+      open(os.path.join(out, "station.last-ok")).read() == "2027-01-01T00:00:23.250Z\n", odd,
+      os.stat(os.path.join(out, "station-2027-01-01.csv")).st_mode & 0o777 == 0o600])
 PY
 
 check "--pair asks for a password alone, completes each file for its user alone, with no password in it, and says nothing it was told" \
@@ -340,6 +342,7 @@ PY
 check "a series is read by its own machine's clock, out of a compressed day too, and its rows are written by themselves" \
       "the clocks' difference is lost, a compressed day is not read, or a series' rows are wrong or written over another's" <<'PY'
 import gzip, os
+os.umask(0)
 out, to = os.path.join(sys.argv[2], "clock"), os.path.join(sys.argv[2], "series")
 os.makedirs(out)
 os.makedirs(to)
@@ -372,6 +375,7 @@ done([plain["wh"] == 18.0 and plain["mean_w"] == 540.0, ahead["wh"] == behind["w
       json.loads(text) == plain and open(os.path.join(to, "wall-mac.json")).read() == text,
       rows[0] + "\n" == m.HEADER and len(rows) == 1 + 31,
       rows[1].startswith("2026-12-31T23:58:45.000Z,mac,360.0,") and rows[-1].startswith("2027-01-01T00:01:15.000Z,mac,720.0,"),
+      all(os.stat(os.path.join(to, x)).st_mode & 0o777 == 0o600 for x in ("wall-mac.csv", "wall-mac.json")),
       refused(m.of_series, out, "mac", A, B, "0", to, kinds=(FileExistsError,))] + odd)
 PY
 

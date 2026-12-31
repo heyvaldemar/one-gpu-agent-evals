@@ -84,6 +84,8 @@ MOST_OFFSET_S = 60
 
 
 def sha(text):
+    """SHA-256 because the plug's digest is made of it (RFC 7616): a slower
+    hash, right for a password that is only kept, would open no plug."""
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
@@ -253,7 +255,7 @@ class Writer(kl.Writer):
 
     def reading(self, t, values, fw, ms):
         path = os.path.join(self.out, "%s-%s.csv" % (self.label, time.strftime("%Y-%m-%d", time.gmtime(t))))
-        with os.fdopen(os.open(path, kl.NOFOLLOW | os.O_APPEND, 0o640), "a", encoding="utf-8") as f:
+        with os.fdopen(os.open(path, kl.NOFOLLOW | os.O_APPEND, 0o600), "a", encoding="utf-8") as f:
             if os.fstat(f.fileno()).st_size == 0:
                 f.write(HEADER)
             f.write(",".join([kl.stamp(t), self.label] + [kl.value(v) for v in values] + [fw, str(ms)]) + "\n")
@@ -346,7 +348,7 @@ def of_series(out, label, start, end, offset, to=None):
     if to is not None:
         rows = HEADER + "".join(",".join(r[k] for k in HEADER.strip().split(",")) + "\n" for r in lines)
         for name, what in (("csv", rows), ("json", text)):
-            with os.fdopen(os.open(os.path.join(to, "wall-%s.%s" % (label, name)), kl.NOFOLLOW | os.O_EXCL, 0o644), "w", encoding="utf-8") as f:
+            with os.fdopen(os.open(os.path.join(to, "wall-%s.%s" % (label, name)), kl.NOFOLLOW | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
                 f.write(what)
     return text
 
