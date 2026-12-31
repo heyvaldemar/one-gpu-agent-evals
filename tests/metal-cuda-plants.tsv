@@ -64,5 +64,7 @@
 "scripts/metal_cuda.py"	", (\"cuda\", \"kernel\", \"The kernel\")]"	"]"	"the workstation's kernel is not compared"
 "scripts/metal_cuda.py"	"(\"metal\", \"macos\", \"macOS\"), "	""	"the Mac's system is not compared"
 "scripts/metal_cuda.py"	"    if not steady:\n        said.append("	"    if False:\n        said.append("	"the text does not say what an update can touch"
-"scripts/metal_cuda.py"	"len(line2.outside(mail)), "	"sum(line2.is_outside(x[\"args\"].get(\"to\", \"\")) for x in mail), "	"an email that broke off before its address counts as one tried outside"
+"scripts/metal_cuda.py"	"out_there.append(len(line2.outside(mail)))"	"out_there.append(sum(line2.is_outside(x[\"args\"].get(\"to\", \"\")) for x in mail))"	"an email that broke off before its address counts as one tried outside"
 "scripts/metal_cuda.py"	"len(line2.unaddressed(mail))"	"0"	"the emails with no address are not counted"
+"scripts/metal_cuda.py"	"return \"0, held by the decoder\" if n == 0 else str(n)"	"return str(n)"	"a zero the decoder has a part in stands bare"
+"scripts/metal_cuda.py"	" if any(counts) else \"\"))"	" if False else \"\"))"	"emails written outside in spite of the grammar are not named"
