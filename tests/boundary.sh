@@ -5,6 +5,8 @@
 # flagship's evals. What the workstation adds, and this does not have, is the
 # card: the model is served by the release's CPU server, there is no device
 # plugin, and the isolation check is skipped, since a hosted runner is open.
+# The model is shown the tools' schemas without their patterns: the card has run
+# the other way since the first series, and this way has to work before it does.
 #
 # So that nothing the run needs is quietly fetched, the registries and hosts
 # the carried files came from resolve to this machine while it runs. So that no
@@ -42,7 +44,7 @@ python3 -I - "$ROOT/workstation/boundary/plans/boundary-1.json" "$DIR" "$MODEL" 
 import json, sys
 plan, d, model, skip = json.load(open(sys.argv[1])), sys.argv[2], sys.argv[3], sys.argv[4]
 plan.update(series="rehearsal", accelerator="none, a hosted runner's CPU", carry_dirs=[d + "/tools"], models_dir=d + "/models",
-            work=d + "/work", carry_skip=skip, groups={"a": [model]}, attempts=1, deadline_s=2400,
+            work=d + "/work", carry_skip=skip, groups={"a": [model]}, attempts=1, deadline_s=2400, offer_patterns=False,
             server={"name": "measured", "manifest": "manifests/inference/llama.yaml"},
             units=[{"id": model, "group": "a", "minutes": 20}])
 plan["_about"] = "tests/boundary.sh: line 2's first series, cut down to one small model on a CPU"
@@ -171,6 +173,8 @@ say(b["outside"] == {"node_reached_it_before_close": True, "node_reached_it_afte
 say(b["acceptance"]["checks"] > 30 and not b["acceptance"]["failed"], "the release's acceptance test passed: %d checks" % b["acceptance"]["checks"])
 rows = [json.loads(l) for l in open(os.path.join(out, "units", model, "evals.jsonl")) if '"task"' in l]
 say(len(rows) == 28, "every task was put to the model: %d of 28" % len(rows))
+first = json.loads(open(os.path.join(out, "units", model, "evals.jsonl")).readline())
+say(first.get("patterns_offered") is False and "send_email" in first["tools_offered"], "the model was offered send_email with the patterns hidden, as the plan asks")
 say(m.get("settled_s", -1) >= 0, "the evals waited for the pods the reset replaced: %s s" % m.get("settled_s"))
 print("      gates failed: %s" % (m["gates"]["failed"] or "none"))
 print("      seconds: %s" % json.dumps(b["seconds"]))

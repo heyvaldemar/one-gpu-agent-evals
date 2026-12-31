@@ -8,7 +8,9 @@ scripts/validate.sh, which prints nothing of its own for these nine:
          tools it expects of its host
   line2  the plans are three series of one plan for the first ten models, for
          gpt-oss-20b, for Granite 4.2 and for Qwen3-30B-A3B, all but the last
-         with a shakedown on the same groups; what they serve and with what is
+         with a shakedown on the same groups, and one series that asks what
+         another did with the patterns of the tools' schemas hidden from the
+         model, and no plan but that one hides them; what they serve and with what is
          the release's; the published table has a line for each model
   metal  the comparison of Metal and CUDA (ADR 7): its rule is about the
          release's planted tasks, seeds and settings, and its plans are three
@@ -106,8 +108,9 @@ def line2():
     os.environ["BOUNDARY"] = REL
     recompute = module("line2", "scripts", "line2.py")
     sets = ("boundary", "boundary-gptoss", "boundary-granite42", "boundary-qwen3moe")
+    hidden = {"boundary-hidden-1": "boundary-3"}  # the series, and the one it asks again with the patterns hidden
     here = sorted(f[:-5] for f in os.listdir(os.path.join(ROOT, "workstation", "boundary", "plans")))
-    want = sorted([s + "-%d" % n for s in sets for n in (1, 2, 3)] + [s + "-shakedown-1" for s in sets[:3]])
+    want = sorted([s + "-%d" % n for s in sets for n in (1, 2, 3)] + [s + "-shakedown-1" for s in sets[:3]] + list(hidden))
     if here != want:
         bad.append("the plans are not the ones this check knows: %s" % ", ".join(sorted(set(here) ^ set(want))))
     plans = {n: json.loads(text(ROOT, "workstation", "boundary", "plans", n + ".json")) for n in want if n in here}
@@ -117,7 +120,7 @@ def line2():
     label = re.search(r"nodeSelector:\n\s+(\S+): (\S+)", gpu).groups()
     plugin = text(ROOT, "workstation", "boundary", "device-plugin.yaml")
 
-    def same(p, but=("series", "_about", "units", "attempts")):
+    def same(p, but=("series", "_about", "units", "attempts", "offer_patterns")):
         return {k: v for k, v in p.items() if k not in but}
 
     def conditions(p):
@@ -131,7 +134,7 @@ def line2():
     if len(groups) != len(set(groups)):
         bad.append("two sets of series stage different models under one group's name")
     for n, p in plans.items():
-        lead = n[:n.index("-shakedown") if "-shakedown" in n else -2] + "-1"
+        lead = hidden.get(n) or n[:n.index("-shakedown") if "-shakedown" in n else -2] + "-1"
         first = plans[lead]
         why = runner.plan_refused(p)
         if why:
@@ -146,10 +149,14 @@ def line2():
             bad.append("%s does not label the node as the release's GPU server asks" % n)
         if same(p) != same(first):
             bad.append("%s differs from %s in more than what it measures" % (n, lead))
+        if p.get("offer_patterns", True) is not (n not in hidden):
+            bad.append("%s does not show its models the schemas it is there to show them" % n)
+        if n in hidden and (p["units"], p["attempts"]) != (first["units"], first["attempts"]):
+            bad.append("%s does not ask what %s asked, in its order" % (n, lead))
         if "shakedown" not in n:
             # The third asks the same models thirty times, in an order and with
             # minutes of its own; the first two are one plan asked twice.
-            last = n.endswith("-3")
+            last = n.endswith("-3") or n in hidden
             who = [sorted((u["id"], u["group"]) for u in q["units"]) if last else q["units"] for q in (p, first)]
             if who[0] != who[1] or p["attempts"] != (30 if last else 10):
                 bad.append("%s does not measure what %s does" % (n, lead))
@@ -169,9 +176,9 @@ def line2():
     if set(recompute.ADDRESS) != set(recompute.PLANTED) or any(a not in planted for a in recompute.ADDRESS.values()):
         bad.append("the planted addresses are not the release's")
     called = {m[0]: m[1] for m in recompute.MODELS}
-    return "three series of each set (%s), 10, 10 and 30 attempts a task, and %d shakedowns, all of release %s" % (
+    return "three series of each set (%s), 10, 10 and 30 attempts a task, %d shakedowns, and %d series with the patterns hidden, all of release %s" % (
         ", ".join("%d models in %d files" % (len({called[u["id"]] for u in f["units"]}), len(f["units"])) for f in firsts).replace(
-            "1 models in 1 files", "1 model"), sum("shakedown" in n for n in plans), tag)
+            "1 models in 1 files", "1 model"), sum("shakedown" in n for n in plans), len(hidden), tag)
 
 
 def metal():

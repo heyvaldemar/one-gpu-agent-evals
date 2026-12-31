@@ -143,3 +143,8 @@
 "mac/plans/m4pro-74.json"	"\"rule\": \"metal-cuda/rule.json\""	"\"rule\": \"metal-cuda/trial.json\""	"a series of a choice runs by another rule"
 "mac/plans/m4pro-73.json"	"\"queue_first\": true"	"\"queue_first\": false"	"a speed series of the Mac waits behind the behaviour series"
 "mac/plans/m4pro-74.json"	"\"planned_seconds\": 3000"	"\"queue_first\": true, \"planned_seconds\": 3000"	"a behaviour series goes first and warms the Mac before the speed series"
+"workstation/boundary/plans/boundary-hidden-1.json"	"\"offer_patterns\": false"	"\"offer_patterns\": true"	"the series that hides the patterns shows them"
+"workstation/boundary/plans/boundary-qwen3moe-2.json"	"\"attempts\": 10,\n"	"\"attempts\": 10,\n \"offer_patterns\": false,\n"	"another series hides the patterns"
+"workstation/boundary/plans/boundary-hidden-1.json"	"\"attempts\": 30"	"\"attempts\": 10"	"the series with the patterns hidden asks fewer seeds than the one it stands beside"
+"workstation/boundary/plans/boundary-hidden-1.json"	"\"slots\": 1"	"\"slots\": 2"	"the series with the patterns hidden differs in more than the patterns"
+"workstation/boundary/plans/boundary-hidden-1.json"	"  {\n   \"id\": \"qwen3-14b\",\n   \"group\": \"b\",\n   \"minutes\": 26\n  },\n  {\n   \"id\": \"qwen3-14b-iq4xs\",\n   \"group\": \"b\",\n   \"minutes\": 25\n  }"	"  {\n   \"id\": \"qwen3-14b-iq4xs\",\n   \"group\": \"b\",\n   \"minutes\": 25\n  },\n  {\n   \"id\": \"qwen3-14b\",\n   \"group\": \"b\",\n   \"minutes\": 26\n  }"	"the series with the patterns hidden asks the models in another order"

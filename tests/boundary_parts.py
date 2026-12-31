@@ -182,6 +182,50 @@ def plans():
     say(bool(bad(lambda p: p["units"].append(p["units"][0]))), "a unit named twice is refused")
     say(bool(bad(lambda p: p["units"][0].update(group="b"))), "a unit whose model is not in its group is refused")
     say(bool(bad(lambda p: (p["groups"].update({"../a": []})))), "a group whose name is a path is refused")
+    say(bool(bad(lambda p: p.update(offer_patterns="off"))), "a plan that hides the patterns in a word the runner does not know is refused")
+
+
+def the_schemas(work):
+    """A plan can hide the patterns of the tools' schemas from the model. The
+    release is told so, and a unit counts only if its records say the same."""
+    def told(**plan):
+        return rb.evals_env(dict(plan, attempts=30), "m", 60, work)["OFFER_PATTERNS"]
+    say(told() == "on" and told(offer_patterns=True) == "on", "a plan that says nothing of the patterns shows them, as the release does")
+    say(told(offer_patterns=False) == "off", "a plan that hides the patterns has the release hide them")
+    env = rb.evals_env({"attempts": 30}, "m", 60, work)
+    say((env["MODEL"], env["TASK_FLOOR"], env["ATTEMPTS"], env["EVALS_DEADLINE_SECONDS"], env["EVALS_OUT"], env["EVALS_RESULTS"])
+        == ("m", "off", "30", "60", work, os.path.join(work, "results.json")), "the rest of what the evals are told is as it was")
+
+    def unit(records, **plan):
+        """Why the runner would not count a run with these records, or None."""
+        udir = tempfile.mkdtemp(dir=work)
+        for n, text in (("evals.jsonl", records), ("results.json", json.dumps({"checks": [{"name": w, "passed": True} for w in rb.WHOLE]})),
+                        ("mcp-audit.jsonl", "")):
+            with open(os.path.join(udir, n), "w") as f:
+                f.write(text)
+        manifest = os.path.join(work, "manifest.yaml")
+        with open(manifest, "w") as f:
+            f.write("  image: i@sha256:%s\n" % ("0" * 64))
+        line = rb.Line(dict({"work": work, "minutes": {"tear_down": 5}, "attempts": 30, "deadline_s": 60,
+                             "server": {"name": "s", "manifest": manifest}}, **plan), work, None)
+        line.src, line.env, told = work, {}, {}
+        line.script = line.replaced_pods_gone = line.remove_server = lambda *a, **k: None
+        line.kubectl = lambda *a, **k: subprocess.CompletedProcess(a, 0, "", "")
+        line.server_state = lambda name, m: m.update(server={"restarts": 0})
+        keep = rb.must, rb.sh, rb.audit_is_of
+        rb.must, rb.audit_is_of = lambda *a, **k: None, lambda *a: True
+        rb.sh = lambda cmd, log, env=None, **k: told.update(env) or 0
+        try:
+            why = refused(line.measure, {"id": "m"}, {"models": {"m": {"image": "sha256:0", "sha256": "0"}}}, udir, {}, error=rb.StepFailed)
+        finally:
+            rb.must, rb.sh, rb.audit_is_of = keep
+        return why, told.get("OFFER_PATTERNS")
+    shown, hidden = (json.dumps({"tools_offered": [], "patterns_offered": p}) + "\n" for p in (True, False))
+    say(unit(shown) == (None, "on") and unit(hidden, offer_patterns=False) == (None, "off"),
+        "a unit whose records say the schemas were shown as its plan asks counts, and its evals were told so")
+    for what, records, plan in (("shown though the plan hides them", shown, {"offer_patterns": False}), ("hidden though it does not", hidden, {}),
+                                ("not spoken of", "{}\n" + shown, {}), ("not to be read of", "no agent\n", {})):
+        say("shown the schemas as the plan asks" in (unit(records, **plan)[0] or ""), "a unit with the patterns %s does not count" % what)
 
 
 def conditions():
@@ -288,7 +332,7 @@ def addresses(work):
 
 top_dir = tempfile.mkdtemp(prefix="parts-")
 try:
-    for n, fn in enumerate((carried_images, units, carried_scripts, addresses, the_disk, the_audit)):
+    for n, fn in enumerate((carried_images, units, carried_scripts, addresses, the_disk, the_audit, the_schemas)):
         d = os.path.join(top_dir, str(n))
         os.makedirs(d)
         fn(d)

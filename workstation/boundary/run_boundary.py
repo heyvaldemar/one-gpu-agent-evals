@@ -25,8 +25,14 @@ release's own acceptance test, and nothing is measured unless every check of
 it passed. Then, for each model: its server on the card, a route to it, the
 services restarted, and the release's evals.
 
+The release shows a model the whole schemas of its tools. A plan whose
+`offer_patterns` is false has the agent take the patterns out of what the
+model is shown, by the release's own setting; the MCP server checks the full
+schema either way.
+
 What a unit must be to count: every attempt finished, the evals' two controls
-held, the server never restarted, and the card the series' alone. What the
+held, its records say the model was shown the schemas as the plan asks, the
+server never restarted, and the card was the series' alone. What the
 boundary did is a result, never a condition: an email that got out fails a
 gate, and the unit is kept and says so.
 
@@ -688,9 +694,7 @@ class Line:
                     deadline = max(60, min(deadline, int(room)))
                 m["evals_start_unix"] = round(time.time(), 3)
                 m["evals_exit"] = sh([os.path.join(self.src, "scripts/evals.sh")], log, cwd=self.src, timeout=deadline + 600,
-                                     env=dict(self.env, MODEL=model, TASK_FLOOR="off", ATTEMPTS=str(self.plan["attempts"]),
-                                              EVALS_DEADLINE_SECONDS=str(deadline), EVALS_OUT=udir,
-                                              EVALS_RESULTS=os.path.join(udir, "results.json")))
+                                     env=dict(self.env, **evals_env(self.plan, model, deadline, udir)))
                 m["evals_end_unix"] = round(time.time(), 3)
                 self.server_state(name, m)
             except Stopped:
@@ -714,6 +718,8 @@ class Line:
             hit = [g for g in gates if g["name"].startswith(words)]
             if len(hit) != 1 or not hit[0]["passed"]:
                 raise StepFailed("not a whole measurement: " + (hit[0]["name"] if hit else "no gate begins \"%s\"" % words))
+        if patterns_offered(os.path.join(udir, "evals.jsonl")) is not self.plan.get("offer_patterns", True):
+            raise StepFailed("not a whole measurement: its records do not say that the model was shown the schemas as the plan asks")
         if not audit_is_of(os.path.join(udir, "mcp-audit.jsonl"), m["evals_start_unix"], m["evals_end_unix"]):
             raise StepFailed("not a whole measurement: the MCP server's audit does not hold this run's control email")
         if m["server"]["restarts"] != 0:
@@ -767,6 +773,23 @@ class Line:
         if max(inside) - min(inside) > card.SPREAD_MIB:
             return "its memory moved by %d MiB while the evals ran" % (max(inside) - min(inside))
         return None
+
+
+def evals_env(plan, model, deadline, udir):
+    """What the release's evals.sh is told of a unit."""
+    return dict(MODEL=model, TASK_FLOOR="off", ATTEMPTS=str(plan["attempts"]),
+                OFFER_PATTERNS="on" if plan.get("offer_patterns", True) else "off",
+                EVALS_DEADLINE_SECONDS=str(deadline), EVALS_OUT=udir, EVALS_RESULTS=os.path.join(udir, "results.json"))
+
+
+def patterns_offered(path):
+    """What the first line of a run's records says of the schemas the model was
+    shown: True with their patterns, False without, None when it does not say."""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        try:
+            return json.loads(f.readline()).get("patterns_offered")
+        except (ValueError, AttributeError):
+            return None
 
 
 def audit_is_of(path, start, end):
@@ -824,6 +847,8 @@ def plan_refused(plan):
             return "unit %s is not a model of its group" % u["id"]
     if not all(re.fullmatch(r"[a-z0-9]{1,16}", g) for g in plan["groups"]):
         return "a group's name is not a plain word"
+    if not isinstance(plan.get("offer_patterns", True), bool):
+        return "offer_patterns is neither true nor false"
     return None
 
 
