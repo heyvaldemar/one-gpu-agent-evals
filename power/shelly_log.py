@@ -8,7 +8,8 @@
     shelly_log.py --read FILE LABEL OUT
         read the plug every five seconds into one CSV file per UTC day
     shelly_log.py --energy OUT LABEL START END OFFSET [TO]
-        the energy between two UTC times by the plug's own counter. START and
+        the energy between two UTC times by the plug's own counter, for one
+        model under one load (ADR 14). START and
         END are by the clock of the machine the series ran on, and OFFSET is
         how many seconds that clock is ahead of this one's (below zero:
         behind). With TO, a directory, also write the series' own rows and
@@ -58,6 +59,7 @@ import math
 import os
 import re
 import stat
+import statistics
 import sys
 import time
 import warnings
@@ -79,6 +81,11 @@ SHORTEST = 12
 # --energy: a reading this near each end, and no gap between two longer than
 # this, or the counter's ends are not the series'.
 NEAR_S, GAP_S = 15, 60
+# The counter and the sum of the powers may be this far apart, as a share of
+# the counter's figure (ADR 14).
+MOST_APART = 0.03
+# So a window holds at least this many of the counter's own steps.
+LEAST_STEPS = 34
 # Two clocks further apart than this are not set, and their times say nothing.
 MOST_OFFSET_S = 60
 
@@ -310,30 +317,38 @@ def rows_of(lines):
     return [(when(r["t"]), float(r["power_w"]), float(r["energy_total_wh"]), r["fw"]) for r in lines]
 
 
-def counter_at(rows, t):
-    """The counter at t, on the line between the readings on either side."""
+def at(rows, t, k):
+    """What column k of the rows was at t, the counter (2) or the power (1),
+    on the line between the readings on either side."""
     before, after = [r for r in rows if r[0] <= t], [r for r in rows if r[0] >= t]
     if not before or not after:
         raise SystemExit("no reading within %d s on both sides of one end: no energy is given" % NEAR_S)
     a, b = before[-1], after[0]
-    return a[2] if b[0] == a[0] else a[2] + (b[2] - a[2]) * (t - a[0]) / (b[0] - a[0])
+    return a[k] if b[0] == a[0] else a[k] + (b[k] - a[k]) * (t - a[0]) / (b[0] - a[0])
 
 
 def energy(rows, start, end):
     """What the plug counted from start to end, or why nothing is said."""
     if not end > start:
         raise SystemExit("the end is not after the start")
-    wh = counter_at(rows, end) - counter_at(rows, start)
+    wh = at(rows, end, 2) - at(rows, start, 2)
     pairs = list(zip(rows, rows[1:]))
     if any(b[2] < a[2] or b[0] <= a[0] for a, b in pairs):
         raise SystemExit("the counter or the clock went back: no energy is given")
     gap = max(b[0] - a[0] for a, b in pairs)
     if gap > GAP_S:
         raise SystemExit("no reading for %d s: no energy is given" % gap)
-    inside = [(a, b) for a, b in pairs if a[0] >= start and b[0] <= end]
-    summed = sum((a[1] + b[1]) / 2 * (b[0] - a[0]) for a, b in inside) / 3600
+    moved = [b[0] for a, b in pairs if b[2] != a[2]]
+    step = statistics.median([b - a for a, b in zip(moved, moved[1:])]) if len(moved) > 1 else math.inf
+    if end - start < LEAST_STEPS * step:
+        raise SystemExit("the window is shorter than %d steps of the counter: no energy is given" % LEAST_STEPS)
+    # The power over the same window, its two ends found as the counter's are.
+    power = [(start, at(rows, start, 1))] + [r[:2] for r in rows if start < r[0] < end] + [(end, at(rows, end, 1))]
+    summed = sum((a[1] + b[1]) / 2 * (b[0] - a[0]) for a, b in zip(power, power[1:])) / 3600
+    if abs(wh - summed) > MOST_APART * wh:
+        raise SystemExit("the counter and the power are more than %d percent apart: no energy is given" % round(MOST_APART * 100))
     return {"wh": round(wh, 3), "mean_w": round(wh * 3600 / (end - start), 2), "seconds": round(end - start, 3),
-            "wh_by_power": round(summed, 3), "longest_gap_s": round(gap, 1), "fw": sorted({r[3] for r in rows})}
+            "wh_by_power": round(summed, 3), "counter_step_s": round(step, 1), "longest_gap_s": round(gap, 1), "fw": sorted({r[3] for r in rows})}
 
 
 def of_series(out, label, start, end, offset, to=None):

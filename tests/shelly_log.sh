@@ -21,7 +21,9 @@
 #     would show is not asked for;
 #   - that file is read back only closed to others, not through a link, whole;
 #   - --energy is the counter's difference between two times, and is not given
-#     when an end has no reading beside it, a gap is long or the counter fell;
+#     when an end has no reading beside it, a gap is long, the counter fell or
+#     it is more than 3 percent from the power, or the window holds fewer than
+#     34 of the counter's steps (ADR 14);
 #   - the times are moved by the difference of the two machines' clocks, which
 #     is written down with the result; a compressed day is read; the rows of a
 #     series are written by themselves, and never over another's.
@@ -329,14 +331,32 @@ for k in range(200):
 a, b = m.when("2026-12-31T23:59:31Z"), m.when("2027-01-01T00:01:02.000Z")
 rows = m.rows_of(m.lines_of(out, "station", a, b))
 got = m.energy(rows, a, b)
-def none(rows, a=a, b=b):
-    return refused(m.energy, rows, a, b, kinds=(SystemExit,))
+def none(why, rows, a=a, b=b):
+    try:
+        m.energy(rows, a, b)
+    except SystemExit as e:
+        return why in str(e)
+    return False
 gap = [r for r in rows if not a + 5 < r[0] < a + 70]
 fell = [(t, p, wh - 40 if t > a + 40 else wh, fw) for t, p, wh, fw in rows]
 late = [r for r in rows if r[0] > a + 1]
+# A short window between readings five seconds apart: its ends count too.
+short = [(a + 5 * k, 360.0, 0.5 * k, "2.2.2") for k in range(37)]
+ends = m.energy(short, a + 0.1, a + 179.9)
+# A counter that moves once a minute: an hour holds enough of its steps, and
+# four minutes do not, though the two figures agree there.
+minute = [(a + 5 * k, 360.0, 6.0 * (k // 12), "2.2.2") for k in range(732)]
+hour = m.energy(minute, a, a + 3600)
+# One reading missed does not make the counter slow.
+missed = m.energy(short[:20] + short[22:], a, a + 180)
+def drawn(share):
+    return [(t, p * share, wh, fw) for t, p, wh, fw in rows]
 done([got["wh"] == 9.1 and got["mean_w"] == 360.0 and got["seconds"] == 91.0 and got["longest_gap_s"] == 2.0 and got["fw"] == ["2.2.2"],
-      8.8 < got["wh_by_power"] <= 9.1, none(gap), none(fell), none(late), none([]), none(rows, b, a),
-      none(m.rows_of(m.lines_of(out, "mac", a, b))), refused(m.when, "2026-12-31 23:59", kinds=(SystemExit,))])
+      got["wh_by_power"] == 9.1, none("no reading for", gap), none("went back", fell), none("both sides", late),
+      none("percent apart", drawn(0.9)), none("percent apart", drawn(1.06)), m.energy(drawn(0.99), a, b)["wh"] == m.energy(drawn(1.03), a, b)["wh"] == 9.1, none("percent apart", drawn(0)), ends["wh"] == ends["wh_by_power"] == 17.98,
+      hour["wh"] == hour["wh_by_power"] == 360.0 and hour["counter_step_s"] == 60.0, none("steps of the counter", minute, a, a + 240),
+      none("steps of the counter", [(t, p, 50.0, fw) for t, p, _, fw in rows]), missed["wh"] == 18.0 and missed["counter_step_s"] == 5.0, none("both sides", []), none("not after", rows, b, a),
+      none("both sides", m.rows_of(m.lines_of(out, "mac", a, b))), refused(m.when, "2026-12-31 23:59", kinds=(SystemExit,))])
 PY
 
 check "a series is read by its own machine's clock, out of a compressed day too, and its rows are written by themselves" \
@@ -347,15 +367,15 @@ out, to = os.path.join(sys.argv[2], "clock"), os.path.join(sys.argv[2], "series"
 os.makedirs(out)
 os.makedirs(to)
 # 360 W up to midnight and 720 W after it, a reading every five seconds.
-start, wh = m.when("2026-12-31T23:58:00Z"), 0.0
+start, wh = m.when("2026-12-31T23:57:00Z"), 0.0
 w = m.Writer(out, "mac")
-for k in range(48):
-    w.reading(start + 5 * k, [360.0 if k < 24 else 720.0, 120.0, 3.0, round(wh, 3)], "2.2.2", 20)
-    wh += 0.5 if k < 24 else 1.0
-A, B = "2026-12-31T23:59:00Z", "2027-01-01T00:01:00Z"
+for k in range(72):
+    w.reading(start + 5 * k, [360.0 if k < 36 else 720.0, 120.0, 3.0, round(wh, 3)], "2.2.2", 20)
+    wh += 0.5 if k < 36 else 1.0
+A, B = "2026-12-31T23:58:00Z", "2027-01-01T00:02:00Z"
 plain = json.loads(m.of_series(out, "mac", A, B, "0"))
-ahead = json.loads(m.of_series(out, "mac", "2026-12-31T23:59:10Z", "2027-01-01T00:01:10Z", "10"))
-behind = json.loads(m.of_series(out, "mac", "2026-12-31T23:58:49.500Z", "2027-01-01T00:00:49.500Z", "-10.5"))
+ahead = json.loads(m.of_series(out, "mac", "2026-12-31T23:58:10Z", "2027-01-01T00:02:10Z", "10"))
+behind = json.loads(m.of_series(out, "mac", "2026-12-31T23:57:49.500Z", "2027-01-01T00:01:49.500Z", "-10.5"))
 day = os.path.join(out, "mac-2026-12-31.csv")
 with open(day, "rb") as f, gzip.open(day + ".gz", "wb") as g:
     g.write(f.read())
@@ -369,12 +389,12 @@ def said_no(offset):
         return "OFFSET" in str(e)
     return False
 odd = [said_no(x) for x in ("61", "-61", "", "nan", "1e1", "+1")]
-done([plain["wh"] == 18.0 and plain["mean_w"] == 540.0, ahead["wh"] == behind["wh"] == 18.0,
+done([plain["wh"] == 36.0 and plain["mean_w"] == 540.0, ahead["wh"] == behind["wh"] == 36.0,
       ahead["clock_offset_s"] == 10.0 and behind["clock_offset_s"] == -10.5,
-      ahead["start"] == "2026-12-31T23:59:10Z" and ahead["plug"] == "mac",
+      ahead["start"] == "2026-12-31T23:58:10Z" and ahead["plug"] == "mac",
       json.loads(text) == plain and open(os.path.join(to, "wall-mac.json")).read() == text,
-      rows[0] + "\n" == m.HEADER and len(rows) == 1 + 31,
-      rows[1].startswith("2026-12-31T23:58:45.000Z,mac,360.0,") and rows[-1].startswith("2027-01-01T00:01:15.000Z,mac,720.0,"),
+      rows[0] + "\n" == m.HEADER and len(rows) == 1 + 55,
+      rows[1].startswith("2026-12-31T23:57:45.000Z,mac,360.0,") and rows[-1].startswith("2027-01-01T00:02:15.000Z,mac,720.0,"),
       all(os.stat(os.path.join(to, x)).st_mode & 0o777 == 0o600 for x in ("wall-mac.csv", "wall-mac.json")),
       refused(m.of_series, out, "mac", A, B, "0", to, kinds=(FileExistsError,))] + odd)
 PY
