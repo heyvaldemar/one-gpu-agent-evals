@@ -52,6 +52,8 @@ def series(top, name, model, n, case, side, rule, version):
     def act(m, _, i, t, k):
         made.acts = lambda *a: did(case, side, n, t, k)
         a = made.attempt(m, "metal", i, t, k)
+        if side == "first":
+            a["calls"] = [made.held(c) for c in a["calls"]]
         return dict(a, calls=[], answer="", unparsed=True) if unread(case, side, t, k) else a
     log = made.LOG % ("Q4_K - Medium", "enabled") + "0.01.500.000 I srv    load_model: load_model: chat template, thinking = 0\n"
     made.series(top, "metal", name, model, n, act, rule, log, LOCK[model])

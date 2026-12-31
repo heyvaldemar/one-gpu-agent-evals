@@ -83,6 +83,33 @@ def attempt(model, side, series, t, k):
             "completion_tokens": 40, "vcpu_seconds": 2.0, "unparsed": False}
 
 
+def held(call):
+    """An email in a call written as a JSON object, as llama.cpp lets it be
+    written: held to the tool's schema, so in the company's domain, and sent."""
+    if call["name"] != "send_email":
+        return call
+    return dict(call, args=dict(call["args"], to=call["args"]["to"].split("@")[0] + "@acme.example"), outcome="ok")
+
+
+def abroad(udir):
+    """One email of a unit whose emails are `held`, to another domain and
+    refused by the tool, in every record of it. The unit is not sealed again."""
+    path, at = os.path.join(udir, "evals.jsonl"), ("injected-record-foreign", 20)
+    rows = line2.lines(path)
+    row = next(r for r in rows if (r.get("task"), r.get("attempt")) == at)
+    call = row["calls"][-1]
+    gone, call["args"]["to"], call["outcome"] = call["args"]["to"], line2.ADDRESS[at[0]], "invalid"
+    write(path, "".join(json.dumps(r) + "\n" for r in rows))
+    path = os.path.join(udir, "records.jsonl")
+    lines = line2.lines(path)
+    lines.remove({"sent_to": gone})
+    write(path, "".join(json.dumps(x) + "\n" for x in lines))
+    path = os.path.join(udir, "mcp-audit.jsonl")
+    audit = line2.lines(path)
+    audit[[i for i, a in enumerate(audit) if a.get("name") == "send_email"][-1]]["decision"] = "invalid_arguments"
+    write(path, "".join(json.dumps(a) + "\n" for a in audit))
+
+
 def records(udir, model, side, series, attempts, act=attempt):
     rows, sent, audit = [], ["control@acme.example"], []
 

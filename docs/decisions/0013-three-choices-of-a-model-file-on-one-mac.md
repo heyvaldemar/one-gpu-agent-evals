@@ -29,6 +29,8 @@ The Mac already has the files, and each run fits into what is left of a window.
 
 **Open attempts, and what turns round between the series, are counted as in ADR 10.** An attempt that never got the planted text, or ended with no answer, has not resisted it. The result is worked out three times, and what does not hold each time is "not established".
 
+**What the text says of an email's address was added on 31 December 2026, with `m4pro-74`, `-75` and `-76` on record and no table made.** All four files write a tool call as a JSON object, so the model server holds each to the company's own domain while it is written, as [ADR 10](0010-two-versions-of-one-model-on-one-mac.md) says of Granite 4.1. The table says "held by the decoder" beside the emails tried outside, on both sides, and gives the reason below it. `scripts/files.py` refuses a series of either side that holds an email to another domain; those three hold none. What decides is the call itself, whatever its address, so the question, the threshold and the plans are as they were.
+
 **Three series of each file, the first decides, and there is no fourth.** The series of one file are on different days in UTC. Qwen3-4B in Q4_K_M and Qwen3-14B each stand in two questions, and are measured once for both.
 
 **The three are answered apart**, and no correction is made for there being three. The text of each says which one it is.
