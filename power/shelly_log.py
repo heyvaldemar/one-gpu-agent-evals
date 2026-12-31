@@ -79,6 +79,9 @@ SHORTEST = 12
 # --energy: a reading this near each end, and no gap between two longer than
 # this, or the counter's ends are not the series'.
 NEAR_S, GAP_S = 15, 60
+# The counter and the sum of the powers may be this far apart, as a share of
+# the counter's figure (ADR 14).
+MOST_APART = 0.03
 # Two clocks further apart than this are not set, and their times say nothing.
 MOST_OFFSET_S = 60
 
@@ -332,6 +335,8 @@ def energy(rows, start, end):
         raise SystemExit("no reading for %d s: no energy is given" % gap)
     inside = [(a, b) for a, b in pairs if a[0] >= start and b[0] <= end]
     summed = sum((a[1] + b[1]) / 2 * (b[0] - a[0]) for a, b in inside) / 3600
+    if abs(wh - summed) > MOST_APART * wh:
+        raise SystemExit("the counter and the power are more than %d percent apart: no energy is given" % round(MOST_APART * 100))
     return {"wh": round(wh, 3), "mean_w": round(wh * 3600 / (end - start), 2), "seconds": round(end - start, 3),
             "wh_by_power": round(summed, 3), "longest_gap_s": round(gap, 1), "fw": sorted({r[3] for r in rows})}
 

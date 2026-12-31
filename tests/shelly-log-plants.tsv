@@ -50,6 +50,8 @@
 "power/shelly_log.py"	"any(b[2] < a[2] or b[0] <= a[0] for a, b in pairs)"	"False"	"an energy is given though the counter fell"
 "power/shelly_log.py"	"    if not before or not after:\n"	"    if not before and not after:\n"	"an energy is given with no reading beside one of its ends"
 "power/shelly_log.py"	"a[2] + (b[2] - a[2]) * (t - a[0]) / (b[0] - a[0])"	"a[2]"	"an end between two readings takes the earlier one's count"
+"power/shelly_log.py"	"    if abs(wh - summed) > MOST_APART * wh:\n"	"    if False:\n"	"a counter that does not agree with the power is believed"
+"power/shelly_log.py"	"MOST_APART = 0.03"	"MOST_APART = 0.08"	"the counter may be further from the power than ADR 14 says"
 "power/shelly_log.py"	"round(wh * 3600 / (end - start), 2)"	"round(wh / (end - start), 2)"	"the mean power is not in watts"
 "power/shelly_log.py"	"    if not end > start:\n"	"    if False:\n"	"an end before its start is taken"
 "power/shelly_log.py"	"LABEL = re.compile(r\"[a-z0-9-]{1,32}\")"	"LABEL = re.compile(r\".{1,32}\")"	"a label that is no plain name is taken"

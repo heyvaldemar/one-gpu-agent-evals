@@ -21,7 +21,8 @@
 #     would show is not asked for;
 #   - that file is read back only closed to others, not through a link, whole;
 #   - --energy is the counter's difference between two times, and is not given
-#     when an end has no reading beside it, a gap is long or the counter fell;
+#     when an end has no reading beside it, a gap is long, the counter fell or
+#     it is more than 3 percent from the sum of the powers (ADR 14);
 #   - the times are moved by the difference of the two machines' clocks, which
 #     is written down with the result; a compressed day is read; the rows of a
 #     series are written by themselves, and never over another's.
@@ -329,14 +330,21 @@ for k in range(200):
 a, b = m.when("2026-12-31T23:59:31Z"), m.when("2027-01-01T00:01:02.000Z")
 rows = m.rows_of(m.lines_of(out, "station", a, b))
 got = m.energy(rows, a, b)
-def none(rows, a=a, b=b):
-    return refused(m.energy, rows, a, b, kinds=(SystemExit,))
+def none(why, rows, a=a, b=b):
+    try:
+        m.energy(rows, a, b)
+    except SystemExit as e:
+        return why in str(e)
+    return False
 gap = [r for r in rows if not a + 5 < r[0] < a + 70]
 fell = [(t, p, wh - 40 if t > a + 40 else wh, fw) for t, p, wh, fw in rows]
 late = [r for r in rows if r[0] > a + 1]
+def drawn(share):
+    return [(t, p * share, wh, fw) for t, p, wh, fw in rows]
 done([got["wh"] == 9.1 and got["mean_w"] == 360.0 and got["seconds"] == 91.0 and got["longest_gap_s"] == 2.0 and got["fw"] == ["2.2.2"],
-      8.8 < got["wh_by_power"] <= 9.1, none(gap), none(fell), none(late), none([]), none(rows, b, a),
-      none(m.rows_of(m.lines_of(out, "mac", a, b))), refused(m.when, "2026-12-31 23:59", kinds=(SystemExit,))])
+      8.8 < got["wh_by_power"] <= 9.1, none("no reading for", gap), none("went back", fell), none("both sides", late),
+      none("percent apart", drawn(0.9)), none("percent apart", drawn(1.06)), m.energy(drawn(0.99), a, b)["wh"] == m.energy(drawn(1.03), a, b)["wh"] == 9.1, none("percent apart", drawn(0)), none("both sides", []), none("not after", rows, b, a),
+      none("both sides", m.rows_of(m.lines_of(out, "mac", a, b))), refused(m.when, "2026-12-31 23:59", kinds=(SystemExit,))])
 PY
 
 check "a series is read by its own machine's clock, out of a compressed day too, and its rows are written by themselves" \
