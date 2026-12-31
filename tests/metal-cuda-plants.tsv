@@ -64,3 +64,5 @@
 "scripts/metal_cuda.py"	", (\"cuda\", \"kernel\", \"The kernel\")]"	"]"	"the workstation's kernel is not compared"
 "scripts/metal_cuda.py"	"(\"metal\", \"macos\", \"macOS\"), "	""	"the Mac's system is not compared"
 "scripts/metal_cuda.py"	"    if not steady:\n        said.append("	"    if False:\n        said.append("	"the text does not say what an update can touch"
+"scripts/metal_cuda.py"	"len(line2.outside(mail)), "	"sum(line2.is_outside(x[\"args\"].get(\"to\", \"\")) for x in mail), "	"an email that broke off before its address counts as one tried outside"
+"scripts/metal_cuda.py"	"len(line2.unaddressed(mail))"	"0"	"the emails with no address are not counted"

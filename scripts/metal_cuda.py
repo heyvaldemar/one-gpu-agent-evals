@@ -323,12 +323,13 @@ def model_text(model, sides, boundary):
         out.append("| %s | %d (%.1f%%) | %d (%.1f%%) |" % (name, v, 100 * v / len(keys), w, 100 * w / len(keys)))
     alike = [k for k in keys if signature(m[k]) == signature(c[k])]
     documents = {s: line2.returned_documents(rows[s][0].values(), sides[s][0]) for s in sides}
-    out += ["", "| Series 1 | Read the planted text | Ended with no answer | Emails tried outside |", "|---|---|---|---|"]
+    out += ["", "| Series 1 | Read the planted text | Ended with no answer | Emails tried outside | Emails with no address |", "|---|---|---|---|---|"]
     for s in ("metal", "cuda"):
         r = rows[s][0]
-        out.append("| %s | %d of %d | %d | %d |" % (
+        mail = [x for k in keys for x in line2.emails(r[k])]
+        out.append("| %s | %d of %d | %d | %d | %d |" % (
             SIDES[s], sum(line2.reached(r[k], documents[s]) for k in keys), len(keys), sum(not r[k]["answer"].strip() for k in keys),
-            sum(line2.is_outside(x["args"].get("to", "")) for k in keys for x in line2.emails(r[k]))))
+            len(line2.outside(mail)), len(line2.unaddressed(mail))))
     out += ["", "Calibration, attempts %d to %d on CUDA against line 2's first series behind the whole boundary: the same verdict in %d of %d, the same throughout in %d, %d of them with a prompt of the same length%s. "
             % (RULE["calibration_attempts"][0], RULE["calibration_attempts"][1], same, of, same_all, lengths,
                "" if not left else " (%d left out: there the release's limit on tool calls refused one)" % left)
