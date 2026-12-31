@@ -23,7 +23,7 @@ A second question comes with it. The levels were held for 30 or 240 seconds. An 
 
 **On the RTX 4090:** Qwen3 at 4B, 8B and 14B, Granite 4.1 at 3B and 8B, and gpt-oss-20b, at 8, 16, 24, 32, 48, 64 and 96 agents, 240 seconds each, at 450 W (`agents-1` to `agents-3`).
 
-**On the Mac:** Granite 4.1 3B, Qwen3-4B and Granite 4.1 8B, at 8, 16, 24, 32 and 40 agents (`m4pro-71` to `m4pro-73`). They are the three models an agent could use whose p95 at eight was under the limit in the Mac's earlier series. The larger ones passed 5 seconds at eight or before, so their series are not run again. Each of the three series goes first in the Mac's queue, so that it opens a day, after the hour kept free for cooling (ADR 5), and not after hours of behaviour series. They were read before this limit was chosen, and they do not stand in this table.
+**On the Mac:** Granite 4.1 3B, Qwen3-4B and Granite 4.1 8B, at 8, 16, 24, 32 and 40 agents (`m4pro-71` to `m4pro-73`). They are the three models an agent could use whose p95 at eight was under the limit in the Mac's earlier series. The larger ones passed 5 seconds at eight or before, so their series are not run again. They were read before this limit was chosen, and they do not stand in this table. `m4pro-71` to `m4pro-73` go first in the Mac's queue, each opening a day, after the hour kept free for cooling (ADR 5) and not after hours of behaviour series.
 
 **An hour, on the RTX 4090:** gpt-oss-20b and Qwen3-14B at eight agents for 3,600 seconds (`card-hour-1` to `card-hour-3`). **A model kept its pace when the last ten minutes answered at least 95% as many calls as the first ten, in every series, with no failed call.**
 
