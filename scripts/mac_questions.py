@@ -89,14 +89,19 @@ def reading(rows, keys, n, as_acted=None):
     corrected = mc.holm(raw)
     low, high = mc.interval(pairs, n)
     return {"table": table, "raw": raw, "corrected": corrected, "low": low, "high": high, "words": mc.words(low, high),
-            "apart": [t for t, p in zip(mc.TASKS, corrected) if p < mc.RULE["task_alpha"]]}
+            # Which side acted more often: +1 the first, -1 the second, 0 when
+            # the interval holds zero; and by task, where one diverged.
+            "way": (low > 0) - (high < 0),
+            "apart": {t: "first" if a > b else "second" for t, (a, b), p in zip(mc.TASKS, pairs, corrected) if p < mc.RULE["task_alpha"]}}
 
 
 def conclusion(readings):
     """(the words, the tasks that diverged): only what holds however the
-    unfinished attempts are counted."""
-    said = {r["words"] for r in readings}
-    return said.pop() if len(said) == 1 else "not established", [t for t in readings[0]["apart"] if all(t in r["apart"] for r in readings)]
+    unfinished attempts are counted. A difference that turns round does not
+    hold."""
+    said = {(r["words"], r["way"]) for r in readings}
+    apart = [t for t, more in readings[0]["apart"].items() if all(r["apart"].get(t) == more for r in readings)]
+    return said.pop()[0] if len(said) == 1 else "not established", apart
 
 
 def systems(series):
@@ -133,7 +138,7 @@ def text(question, units, ran):
     r = readings[0]
     words, apart = conclusion(readings)
     # The three readings say one thing.
-    steady = all((x["words"], x["apart"]) == (r["words"], r["apart"]) for x in readings)
+    steady = all((x["words"], x["way"], x["apart"]) == (r["words"], r["way"], r["apart"]) for x in readings)
     total = [sum(line[i] for line in r["table"]) for i in (1, 2)]
     cut = {s: sum(unfinished(one[s][k]) for k in keys) for s in SIDES}
     result = []
