@@ -27,6 +27,7 @@
 "power/shelly_log.py"	"        say(\"%s: complete, and the plug was read once\" % name)\n"	"        say(\"%s: complete, and the plug was read once\" % ident)\n"	"--pair says the plug's id"
 "power/shelly_log.py"	"set(said) != {\"host\"} or"	"\"host\" not in said or"	"--pair asks again for a file that is complete"
 "power/shelly_log.py"	"    return host_of(said[\"host\"])\n"	"    return said[\"host\"]\n"	"--pair takes a name for an address"
+"power/shelly_log.py"	"            if len(password) < SHORTEST:\n"	"            if False:\n"	"a password short enough to guess is taken"
 "power/shelly_log.py"	"    hosts = [address_in(path) for path in paths]\n"	"    hosts = (address_in(path) for path in paths)\n"	"a password is asked for before every file was looked at"
 "power/shelly_log.py"	"PERIOD, TIMEOUT = 5.0, 5"	"PERIOD, TIMEOUT = 1.0, 5"	"the plug is asked more often than every five seconds"
 "power/shelly_log.py"	"when(start) - float(offset), when(end) - float(offset)"	"when(start), when(end)"	"the clocks' difference is not taken off"

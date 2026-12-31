@@ -17,7 +17,8 @@
 #     the password alone; the file it completes is as closed and holds no
 #     password; it says nothing it was told or read, asks for no file that is
 #     complete, and leaves the file as it was when the plug was not read; a
-#     password that would show is not asked for;
+#     short password is not taken and nothing made from it is sent; one that
+#     would show is not asked for;
 #   - that file is read back only closed to others, not through a link, whole;
 #   - --energy is the counter's difference between two times, and is not given
 #     when an end has no reading beside it, a gap is long or the counter fell;
@@ -270,9 +271,15 @@ wide = refused(m.pair, [made("wide", {"host": HOST}, 0o644)], typed, plug, said.
 none_asked = len(asked) == before
 wrong = ""
 try:
-    m.pair([bad], lambda p: "other", plug, said.append)
+    m.pair([bad], lambda p: "other-Planted.2", plug, said.append)
 except SystemExit as e:
     wrong = str(e)
+answered, short = sum("Authorization" in x for _, _, x in fake.sent), ""
+try:
+    m.pair([bad], lambda p: "Planted-Pas", plug, said.append)
+except SystemExit as e:
+    short = str(e)
+short_kept_out = "shorter than 12" in short and "Planted" not in short and sum("Authorization" in x for _, _, x in fake.sent) == answered
 def shows(prompt):
     warnings.warn("the password is shown", getpass.GetPassWarning)
     return PASSWORD
@@ -283,7 +290,7 @@ done([stat.S_IMODE(os.stat(one).st_mode) == 0o600 and stat.S_IMODE(os.stat(two).
       not any(x in shown for x in (HOST, IDENT, PASSWORD, m.load_file(one)["hash1"])), len(said) == 2 and before == 2,
       again and open(one).read() == text, name, number, wide, none_asked,
       "PermissionError" in wrong and HOST not in wrong and json.load(open(bad)) == {"host": HOST},
-      not [x for x in os.listdir(base) if x.endswith(".new")], visible])
+      not [x for x in os.listdir(base) if x.endswith(".new")], visible, short_kept_out])
 PY
 
 check "the plug's file is read back only whole, closed to everyone else, and not through a link" \

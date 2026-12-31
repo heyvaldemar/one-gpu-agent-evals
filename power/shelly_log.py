@@ -29,7 +29,12 @@ FILE does not hold it either: it holds the plug's address, its device id and
 the digest's first hash. That hash opens this one plug, to switch it off as
 much as to read it, so FILE is kept like a password: it is its user's alone,
 and is not read when anyone else can. A plug that calls itself by another id
-than FILE's is given no digest and is not read.
+than FILE's is given no digest and is not read. That catches a wrong address,
+not an impostor: the id is no secret, and the plug proves nothing before it is
+answered. Whoever poses as the plug, or hears the network, holds one digest to
+guess the password from. It is good for that one reading and switches nothing,
+and only a long random password keeps the guess out of reach; --pair takes
+none shorter than SHORTEST characters.
 
 What --read writes:
   - OUT/LABEL-YYYY-MM-DD.csv, the date in UTC, one row a reading: t (UTC,
@@ -69,6 +74,8 @@ FIRMWARE = re.compile(r"[0-9A-Za-z.-]{1,40}")
 PERIOD, TIMEOUT = 5.0, 5
 # A digest's nonce is good for an hour; a new one is asked for before that.
 NONCE_S = 3000
+# One digest is enough to try passwords against, so a short one is not taken.
+SHORTEST = 12
 # --energy: a reading this near each end, and no gap between two longer than
 # this, or the counter's ends are not the series'.
 NEAR_S, GAP_S = 15, 60
@@ -225,7 +232,10 @@ def pair(paths, ask_hidden=hidden, plug=Plug, say=print):
         name = os.path.basename(path)
         try:
             ident, _ = plug(host, "", "").info()
-            hash1 = sha("admin:%s:%s" % (ident, ask_hidden("%s: its password (not shown): " % name)))
+            password = ask_hidden("%s: its password (not shown): " % name)
+            if len(password) < SHORTEST:
+                raise SystemExit("%s: left as it was, the password is shorter than %d characters: set a long random one on the plug" % (name, SHORTEST))
+            hash1 = sha("admin:%s:%s" % (ident, password))
             plug(host, ident, hash1).status()
         except Exception as e:  # the class only: the text could carry the address
             raise SystemExit("%s: left as it was, the plug was not read (%s)" % (name, type(e).__name__)) from None
