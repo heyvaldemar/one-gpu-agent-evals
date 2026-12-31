@@ -54,6 +54,8 @@ check: tools
 	FLAGSHIP="$(FLAGSHIP_DIR)" PLANTS=tests/mac-series-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/mac_series.sh
 	./tests/kasa_log.sh
 	PLANTS=tests/kasa-log-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/kasa_log.sh
+	./tests/shelly_log.sh
+	PLANTS=tests/shelly-log-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash tests/shelly_log.sh
 	./tests/nightly.sh
 	PLANTS=tests/nightly-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/nightly.sh
 	./tests/memory_probe.sh

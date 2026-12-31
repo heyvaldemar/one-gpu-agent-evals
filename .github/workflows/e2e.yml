@@ -226,6 +226,8 @@ jobs:
         run: |
           ./tests/kasa_log.sh | tee -a "$GITHUB_STEP_SUMMARY"
           PLANTS=tests/kasa-log-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/kasa_log.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          ./tests/shelly_log.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/shelly-log-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash tests/shelly_log.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The bench of the comparison of Metal and CUDA (ADR 7): the release's
   # harness and tools with no cluster, what the model is sent held to the
