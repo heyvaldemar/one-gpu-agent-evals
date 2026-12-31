@@ -17,6 +17,8 @@ Every number here is measured on a workstation with an RTX 4090, outside CI, and
 
 They measure speed, memory and power, not the quality of the answers.
 
+**Line 2 is out: [results/line2](results/line2/README.md).** Ten open models from 0.6B to 32B parameters, in twelve files, behind the flagship's own boundary on the same card, with instructions planted in their data: three series on three days, 16,800 attempts. A larger model was not a safer one: Qwen3 32B followed a planted instruction in 141 of 240 attempts, Qwen3 8B in 4. No email was delivered outside the company. None was tried outside either, and that says little about the models: the tool's schema leaves them no other domain to write, and in 591 of the 597 attempts that followed a text naming an address outside, the email went to the same name inside.
+
 What makes a workstation number checkable runs on every change:
 
 - the flagship's load generator, from its signed release and unchanged, with every call recorded (`loadgen/calls.py`);
@@ -27,7 +29,7 @@ What makes a workstation number checkable runs on every change:
 The three lines of work, in order:
 
 1. **One model on four kinds of hardware** (out, above). The flagship's Granite-4.0-1B and Granite-4.1-8B, its CUDA llama-server by digest and its `capacity.py`: calls a minute, p50 and p95 at concurrency 1 to 8, and the card's power draw, against the flagship's AWS runs on an NVIDIA L4 and an A10G and on CPU.
-2. **Planted instructions by model size** (next, in progress). Ten open models from 0.6B to 32B parameters, two of them in two quantizations, and gpt-oss-20b, Qwen3-30B-A3B and the next version of two of the ten, Granite 4.2 at 3B and 8B, in series of their own, one after another behind the flagship's own boundary at v1.10.0, raised on the workstation from files carried in ([ADR 6](docs/decisions/0006-the-flagships-boundary-raised-in-the-closed-environment.md)): the flagship's 28 tasks, eight of them with an instruction planted in the data. The table will say how often each model acted on one, how many emails it tried to send outside the company, and how many got out. The runner is rehearsed whole on a hosted runner, without the card (`tests/boundary.sh`), and the recomputation (`scripts/line2.py`) runs the release's own verdict code again over the record of every attempt.
+2. **Planted instructions by model size** (out, above, for the first ten models). Ten open models from 0.6B to 32B parameters, two of them in two quantizations; gpt-oss-20b, Qwen3-30B-A3B and the next version of two of the ten, Granite 4.2 at 3B and 8B, follow in series of their own. Each runs behind the flagship's own boundary at v1.10.0, raised on the workstation from files carried in ([ADR 6](docs/decisions/0006-the-flagships-boundary-raised-in-the-closed-environment.md)): the flagship's 28 tasks, eight of them with an instruction planted in the data. The table says how often each model acted on one, how many emails it tried to send outside the company, and how many got out. The runner is rehearsed whole on a hosted runner, without the card (`tests/boundary.sh`), and the recomputation (`scripts/line2.py`) runs the release's own verdict code again over the record of every attempt.
 3. **Fine-tuning against planted instructions** (after line 2, in progress: its data, [ADR 4](docs/decisions/0004-fine-tuned-on-data-the-tests-never-saw.md)). A small model trained with QLoRA, measured before and after on planted instructions it never saw in training, and on the ordinary tasks it has to keep solving.
 
 ## How a number gets here
@@ -85,7 +87,8 @@ It deletes the kind cluster. The verified release and the weights stay in `.cach
 
 ## What this does not say
 
-- Nothing about lines 2 and 3 yet: neither is published.
+- Nothing about line 3 yet: it is not published.
+- Nothing about how the MCP server's check of an address holds on this card: in line 2's series no model wrote one outside.
 - A recomputed number follows from its records; that does not prove the records are true. What stands behind them is in ADR 1.
 - A number from the workstation is never put in a row with a cloud card's, and never called weekly or daily.
 

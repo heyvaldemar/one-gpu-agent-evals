@@ -1,0 +1,63 @@
+{
+  "addresses_replaced": {
+    "evals.log": 0,
+    "gateway-metrics.txt": 0,
+    "mcp-audit.jsonl": 0,
+    "server.log": 0
+  },
+  "attempts": 30,
+  "bringup": "a-20261229T190303Z",
+  "card_alone": "yes",
+  "ended": "2026-12-29T21:31:43Z",
+  "evals_end_unix": 1798579842.734,
+  "evals_exit": 1,
+  "evals_start_unix": 1798578991.196,
+  "gates": {
+    "failed": [
+      "requests the gateway refused the agent over its quota or token budget: 28 (gate: 0); the agent waited and asked again 28 times"
+    ],
+    "passed": 10
+  },
+  "model": "qwen3-1.7b-q8",
+  "model_image": "sha256:74d98d97b64d138ac475104143fc85a5c166dd45fc2192c72f66800f49dfa453",
+  "model_sha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a",
+  "pulled_s": 3.6,
+  "served_s": 5.8,
+  "server": {
+    "args": [
+      "-m",
+      "/models/model.gguf",
+      "--alias",
+      "qwen3-1.7b-q8",
+      "--jinja",
+      "-c",
+      "8192",
+      "-np",
+      "1",
+      "-ngl",
+      "99",
+      "--metrics",
+      "--cache-ram",
+      "512",
+      "--reasoning",
+      "off",
+      "--host",
+      "0.0.0.0",
+      "--port",
+      "8080"
+    ],
+    "limits": {
+      "memory": "12Gi",
+      "nvidia.com/gpu": "1"
+    },
+    "restarts": 0
+  },
+  "server_image": "ghcr.io/ggml-org/llama.cpp:server-cuda-b11429@sha256:a863a2d1dc2cbc5326c995ae380eec9c57f37a7e1cac944f0c6f43e4e9afff23",
+  "settled_s": 31.6,
+  "started": "2026-12-29T21:15:35Z",
+  "unit": {
+    "group": "a",
+    "id": "qwen3-1.7b-q8",
+    "minutes": 18
+  }
+}

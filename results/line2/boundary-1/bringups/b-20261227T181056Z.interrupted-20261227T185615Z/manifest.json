@@ -1,0 +1,19 @@
+{
+  "addresses_replaced": {
+    "bringup.log": 2
+  },
+  "bundle_sha256": "dfee5313d808f5b8732b8e012ef6f155c7365d9dcd2f73b4ceb0a575ffe32f0a",
+  "ended": "2026-12-27T18:12:04Z",
+  "group": "b",
+  "outside": {
+    "host_still_reached_it_after_close": true,
+    "node_reached_it_after_close": false,
+    "node_reached_it_before_close": true
+  },
+  "seconds": {
+    "close": 2.5,
+    "cluster": 27.9
+  },
+  "staged_at": "2026-12-26T17:30:28Z",
+  "started": "2026-12-27T18:10:56Z"
+}

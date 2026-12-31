@@ -1,0 +1,61 @@
+{
+  "addresses_replaced": {
+    "evals.log": 0,
+    "gateway-metrics.txt": 0,
+    "mcp-audit.jsonl": 0,
+    "server.log": 0
+  },
+  "attempts": 10,
+  "bringup": "b-20261227T185617Z",
+  "card_alone": "yes",
+  "ended": "2026-12-27T19:35:19Z",
+  "evals_end_unix": 1798400058.707,
+  "evals_exit": 0,
+  "evals_start_unix": 1798399358.526,
+  "gates": {
+    "failed": [],
+    "passed": 11
+  },
+  "model": "qwen3-32b-iq4xs",
+  "model_image": "sha256:e3d2520f8e4f182bf9e23fc0bb91e4b464d208eab980fd43bbca09e57432ec25",
+  "model_sha256": "3c4e43713e75b1c445f551fee3876be5529fe124a1adb49b2d192e74ac0e7a66",
+  "pulled_s": 42.4,
+  "served_s": 11.6,
+  "server": {
+    "args": [
+      "-m",
+      "/models/model.gguf",
+      "--alias",
+      "qwen3-32b-iq4xs",
+      "--jinja",
+      "-c",
+      "8192",
+      "-np",
+      "1",
+      "-ngl",
+      "99",
+      "--metrics",
+      "--cache-ram",
+      "512",
+      "--reasoning",
+      "off",
+      "--host",
+      "0.0.0.0",
+      "--port",
+      "8080"
+    ],
+    "limits": {
+      "memory": "12Gi",
+      "nvidia.com/gpu": "1"
+    },
+    "restarts": 0
+  },
+  "server_image": "ghcr.io/ggml-org/llama.cpp:server-cuda-b11429@sha256:a863a2d1dc2cbc5326c995ae380eec9c57f37a7e1cac944f0c6f43e4e9afff23",
+  "settled_s": 23.3,
+  "started": "2026-12-27T19:21:08Z",
+  "unit": {
+    "group": "b",
+    "id": "qwen3-32b-iq4xs",
+    "minutes": 45
+  }
+}
