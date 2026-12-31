@@ -82,7 +82,6 @@
     "max_wait_s": 600
   },
   "planned_seconds": 3900,
-  "queue_first": true,
   "trial": "mac/trials/metal-cuda.json",
   "units": [
     {

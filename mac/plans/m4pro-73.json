@@ -1,6 +1,7 @@
 {
   "_about": "Series 3 of 3 of how many agents a MacBook Pro with an M4 Pro holds (ADR 12, workstation/agents.json): the three models whose p95 at eight agents was under 5 seconds in the Mac's earlier series, so that eight was not yet the answer. Granite 4.1 3B, Qwen3-4B and Granite 4.1 8B in Q4_K_M, served by llama.cpp's own macOS arm64 release of the flagship's llama.cpp tag (Metal) with the release's arguments, 127.0.0.1 in place of 0.0.0.0, 65,536 tokens in eight slots, and asked by the release's capacity.py at 8, 16, 24, 32 and 40 agents, 240 seconds each. A number is held when p95 for one step is 5 seconds or less in all three series. A speed series: it runs in the day windows, and a repeat waits for the next day. The same conditions before each unit as in m4pro-7. Nothing is downloaded.",
   "series": "m4pro-73",
+  "queue_first": true,
   "accelerator": "GPU, Apple M4 Pro with a 20-core GPU (Metal), a MacBook Pro",
   "flagship": {
     "tag": "v1.9.0",
