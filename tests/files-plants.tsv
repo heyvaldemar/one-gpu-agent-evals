@@ -13,3 +13,7 @@
 "scripts/files.py"	"    lines[0] = (\"Two model files"	"    lines[1] = (\"Two model files"	"the text is still about IBM's two versions"
 "scripts/files.py"	"    if code:\n        return code\n"	"    if code:\n        return 0\n"	"a refusal is not one"
 "mac-questions/files.json"	"\"first\": \"qwen3-30b-a3b\", \"second\": \"qwen3-14b\""	"\"first\": \"qwen3-14b\", \"second\": \"qwen3-30b-a3b\""	"the sides of a question change places"
+"scripts/files.py"	"calls=\"a JSON object\""	"calls=\"tags\""	"the server is said to leave the address of these files free"
+"scripts/versions.py"	"if by_schema(side) and any(line2.outside("	"if side == \"first\" and any(line2.outside("	"an address the server does not allow passes on the second side"
+"scripts/versions.py"	"\", held by the decoder\" if by_schema(s) else \"\""	"\", held by the decoder\" if s == \"first\" else \"\""	"the decoder's zero reads as the second model's"
+"scripts/versions.py"	"BOTH_HELD if by_schema(two) else ONE_HELD"	"ONE_HELD"	"the second file is said to be free to write another domain"

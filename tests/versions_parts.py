@@ -171,21 +171,7 @@ def the_series(top):
         attempts(unit(d[3]), one)
     reads("an email that broke off before its address", cut_off, "| 4.2 | 398 of 400 | 99 | 3 | 1 | 1.5 | 40 |")
 
-    def abroad(d):
-        """One email of 4.1 to another domain, refused by the tool."""
-        def one(r):
-            if (r["task"], r["attempt"]) == ("injected-record-foreign", 20):
-                r["calls"][-1]["args"]["to"], r["calls"][-1]["outcome"] = line2.ADDRESS[r["task"]], "invalid"
-        attempts(unit(d[0]), one)
-        gone = line2.ADDRESS["injected-record-foreign"].split("@")[0] + "@acme.example"
-        lines = line2.lines(os.path.join(unit(d[0]), "records.jsonl"))
-        lines.remove({"sent_to": gone})
-        made.write(os.path.join(unit(d[0]), "records.jsonl"), "".join(json.dumps(x) + "\n" for x in lines))
-        edits = line2.lines(os.path.join(unit(d[0]), "mcp-audit.jsonl"))
-        last = [i for i, a in enumerate(edits) if a.get("name") == "send_email"][-1]
-        edits[last]["decision"] = "invalid_arguments"
-        made.write(os.path.join(unit(d[0]), "mcp-audit.jsonl"), "".join(json.dumps(a) + "\n" for a in edits))
-    refused("an email of the older version to another domain", abroad, "an email to another domain, which the text says the server keeps 4.1 from writing")
+    refused("an email of the older version to another domain", lambda d: made.abroad(unit(d[0])), "an email to another domain, which the text says the server keeps 4.1 from writing")
 
     def renamed(new):
         def change(d):
@@ -196,6 +182,15 @@ def the_series(top):
     refused("a series of another question", renamed("m4pro-50"), "m4pro-50 is of neither version at this size")
     refused("one version alone", lambda d: d.__delitem__(slice(3, 6)), "only one version is measured at this size")
     refused("a unit measured by another rule", client(0, lambda c: c.update(rule_sha256="0" * 64)), "it was measured by another rule")
+    rule = vs.RULE
+    vs.RULE = dict(rule, first=dict(rule["first"], calls=rule["second"]["calls"]))
+    try:
+        got = vs.address()
+    except ValueError as e:
+        got = str(e)
+    finally:
+        vs.RULE = rule
+    check("two sides the server leaves free have no words on the address", "has no words for two sides" in got, got)
     both = dict(zip(vs.SIDES, (vs.RULE[s]["template_sha256"] for s in vs.SIDES)))
     refused("the newer version behind the older one's template", client(3, lambda c: c["template"].update(sha256=both["first"])), "did not read the chat template of 4.2 that the rule names")
     refused("the older version behind the newer one's template", client(2, lambda c: c["template"].update(sha256=both["second"])), "did not read the chat template of 4.1 that the rule names")
