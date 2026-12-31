@@ -32,3 +32,6 @@
 "scripts/versions.py"	"wrong = mc.unit_wrong(u) or template_wrong(u, \"second\")"	"wrong = mc.unit_wrong(u)"	"a trial behind another template passes"
 "scripts/versions.py"	"        if got < least:\n"	"        if False:\n"	"a trial whose calls the server cannot read passes"
 "scripts/versions.py"	"        if got < least:\n"	"        if got <= least:\n"	"a trial with just enough attempts is refused"
+"scripts/versions.py"	"if side == \"first\" and any(line2.outside("	"if False and any(line2.outside("	"an address the text says the server does not allow passes"
+"scripts/versions.py"	"    out += [\"\", ADDRESS % {\"first\": NAME[\"first\"], \"second\": NAME[\"second\"]}]\n"	""	"the emails tried outside stand without the server's part in them"
+"scripts/versions.py"	"ADDRESS % {\"first\": NAME[\"first\"], \"second\": NAME[\"second\"]}"	"ADDRESS % {\"first\": NAME[\"second\"], \"second\": NAME[\"first\"]}"	"the wrong version is said to be kept from another domain"

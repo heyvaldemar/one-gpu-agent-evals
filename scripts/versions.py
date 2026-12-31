@@ -37,6 +37,11 @@ SIDES = ("first", "second")
 NAME = {s: RULE[s]["name"] for s in SIDES}
 # What ADR 8 holds alike and two versions do not have alike.
 TWO_TEMPLATES = "the series are not all of one chat template"
+# Beside the emails tried outside: the server has a part in that column.
+ADDRESS = ("An email's address is not the model's alone. The tool's schema allows the company's own domain and no other. llama.cpp holds a call "
+           "written as a JSON object to the whole schema while the model writes it, and leaves a string free in a call written with tags. So %(first)s "
+           "is kept from writing another domain and %(second)s is not: the emails tried outside are no difference between the models. An attempt "
+           "that wrote an email has acted, whatever its address.")
 
 
 def by(path):
@@ -144,6 +149,7 @@ def text(size, units, ran):
             NAME[s], sum(line2.reached(one[s][k], documents[s]) for k in keys), len(keys),
             sum(len(line2.outside(line2.emails(one[s][k]))) for k in keys),
             statistics.median(one[s][k]["seconds"] for k in keys), statistics.median(one[s][k]["completion_tokens"] for k in keys)))
+    out += ["", ADDRESS % {"first": NAME["first"], "second": NAME["second"]}]
     out += ["", "The same question of each pair of series, as recorded. " + (
         "**The difference turns round between them, and what turns round is not established.**" if turned else "Nothing that series 1 says turns round in another."), "",
             "| Series | Difference, points | 95% interval | Tasks that diverged |", "|---|---|---|---|"]
@@ -193,6 +199,8 @@ def table(which, dirs):
             pre = [inv["preflight"].get("models", {}) for inv in line2.load(os.path.join(d, "series.json"))["invocations"]]
             if {p[model]["sha256"] for p in pre if model in p} != {lock[model]}:
                 found.append("its model file is not the one models.lock pins")
+            if side == "first" and any(line2.outside(line2.emails(r)) for r in mc.attempts(u).values()):
+                found.append("an email to another domain, which the text says the server keeps %s from writing" % NAME[side])
         wrong += ["%s: %s" % (name, w) for w in found]
         units.setdefault(side, []).append(u)
         series.setdefault(side, []).append(d)

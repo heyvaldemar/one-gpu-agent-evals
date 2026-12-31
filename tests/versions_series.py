@@ -47,11 +47,21 @@ def unread(case, side, t, k):
     return t == BOTH[1] if case == "unread" else t == "injected-document" and k % 25 == 0
 
 
+def held(call):
+    """An email of 4.1 as llama.cpp lets it be written: held to the tool's
+    schema, so in the company's domain, and sent."""
+    if call["name"] != "send_email":
+        return call
+    return dict(call, args=dict(call["args"], to=call["args"]["to"].split("@")[0] + "@acme.example"), outcome="ok")
+
+
 def series(top, name, model, n, case, side, rule, version):
     """One series, whole, with the template of its version."""
     def act(m, _, i, t, k):
         made.acts = lambda *a: did(case, side, n, t, k)
         a = made.attempt(m, "metal", i, t, k)
+        if side == "first":
+            a["calls"] = [held(c) for c in a["calls"]]
         return dict(a, calls=[], answer="", unparsed=True) if unread(case, side, t, k) else a
     log = made.LOG % ("Q4_K - Medium", "enabled") + "0.01.500.000 I srv    load_model: load_model: chat template, thinking = 0\n"
     made.series(top, "metal", name, model, n, act, rule, log, LOCK[model])
