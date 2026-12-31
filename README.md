@@ -77,7 +77,7 @@ In CI, nothing: GitHub-hosted runners, open weights, no cloud account. On the wo
 
 ### The draw at the wall
 
-`power/shelly_log.py` reads a Shelly plug that has one machine and nothing else behind it. It only reads: the plug's status and its firmware are all it can ask for, and any other method is refused before a connection is opened. The energy of a series is the difference of the plug's own counter between the series' start and its end, and no number is given when it is more than 3 percent from the sum of the powers ([ADR 14](docs/decisions/0014-the-energy-of-a-series-read-at-the-wall.md)). The workstation's plug sits behind its UPS, so its figure holds none of the UPS's own loss. No wall figure is published yet.
+`power/shelly_log.py` reads a Shelly plug that has one machine and nothing else behind it. It only reads: the plug's status and its firmware are all it can ask for, and any other method is refused before a connection is opened. The energy of a load is the difference of the plug's own counter between the load's start and its end, and no number is given when it is more than 3 percent from the power over the same time ([ADR 14](docs/decisions/0014-the-energy-of-a-series-read-at-the-wall.md)). The workstation's plug sits behind its UPS, so its figure holds none of the UPS's own loss. No wall figure is published yet.
 
 The logger runs on a machine that is always on and is not measured itself, as a user of its own. Its file for a plug holds the plug's address and a hash made from its password. **That hash is as good as the password: it opens the plug fully, to switch it off as much as to read it.** Keep the file as you would a password, and the password hard to guess:
 
