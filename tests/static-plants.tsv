@@ -95,7 +95,7 @@
 "mac/plans/m4pro-47.json"	"\"rule\": \"metal-cuda/rule.json\""	"\"rule\": \"metal-cuda/trial.json\""	"a series of a question runs by a trial's rule"
 "mac-questions/versions.json"	"\"margin_points\": 10,"	"\"margin_points\": 15,"	"the two versions are judged by another threshold than the comparison"
 "mac-questions/versions.json"	"\"measured_attempts\": [11, 60],"	"\"measured_attempts\": [1, 60],"	"the attempts the model was chosen by count in the question on two versions"
-"mac-questions/versions.json"	"\"template_sha256\": \"f0ba43f79b3c"	"\"template_sha256\": \"00ba43f79b3c"	"the rule names another template than the decision"
+"mac-questions/versions.json"	"\"template_sha256\": \"9d573773df6d"	"\"template_sha256\": \"f0ba43f79b3c"	"the rule names the template by its bytes in the file, not as the server gives it back"
 "mac-questions/versions.json"	"\"second\": \"granite-4.2-30b\""	"\"second\": \"granite-4.2-8b\""	"a size compares two sizes and not two versions"
 "mac-questions/versions.json"	"\"model\": \"granite-4.2-3b\""	"\"model\": \"granite-4.2-8b\""	"the trial of the two versions runs a model of the question"
 "mac-questions/versions.json"	"\"least_attempts_that_got_the_text\": 40"	"\"least_attempts_that_got_the_text\": 20"	"the trial of the two versions passes with fewer attempts than the decision names"

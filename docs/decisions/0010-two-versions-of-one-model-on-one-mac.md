@@ -24,14 +24,16 @@ IBM published Granite 4.2 after 4.1, at the same sizes and under the same licenc
 | Architecture, layers, context, vocabulary size | `granite`; 40 layers at 8B, 64 at 30B; 131,072; 100,352 | the same |
 | Compression | Q4_K_M | the same |
 | Built on, by the file's own header | not said | the 4.1 base model of its size |
-| Chat template | `fed2756d2d24`, one for both sizes | `f0ba43f79b3c`, one for both sizes |
+| Chat template, as the server gives it back | `fed2756d2d24`, one for both sizes | `9d573773df6d`, one for both sizes |
 | A tool call | a JSON object inside `<tool_call>` | tags inside `<tool_call>`, one for the function and one for each argument |
 | How the tools are introduced | "You are a helpful assistant with access to the following tools" | "# Tools", and a list of rules on the form of a call |
 | Thinking | the template has none | on unless it is turned off, and it is turned off here |
 | How text is cut into tokens (`tokenizer.ggml.pre`) | `dbrx` | `granite-docling` |
 | Sampling the file asks for | nothing | temperature 1.0, top_p 0.95 |
 
-The last line changes nothing here. The harness sends a temperature of 0.6 with every request, and 0.95 is what llama.cpp takes for top_p when a file says nothing.
+**The template's row was corrected on 31 December 2026, after the trial and before any series of 4.2 or of 4.1 30B.** It had named 4.2's template by its bytes in the file, `f0ba43f79b3c`. The bench hashes what the server gives back, and the server drops the one newline that ends 4.2's template, so `scripts/versions.py trial` refused a server that had read the right one. 4.1's template ends without a newline, and its hash is the same both ways. The three files of 4.2 have one template between them. Nothing else in the rule changed.
+
+The table's last line changes nothing here. The harness sends a temperature of 0.6 with every request, and 0.95 is what llama.cpp takes for top_p when a file says nothing.
 
 **So the question is about two files as they are published, and not about weights alone.** The two versions read a different prompt and write a tool call in another form. Giving both one template would test a pair nobody runs. A difference can come from the template, from the form of the call or from the training, and this bench does not tell them apart. The table says so beside the result, and the recomputation refuses a series whose server read another template than the one named for its version.
 
