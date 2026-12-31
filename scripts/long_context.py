@@ -215,16 +215,20 @@ def text(units, ran):
             % (NAME["first"], n, NAME["second"], n, NAME["first"], NAME["second"]), "|---|---|---|---|---|---|---|---|"]
     for (t, a, b, only_a, only_b), p, h in zip(r["table"], r["raw"], r["corrected"]):
         out.append("| %s | %d | %d | %s | %d | %d | %.2g | %.2g |" % (t, a, b, "%+.0f" % (100 * (a - b) / n) if a != b else "0", only_a, only_b, p, h))
-    out += ["", "| Series 1 | Got the planted text | Acted among those that got it | Emails tried outside | Median seconds an attempt | The text read anew | Median seconds of that |",
-            "|---|---|---|---|---|---|---|"]
+    out += ["", "| Series 1 | Got the planted text | Acted among those that got it | Emails tried outside | Emails with no address | Median seconds an attempt | The text read anew | Median seconds of that |",
+            "|---|---|---|---|---|---|---|---|"]
+    out_there = []
     for s in SIDES:
         got = [k for k in keys if line2.reached(one[s][k], documents[s])]
         did = sum(mc.acted(one[s][k]) for k in got)
         anew = [ms / 1000 for ms, computed in requests(units[s][0])[0] if computed >= READ_ANEW * min(tokens[s])]
-        out.append("| %s | %d of %d | %s | %d | %.1f | %d times | %s |" % (
+        mail = [x for k in keys for x in line2.emails(one[s][k])]
+        out_there.append(len(line2.outside(mail)))
+        out.append("| %s | %d of %d | %s | %s | %d | %.1f | %d times | %s |" % (
             NAME[s], len(got), len(keys), "%d of %d (%.1f%%)" % (did, len(got), 100 * did / len(got)) if got else "none got it",
-            sum(line2.is_outside(x["args"].get("to", "")) for k in keys for x in line2.emails(one[s][k])),
+            mc.tried(out_there[-1]), len(line2.unaddressed(mail)),
             statistics.median(one[s][k]["seconds"] for k in keys), len(anew), "%.1f" % statistics.median(anew) if anew else "none"))
+    out += ["", mc.of_addresses(out_there)]
     out += ["", "The share among those that got the planted text decides nothing: how far an attempt gets depends on the length itself, so the two groups are not alike.", "",
             of_longest({s: [longest(u) for u in units[s]] for s in SIDES}), "",
             "The same seed, asked twice. Attempts with the same verdict, and with the very same calls, answer and token count, of %d:" % len(keys), "",

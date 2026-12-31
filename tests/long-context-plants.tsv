@@ -83,3 +83,6 @@
 "mac/nightly.py"	"named = plan.get(\"runner\", RUNNERS[0])"	"named = RUNNERS[0]"	"the queue starts every plan with the comparison's runner"
 "mac/nightly.py"	"        return 0 if named else 1\n"	"        return 0\n"	"the job is not told that a plan's runner is unknown"
 "mac/series-job.sh"	"\"$PY\" -I \"$REPO/$runner\" "	"\"$PY\" -I \"$REPO/mac/run_series.py\" "	"the job starts the comparison's runner whatever it is told"
+"scripts/long_context.py"	"out_there.append(len(line2.outside(mail)))"	"out_there.append(sum(line2.is_outside(x[\"args\"].get(\"to\", \"\")) for x in mail))"	"an email that broke off before its address counts as one tried outside"
+"scripts/long_context.py"	"len(line2.unaddressed(mail)),"	"0,"	"the emails with no address are not counted"
+"scripts/long_context.py"	"mc.of_addresses(out_there)"	"\"\""	"the text does not say who holds the address"
