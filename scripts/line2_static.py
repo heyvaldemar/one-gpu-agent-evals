@@ -10,8 +10,7 @@ scripts/validate.sh, which prints nothing of its own for these nine:
          gpt-oss-20b, for Granite 4.2 and for Qwen3-30B-A3B, all but the last
          with a shakedown on the same groups, and one series that asks what
          another did with the patterns of the tools' schemas hidden from the
-         model; no plan but that one hides them, and no plan but that one has a
-         staged group removed, after the last series that needs it; what they serve and with what is
+         model, and no plan but that one hides them; what they serve and with what is
          the release's; the published table has a line for each model
   metal  the comparison of Metal and CUDA (ADR 7): its rule is about the
          release's planted tasks, seeds and settings, and its plans are three
@@ -110,7 +109,6 @@ def line2():
     recompute = module("line2", "scripts", "line2.py")
     sets = ("boundary", "boundary-gptoss", "boundary-granite42", "boundary-qwen3moe")
     hidden = {"boundary-hidden-1": "boundary-3"}  # the series, and the one it asks again with the patterns hidden
-    done_with = {"boundary-hidden-1": {"group": "d", "after": "boundary-gptoss-3"}}  # the one staged group a series removes
     here = sorted(f[:-5] for f in os.listdir(os.path.join(ROOT, "workstation", "boundary", "plans")))
     want = sorted([s + "-%d" % n for s in sets for n in (1, 2, 3)] + [s + "-shakedown-1" for s in sets[:3]] + list(hidden))
     if here != want:
@@ -122,7 +120,7 @@ def line2():
     label = re.search(r"nodeSelector:\n\s+(\S+): (\S+)", gpu).groups()
     plugin = text(ROOT, "workstation", "boundary", "device-plugin.yaml")
 
-    def same(p, but=("series", "_about", "units", "attempts", "offer_patterns", "remove_staged")):
+    def same(p, but=("series", "_about", "units", "attempts", "offer_patterns")):
         return {k: v for k, v in p.items() if k not in but}
 
     def conditions(p):
@@ -153,12 +151,6 @@ def line2():
             bad.append("%s differs from %s in more than what it measures" % (n, lead))
         if p.get("offer_patterns", True) is not (n not in hidden):
             bad.append("%s does not show its models the schemas it is there to show them" % n)
-        # A group is removed when no series is left that would be served from it.
-        gone = p.get("remove_staged")
-        if gone != done_with.get(n):
-            bad.append("%s removes another staged group than this check knows" % n)
-        elif gone and [m for m, q in plans.items() if gone["group"] in q["groups"] and "shakedown" not in m][-1:] != [gone["after"]]:
-            bad.append("%s removes a staged group that %s is not the last to need" % (n, gone["after"]))
         if n in hidden and (p["units"], p["attempts"]) != (first["units"], first["attempts"]):
             bad.append("%s does not ask what %s asked, in its order" % (n, lead))
         if "shakedown" not in n:

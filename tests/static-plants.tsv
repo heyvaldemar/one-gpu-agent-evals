@@ -148,7 +148,3 @@
 "workstation/boundary/plans/boundary-hidden-1.json"	"\"attempts\": 30"	"\"attempts\": 10"	"the series with the patterns hidden asks fewer seeds than the one it stands beside"
 "workstation/boundary/plans/boundary-hidden-1.json"	"\"slots\": 1"	"\"slots\": 2"	"the series with the patterns hidden differs in more than the patterns"
 "workstation/boundary/plans/boundary-hidden-1.json"	"  {\n   \"id\": \"qwen3-14b\",\n   \"group\": \"b\",\n   \"minutes\": 26\n  },\n  {\n   \"id\": \"qwen3-14b-iq4xs\",\n   \"group\": \"b\",\n   \"minutes\": 25\n  }"	"  {\n   \"id\": \"qwen3-14b-iq4xs\",\n   \"group\": \"b\",\n   \"minutes\": 25\n  },\n  {\n   \"id\": \"qwen3-14b\",\n   \"group\": \"b\",\n   \"minutes\": 26\n  }"	"the series with the patterns hidden asks the models in another order"
-"workstation/boundary/plans/boundary-hidden-1.json"	"\"group\": \"d\""	"\"group\": \"e\""	"the series with the patterns hidden removes another staged group"
-"workstation/boundary/plans/boundary-hidden-1.json"	"\"after\": \"boundary-gptoss-3\""	"\"after\": \"boundary-gptoss-2\""	"a staged group goes before the last series that needs it"
-"scripts/line2_static.py"	"{\"group\": \"d\", \"after\": \"boundary-gptoss-3\"}}"	"{\"group\": \"d\", \"after\": \"boundary-gptoss-2\"}}"	"the check knows another last series than the plan"
-"scripts/line2_static.py"	" and \"shakedown\" not in m][-1:]"	"][-1:]"	"a shakedown is taken for a set's last series"

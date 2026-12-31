@@ -183,119 +183,6 @@ def plans():
     say(bool(bad(lambda p: p["units"][0].update(group="b"))), "a unit whose model is not in its group is refused")
     say(bool(bad(lambda p: (p["groups"].update({"../a": []})))), "a group whose name is a path is refused")
     say(bool(bad(lambda p: p.update(offer_patterns="off"))), "a plan that hides the patterns in a word the runner does not know is refused")
-    for what, ask in (("its own group", {"group": "a", "after": "boundary-gptoss-3"}), ("a path", {"group": "../d", "after": "boundary-gptoss-3"}),
-                      ("no series", {"group": "d"}), ("a series that is a path", {"group": "d", "after": "boundary-/../x"}),
-                      ("itself as the last series", {"group": "d", "after": "boundary-1"}), ("nothing", None),
-                      ("two groups", {"group": ["d", "e"], "after": "boundary-gptoss-3"})):
-        say("remove_staged" in (bad(lambda p: p.update(remove_staged=ask)) or ""), "a plan that would remove a staged group and names %s is refused" % what)
-    say(bad(lambda p: p.update(remove_staged={"group": "d", "after": "boundary-gptoss-3"})) is None, "one that names another set's group and its last series is not")
-
-
-def the_old_group(work):
-    """A plan can have one staged group removed, when the series it was for is
-    whole. Whatever is not as it should be stops the series, and every file of
-    every group is still there."""
-    def world(change=lambda w: None, kept=rb.KEPT):
-        """A line's disk with groups a and d, and the finished series d was for;
-        then `change`, and one start. What it said, what it recorded, and which
-        files are left."""
-        top = os.path.realpath(tempfile.mkdtemp(dir=work))
-        out, last = os.path.join(top, "series", "boundary-new-1"), os.path.join(top, "series", "boundary-old-3")
-        bundle = "b" * 64
-        for gid in ("a", "d"):
-            for n in kept + ("src/.cache/airgap/operator.key", "src/.cache/airgap/bundle.tar"):
-                f = os.path.join(top, "work", "groups", gid, n)
-                os.makedirs(os.path.dirname(f), exist_ok=True)
-                text = json.dumps({"bundle_sha256": bundle}) if n == "staged.json" else "%s of %s" % (os.path.basename(n), gid)
-                with open(f, "w") as h:
-                    h.write(text)
-        os.makedirs(os.path.join(top, "plans"))
-        os.makedirs(out)
-        old = {"groups": {"d": ["m", "n"]}, "units": [{"id": "m"}, {"id": "n"}]}
-        rb.rs.write_json(os.path.join(top, "plans", "boundary-old-3.json"), old)
-        sums = {}
-        for kind, name in (("units", "m"), ("units", "n"), ("bringups", "d-1")):
-            p = os.path.join(last, kind, name + ".partial")
-            os.makedirs(p)
-            rb.rs.write_json(os.path.join(p, "manifest.json"), {"group": "d", "bundle_sha256": bundle})
-            sums[name] = rb.seal(p[:-8], p, {"manifest.json"})
-        series = {"plan_sha256": rb.rs.sha256(os.path.join(top, "plans", "boundary-old-3.json")),
-                  "done_sums": {n: sums[n] for n in ("m", "n")}, "bringup_sums": {"d-1": sums["d-1"]}}
-        rb.rs.write_json(os.path.join(last, "series.json"), series)
-        w = {"top": top, "out": out, "last": last, "series": series, "groups": os.path.join(top, "work", "groups"), "mounted": 0,
-             "plan": {"work": os.path.join(top, "work"), "series": "boundary-new-1", "groups": {"a": ["x"]},
-                      "remove_staged": {"group": "d", "after": "boundary-old-3"}}}
-        change(w)
-        return start(w)
-
-    def start(w):
-        inv, saved = {}, []
-        here, mounted, rb.HERE, rb.mounted_under = rb.HERE, rb.mounted_under, w["top"], lambda path: w["mounted"]
-        before = files(w)
-        try:
-            with contextlib.redirect_stdout(io.StringIO()):
-                why = refused(rb.remove_staged, w["plan"], w["out"], inv, lambda: saved.append(json.loads(json.dumps(inv))))
-        finally:
-            rb.HERE, rb.mounted_under = here, mounted
-        return w, why, inv.get("removed_staged"), saved, before, files(w)
-
-    def files(w):
-        return sorted(os.path.relpath(os.path.join(r, n), w["top"]) for r, ds, fs in os.walk(w["top"]) for n in ds + fs)
-    w, why, said, saved, before, after = world()
-    gone = sorted(set(before) - set(after))
-    say(why is None and said["state"] == "removed" and "work/groups/d" in gone and all((n + "/").startswith("work/groups/d/") for n in gone)
-        and set(after) < set(before), "a group whose last series is whole is removed, and nothing beside it")
-    say(said["kept"]["operator.pub"] == "operator.pub of d" and "bundle.tar.sha256.sigstore.json" in said["kept"] and json.loads(said["kept"]["staged.json"])
-        and "operator.key of" not in json.dumps(said), "what it was, its signature and the public key are kept, and no private key is")
-    say(said["free_bytes_before"] > 0 and said["free_bytes_after"] > 0 and saved[0]["removed_staged"]["state"] == "being removed"
-        and "kept" in saved[0]["removed_staged"], "the free disk is recorded before and after, and what is kept is on disk before anything goes")
-    say(start(w)[1:3] == (None, {"group": "d", "after": "boundary-old-3", "state": "not there"}), "a later start finds it gone, and goes on")
-    w, why, said, _, _, after = world(lambda w: os.rename(os.path.join(w["groups"], "d"), os.path.join(w["groups"], "d.removing")))
-    say(why is None and said["state"] == "removed" and os.listdir(w["groups"]) == ["a"], "a removal cut short is finished by the next start")
-    w, why, said, _, before, after = world(lambda w: w["plan"].pop("remove_staged"))
-    say((why, said) == (None, None) and before == after, "a plan that does not ask for it removes nothing")
-
-    def link(w):
-        os.rename(os.path.join(w["groups"], "d"), os.path.join(w["top"], "elsewhere"))
-        os.symlink(os.path.join(w["top"], "elsewhere"), os.path.join(w["groups"], "d"))
-
-    def groups_elsewhere(w):
-        os.rename(w["groups"], os.path.join(w["top"], "elsewhere"))
-        os.symlink(os.path.join(w["top"], "elsewhere"), w["groups"])
-
-    def series(change):
-        def go(w):
-            change(w["series"])
-            rb.rs.write_json(os.path.join(w["last"], "series.json"), w["series"])
-        return go
-
-    def write(*path, text="{}"):
-        def go(w):
-            with open(os.path.join(w["top"], *path), "w") as f:
-                f.write(text)
-        return go
-    d = ("work", "groups", "d")
-    for what, change, words in (
-            ("a model of the last series that is not done", series(lambda s: s["done_sums"].pop("n")), "not every model"),
-            ("a model of the last series that is no longer what it was", write("series", "boundary-old-3", "units", "m", "manifest.json"), "not every model"),
-            ("a bring-up of the last series that is no longer what it was", write("series", "boundary-old-3", "bringups", "d-1", "manifest.json"), "bring-up"),
-            ("a last series that ran from another plan", series(lambda s: s.update(plan_sha256="0" * 64)), "the plan of its name"),
-            ("a last series that is not here", lambda w: os.remove(os.path.join(w["last"], "series.json")), "cannot be read"),
-            ("a last series that never used the group", lambda w: w["plan"].update(remove_staged={"group": "a", "after": "boundary-old-3"}), "never used"),
-            ("a link in the group's place", link, "not a plain folder"),
-            ("a link in the place of the folder of groups", groups_elsewhere, "not a plain folder"),
-            ("a file system mounted in the group", lambda w: w.update(mounted=1), "is mounted in"),
-            ("a group staged again since", write(*d, "staged.json", text=json.dumps({"bundle_sha256": "c" * 64})), "not the one"),
-            ("a group that does not say what it is", write(*d, "staged.json", text="{"), "does not say what it is"),
-            ("a group whose public key is gone", lambda w: os.remove(os.path.join(w["groups"], "d", "src/.cache/airgap/operator.pub")), "does not say what it is")):
-        w, why, said, _, before, after = world(change)
-        say(words in (why or "") and before == after, "%s: the start is refused, and nothing is removed" % what)
-    if os.path.exists("/proc/self/mountinfo"):
-        say(rb.mounted_under("/proc") >= 1 and rb.mounted_under("/pro") == 0 and rb.mounted_under(work) == 0, "what is mounted under a folder is counted, and nothing beside it")
-    with open(rb.__file__, encoding="utf-8") as f:
-        body = f.read().split("def main(")[1]
-    steps = [body.find(s) for s in ("preflight(line", "set_aside(out", "remove_staged(plan", "engine.up()", "run_group(line")]
-    say(-1 not in steps and steps == sorted(steps), "the group goes after the preflight, and before the engine or the disk is asked for anything")
 
 
 def the_schemas(work):
@@ -445,7 +332,7 @@ def addresses(work):
 
 top_dir = tempfile.mkdtemp(prefix="parts-")
 try:
-    for n, fn in enumerate((carried_images, units, carried_scripts, addresses, the_disk, the_audit, the_schemas, the_old_group)):
+    for n, fn in enumerate((carried_images, units, carried_scripts, addresses, the_disk, the_audit, the_schemas)):
         d = os.path.join(top_dir, str(n))
         os.makedirs(d)
         fn(d)
