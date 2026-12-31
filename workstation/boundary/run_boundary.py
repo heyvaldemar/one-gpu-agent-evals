@@ -30,6 +30,10 @@ The release shows a model the whole schemas of its tools. A plan whose
 model is shown, by the release's own setting; the MCP server checks the full
 schema either way.
 
+A plan may name one staged group to be removed before its own are brought up,
+`remove_staged`, with the series the group was for: the line's disk does not
+hold every group at once. Nothing is removed unless that series is whole.
+
 What a unit must be to count: every attempt finished, the evals' two controls
 held, its records say the model was shown the schemas as the plan asks, the
 server never restarted, and the card was the series' alone. What the
@@ -39,8 +43,9 @@ gate, and the unit is kept and says so.
 Resumable by unit, as run_series.py is: OUT/units/<id>/ with SHA256SUMS and
 `done`, the hash of its sums in OUT/series.json; one cut short, failed or
 damaged is set aside under a name of its own and measured again. Nothing
-measured is deleted. With --until, no step starts that would not be finished,
-taken down included, by then.
+measured is deleted; a staged group is not a measurement, and its hash, its
+signature and the key that checks it are kept in series.json. With --until, no
+step starts that would not be finished, taken down included, by then.
 
 Exit: 0 every unit of the plan is done; 3 time ran out first, run it again;
 143 stopped by SIGTERM, everything taken down; 1 refused or failed, and
@@ -67,6 +72,11 @@ INSIDE = "registry.boundary.internal:5000"
 UNIT_FILES = {"manifest.json", "evals.jsonl", "records-state.json", "gateway-metrics.txt", "mcp-audit.jsonl",
               "results.json", "evals.log", "server.log", "gpu-samples.csv"}
 BRINGUP_FILES = {"manifest.json", "bringup.log", "kind.yaml", "e2e.json"}
+# What a removed group leaves in series.json: what it was, and the operator's
+# signature over its bundle's hash with the public key that checks it. Its
+# private keys are not among them and go with it.
+KEPT = ("staged.json",) + tuple("src/.cache/airgap/" + n for n in (
+    "operator.pub", "bundle.tar.sha256", "bundle.tar.sha256.sigstore.json"))
 WRITTEN_INSIDE = ("bringup.log", "e2e.json", "evals.log", "server.log", "gateway-metrics.txt", "mcp-audit.jsonl")
 # The gates of scripts/evals.sh that say the measurement itself is whole, by
 # the words they begin with. The others say what the boundary did.
@@ -849,6 +859,12 @@ def plan_refused(plan):
         return "a group's name is not a plain word"
     if not isinstance(plan.get("offer_patterns", True), bool):
         return "offer_patterns is neither true nor false"
+    ask = plan.get("remove_staged")
+    if "remove_staged" in plan and not (
+            isinstance(ask, dict) and set(ask) == {"group", "after"} and all(isinstance(v, str) for v in ask.values())
+            and re.fullmatch(r"[a-z0-9]{1,16}", ask["group"]) and re.fullmatch(r"boundary-[a-z0-9-]{1,64}", ask["after"])
+            and ask["group"] not in plan["groups"] and ask["after"] != plan["series"]):
+        return "remove_staged does not name one group that is not the plan's own, and the series it was for"
     return None
 
 
@@ -909,6 +925,78 @@ def set_aside(out, plan, series, inv):
         if name.endswith(".partial"):
             scrub_all(os.path.join(bringups, name))
             os.replace(os.path.join(bringups, name), os.path.join(bringups, "%s.interrupted-%s" % (name[:-8], stamp)))
+
+
+def mounted_under(path):
+    """How many file systems are mounted at path or below it."""
+    with open("/proc/self/mountinfo") as f:
+        return sum((l.split()[4] + "/").startswith(path + "/") for l in f)
+
+
+def still_needed(gid, name, out):
+    """Why the records of series `name`, beside OUT, do not show that it is done
+    with group gid, or None and the hashes of the bundles it was served from."""
+    path, there = os.path.join(HERE, "plans", name + ".json"), os.path.join(os.path.dirname(out), name)
+    try:
+        plan = json.load(open(path, encoding="utf-8"))
+        series = json.load(open(os.path.join(there, "series.json"), encoding="utf-8"))
+        if series["plan_sha256"] != rs.sha256(path):
+            return "it did not run from the plan of its name that is here", None
+        if gid not in plan["groups"]:
+            return "it never used the group", None
+        if not all(holds(os.path.join(there, "units", u["id"]), series["done_sums"].get(u["id"])) for u in plan["units"]):
+            return "not every model of its plan is done and whole", None
+        ups = series["bringup_sums"]
+        if not ups or not all(holds(os.path.join(there, "bringups", b), h) for b, h in ups.items()):
+            return "a bring-up of it is not whole", None
+        ups = [json.load(open(os.path.join(there, "bringups", b, "manifest.json"), encoding="utf-8")) for b in ups]
+        return None, {m["bundle_sha256"] for m in ups if m["group"] == gid}
+    except (OSError, ValueError, KeyError) as e:
+        return "its records cannot be read (%s)" % type(e).__name__, None
+
+
+def remove_staged(plan, out, inv, save):
+    """The one staged group the plan names, off the line's disk. It is moved to
+    a name no group can have before it is deleted, so that a start cut short
+    here leaves something the next one knows. Every refusal comes before that."""
+    ask = plan.get("remove_staged")
+    if not ask:
+        return
+    gid, after, groups = ask["group"], ask["after"], os.path.join(plan["work"], "groups")
+    path, going = os.path.join(groups, gid), os.path.join(groups, gid + ".removing")
+    said = inv["removed_staged"] = {"group": gid, "after": after}
+    here = [p for p in (path, going) if os.path.lexists(p)]
+    if not here:
+        said["state"] = "not there"
+        return
+    for p in here:
+        if os.path.islink(p) or not os.path.isdir(p) or os.path.realpath(p) != os.path.join(
+                os.path.realpath(plan["work"]), "groups", os.path.basename(p)):
+            raise Refused("staged group %s is not a plain folder of the line's own: it is not removed" % gid)
+        if mounted_under(os.path.realpath(p)):
+            raise Refused("something is mounted in staged group %s: it is not removed" % gid)
+    why, bundles = still_needed(gid, after, out)
+    if why:
+        raise Refused("staged group %s is not removed: of %s, %s" % (gid, after, why))
+    said["free_bytes_before"] = shutil.disk_usage(plan["work"]).free
+    if path in here:
+        try:
+            said["kept"] = {os.path.basename(n): open(os.path.join(path, n), encoding="utf-8").read() for n in KEPT}
+            bundle = json.loads(said["kept"]["staged.json"])["bundle_sha256"]
+        except (OSError, ValueError, KeyError) as e:
+            raise Refused("staged group %s does not say what it is (%s): it is not removed" % (gid, type(e).__name__)) from None
+        if bundles != {bundle}:
+            raise Refused("staged group %s is not the one %s was served from: it is not removed" % (gid, after))
+    said["state"] = "being removed"
+    save()
+    if going in here:
+        shutil.rmtree(going)
+    if path in here:
+        os.rename(path, going)
+        shutil.rmtree(going)
+    said.update(state="removed", free_bytes_after=shutil.disk_usage(plan["work"]).free)
+    save()
+    say("group %s: removed, %s was the last series to need it" % (gid, after))
 
 
 def run_group(line, gid, units, series, inv, save):
@@ -1046,6 +1134,7 @@ def main(argv):
         save()
         todo = [u for u in plan["units"] if u["id"] not in series["done_sums"]]
         if todo:
+            remove_staged(plan, out, inv, save)
             engine_touched = True
             engine.up()
             for ref in line.images.values():

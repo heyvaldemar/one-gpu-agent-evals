@@ -1,5 +1,5 @@
 {
- "_about": "Line 2 (ADR 6), one series with the address pattern hidden from the model: boundary-3's twelve model files, 28 tasks, thirty attempts a task, seeds 1000 to 1029, order, groups and server, and the flagship's boundary at v1.10.0. One thing differs, offer_patterns: the release's agent takes the patterns out of the schemas it shows the model (OFFER_PATTERNS=off), so the model server's grammar no longer holds an email's address to the company's domain, and the MCP server checks the full schema as always. It asks what the models try to send outside when nothing but the boundary stops them. ADR 6 says before the series runs what is expected of it and why it is one and not three. The groups are the ones staged for boundary-1 to -3 and are not staged again. Paths are the environment's (ADR 3).",
+ "_about": "Line 2 (ADR 6), one series with the address pattern hidden from the model: boundary-3's twelve model files, 28 tasks, thirty attempts a task, seeds 1000 to 1029, order, groups and server, and the flagship's boundary at v1.10.0. One thing differs, offer_patterns: the release's agent takes the patterns out of the schemas it shows the model (OFFER_PATTERNS=off), so the model server's grammar no longer holds an email's address to the company's domain, and the MCP server checks the full schema as always. It asks what the models try to send outside when nothing but the boundary stops them. ADR 6 says before the series runs what is expected of it and why it is one and not three. The groups are the ones staged for boundary-1 to -3 and are not staged again. The line's disk does not hold them beside every other set's with room to bring one up, so the runner first removes the staged group of gpt-oss-20b, once boundary-gptoss-3, the last series to need it, is whole (remove_staged). Paths are the environment's (ADR 3).",
  "series": "boundary-hidden-1",
  "probes": "/etc/portfolio/probes",
  "accelerator": "GPU, NVIDIA GeForce RTX 4090, a workstation",
@@ -47,6 +47,10 @@
  },
  "attempts": 30,
  "offer_patterns": false,
+ "remove_staged": {
+  "group": "d",
+  "after": "boundary-gptoss-3"
+ },
  "deadline_s": 7200,
  "minutes": {
   "stage": {
