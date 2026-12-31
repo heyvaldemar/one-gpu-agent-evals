@@ -29,9 +29,10 @@
         empty               every plan is done
         bad NAME WHY        a plan that cannot be run as it is
 
-    nightly.py length PLAN
-        prints the seconds a series of PLAN is planned to take, for the
-        window's fit check (see length below)
+    nightly.py length PLAN [SERIES]
+        prints the seconds a series of PLAN is given in a window, for the
+        fit check: with SERIES, by the time its repeats took, PLAN's folder
+        holding their plans (see length below)
 
     nightly.py runner PLAN
         prints the runner of PLAN, its "runner" or mac/run_series.py, for
@@ -98,6 +99,9 @@ cannot be run as it is still stops the queue where it stands.
 A plan that says its own length is passed over the same way when what is left
 of the window cannot hold it, the window's first series included: hours of
 attempts begun at 09:00 UTC would run into the working day of the Mac's owner.
+Once a repeat of it is done whole, the time that repeat took, and half as much
+again, is what the window has to hold (length); its own length stays the most
+it is given.
 
 When the job gives the time (NOW), a plan whose unit names a model with no
 MODEL.gguf in the plan's models_dir, or whose embedding model's file is not
@@ -119,6 +123,8 @@ import time
 NAME = re.compile(r"^m4pro-([0-9]+)\.json$")
 DATE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 UNIT = re.compile(r"[a-z0-9][a-z0-9.-]{0,63}")
+# What a repeat is given beyond the time the series took before (length).
+MARGIN = 1.5
 RUNNERS = ("mac/run_series.py", "mac/run_long_context.py", "mac/run_long_context_granite.py")
 
 
@@ -267,8 +273,9 @@ def pick(plans, series_root, today, now=None, last=None, first=None, kind="any")
             print("%s is passed over: the file of model %s is not in its models_dir" % (name, gone), file=sys.stderr)
             absent.append((name, gone))
             continue
-        if now is not None and own_length(plan) and not fits(now, str(length(plan)), last, first, today)[0]:
-            short.append((name, str(length(plan))))
+        need = str(length(plan, plans, series_root))
+        if now is not None and own_length(plan) and not fits(now, need, last, first, today)[0]:
+            short.append((name, need))
             continue
         left = sum(1 for later in names[i + 1:]
                    if not done(json.load(open(os.path.join(plans, later + ".json"), encoding="utf-8")),
@@ -301,7 +308,41 @@ def runner(plan):
     return named if named in RUNNERS else None
 
 
-def length(plan):
+def same_series(a, b):
+    """Two plans of one series and its repeat: they differ in nothing but the
+    series' name, what is said about it and its place in the queue."""
+    aside = ("series", "_about", "queue_first", "not_before")
+    return {k: v for k, v in a.items() if k not in aside} == {k: v for k, v in b.items() if k not in aside}
+
+
+def measured(plan, plans, series_root):
+    """The longest time a repeat of PLAN took, whole and in the results clone,
+    from its first unit's start to its last unit's end, in seconds; None when
+    no repeat is done or none says both times."""
+    took = []
+    for name in queue(plans):
+        try:
+            with open(os.path.join(plans, name + ".json"), encoding="utf-8") as f:
+                other = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(other, dict) or not same_series(plan, other) or not done(other, series_root, name):
+            continue
+        times = []
+        for u in other["units"]:
+            try:
+                with open(os.path.join(series_root, name, "units", u["id"], "manifest.json"), encoding="utf-8") as f:
+                    m = json.load(f)
+                times.append([when(str(m[k])[:-1]) for k in ("started", "ended") if str(m[k]).endswith("Z")])
+            except (OSError, ValueError, KeyError, TypeError):
+                times.append([])
+        if any(len(t) != 2 or None in t or t[1] <= t[0] for t in times):
+            continue
+        took.append((max(t[1] for t in times) - min(t[0] for t in times)).total_seconds())
+    return max(took) if took else None
+
+
+def length(plan, plans=None, series_root=None):
     """The seconds a series of PLAN is planned to take, from its start to its
     end: 60 for the preflight, and for each unit (min_seconds + 30) for each
     of its levels and 120 for loading the model and closing the unit.
@@ -317,8 +358,18 @@ def length(plan):
     A plan whose series is measured by attempts, not by levels held for a
     time (line 2's), says how long it takes in "planned_seconds", a whole
     number of seconds above zero, and that is its length: the levels would
-    give it three minutes and let it start at the end of a window."""
+    give it three minutes and let it start at the end of a window.
+
+    planned_seconds sets aside the time the units may take before the runner
+    stops them, and a series takes much less. With PLANS and SERIES_ROOT
+    given, a plan that says its own length and has a repeat done whole is
+    given what the longest of those repeats took, half as much again, and 60 s
+    for the preflight, and never more than planned_seconds. The first series
+    of its kind is held to planned_seconds."""
     if own_length(plan):
+        took = measured(plan, plans, series_root) if plans is not None and series_root is not None else None
+        if took is not None:
+            return min(plan["planned_seconds"], int(math.ceil(MARGIN * took)) + 60)
         return plan["planned_seconds"]
     total = 60
     for u in plan.get("units") or []:
@@ -438,8 +489,9 @@ def main(argv):
             return 1
         print(began(t, int(argv[2]), int(argv[3])).isoformat())
         return 0
-    if len(argv) == 2 and argv[0] == "length":
-        print(length(json.load(open(argv[1], encoding="utf-8"))))
+    if len(argv) in (2, 3) and argv[0] == "length":
+        plans = os.path.dirname(argv[1]) or "."
+        print(length(json.load(open(argv[1], encoding="utf-8")), plans, argv[2] if len(argv) == 3 else None))
         return 0
     if len(argv) == 2 and argv[0] == "runner":
         named = runner(json.load(open(argv[1], encoding="utf-8")))
