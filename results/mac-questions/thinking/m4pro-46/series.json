@@ -1,0 +1,91 @@
+{
+  "done_sums": {
+    "qwen3-14b": "2404b2f352f4f5e03e0039cb44d0b2584c2b4e17918e674b8874784bbbaa96bc"
+  },
+  "invocations": [
+    {
+      "ended": "2026-12-30T14:15:19Z",
+      "interrupted_units": [],
+      "preflight": {
+        "at": "2026-12-30T13:44:58Z",
+        "client": {
+          "python": "3.13.18"
+        },
+        "conditions": {
+          "chip": "Apple M4 Pro",
+          "client_python": "3.13.18",
+          "cpus": "14",
+          "macos": "27.2",
+          "memory_bytes": "51539607552",
+          "server_archive_sha256": "740288ec6887be94280a5dfa25b5e23a78285cab104519e6c7e218904ee82459"
+        },
+        "embed": {
+          "model": "nomic-embed-text-v1.5",
+          "pinned": "3e24342164b3d94991ba9692fdc0dd08e3fd7362e0aacc396a9a5c54a544c3b7",
+          "sha256": "3e24342164b3d94991ba9692fdc0dd08e3fd7362e0aacc396a9a5c54a544c3b7"
+        },
+        "flagship": {
+          "archive_sha256": "80d6ea54766b4b4303df928446cb4c306bc59a4968e00378582ac0a7ea90e242",
+          "tag": "v1.10.0",
+          "unpacked": {
+            "changed": 0,
+            "extra": 0,
+            "files": 232,
+            "missing": 0
+          }
+        },
+        "isolation": {
+          "state": "not a closed environment",
+          "why": "a Mac on a home network (ADR 5); the server listens on 127.0.0.1 only"
+        },
+        "mac": {
+          "busiest": [
+            "other 9%",
+            "WindowServer 3%",
+            "other 1%",
+            "python3 0%",
+            "other 0%"
+          ],
+          "gpu_idle_pct": 0,
+          "load_1m": 2.47,
+          "low_power_mode": "unknown",
+          "machine": "arm64",
+          "platform": "darwin",
+          "power_source": "AC",
+          "waited_s": 0
+        },
+        "models": {
+          "qwen3-14b": {
+            "license": "Apache-2.0",
+            "pinned": "500a8806e85ee9c83f3ae08420295592451379b4f8cf2d0f41c15dffeb6b81f0",
+            "sha256": "500a8806e85ee9c83f3ae08420295592451379b4f8cf2d0f41c15dffeb6b81f0"
+          }
+        },
+        "server": {
+          "archive_sha256": "740288ec6887be94280a5dfa25b5e23a78285cab104519e6c7e218904ee82459",
+          "build": {
+            "tag": "b11429",
+            "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11429/llama-b11429-bin-macos-arm64.tar.gz"
+          },
+          "unpacked": {
+            "changed": 0,
+            "extra": 0,
+            "files": 60,
+            "missing": 0
+          },
+          "version": "version: 0.6.0-dev (build 11429, commit d81235049)\nbuilt with AppleClang 21.0.0.21000101 for Darwin arm64"
+        }
+      },
+      "started": "2026-12-30T13:44:56Z",
+      "trial": {
+        "plan": "mac/trials/mac-questions.json",
+        "plan_sha256": "af5e0bd2c9a13763003854b9d38fce68bd750f87c7e652b50c13665a7df9301f",
+        "state": "whole"
+      },
+      "units": {
+        "qwen3-14b": "done"
+      }
+    }
+  ],
+  "plan_sha256": "85e4238b326ed4b9150caa44bb0414a231c6b02c06c3574cf762304dada97a47"
+}

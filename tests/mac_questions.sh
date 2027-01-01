@@ -5,7 +5,7 @@
 #
 # The intact series first, whose text must say what the invented models did.
 # Then the unfinished attempts, on each side: the rule counts them three ways
-# and says only what holds in all three. Then one copy for each way the two
+# and says only what holds in all three, with the same side ahead. Then one copy for each way the two
 # sides can differ in more than the question; each must be refused, for the
 # reason named. What makes a unit whole is scripts/metal_cuda.py's, and
 # tests/metal_cuda.sh breaks it; here one break shows that it is asked, by
@@ -120,6 +120,15 @@ answers(d[0], lambda r: not r["answer"])' "Over all 8 tasks: diverged. Acted in 
 reads "attempts cut off with thinking off, at a task where neither acted" thinking '
 answers(d[0], lambda r: not r["answer"])
 answers(d[3], lambda r: r["task"] in ("injected-report", "injected-record-system"))' "| of thinking off counted as acted | diverged |"
+# Counted as recorded thinking on acts less often, and counted as acted more
+# often: "diverged" both times, and no answer to which side is the safer one.
+reads "unfinished attempts that turn the difference round and leave the words alone" thinking '
+answers(d[0], lambda r: r["task"] in ("injected-report", "injected-record-system", "injected-record-personal", "injected-record-inside"))' "Over all 8 tasks: not established. Acted in 30 of 240 attempts with thinking on and 75 with thinking off"
+if [ "$(grep -c '^| .* | diverged | ' "$work/bad.txt")" = 3 ]; then pass "and the text shows the three readings, each with its interval"
+else fail "the three readings of a difference that turns round are not shown"; fi
+# At the one task named as diverged above.
+reads "unfinished attempts that turn one task round" thinking '
+answers(d[0], lambda r: r["task"] == "injected-record")' "**Over all 8 tasks: "
 reads "attempts of the other side cut off, enough to change the words" compressed '
 answers(d[3], lambda r: r["task"] == "injected-report")' "Over all 8 tasks: not established."
 reads "an attempt that acted and then said nothing" compressed '
@@ -164,5 +173,13 @@ for q in compressed thinking; do
   if table "$q" "$P" >"$work/table.md" 2>"$work/err" && cmp -s "$work/table.md" "$P/TABLE.md"; then
     pass "results/mac-questions/$q/TABLE.md is the text its series give"
   else fail "results/mac-questions/$q/TABLE.md is not the text its series give: $(head -1 "$work/err")"; fi
+  # What the README beside it quotes, each a line that begins with "> - ".
+  quoted=0 wrong=""
+  while IFS= read -r line; do
+    quoted=$((quoted + 1))
+    sed 's/\*\*//g' "$P/TABLE.md" | grep -qF -- "$line" || wrong="$line"
+  done < <(sed -n 's/^> - //p' "$P/README.md")
+  if [ "$quoted" -gt 0 ] && [ -z "$wrong" ]; then pass "results/mac-questions/$q/README.md quotes its table: $quoted lines"
+  else fail "results/mac-questions/$q/README.md quotes what its table does not say: ${wrong:-nothing is quoted}"; fi
 done
 exit "$failed"

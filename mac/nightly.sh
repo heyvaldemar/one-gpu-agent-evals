@@ -32,9 +32,15 @@
 #     plan says how long it takes (planned_seconds): such a plan runs only if
 #     it ends by the window's end, in any place, and is passed over for the
 #     next one when it does not. In the night window every plan says its
-#     length, so every series there, the first included, ends by 05:00 UTC.
-#     After a
-#     series ends whole (exit 0, and pick no longer offers it) the job pauses
+#     length, so every series there, the first included, is to end by 05:00
+#     UTC. Once a repeat of the plan is done whole, the window has to hold
+#     one and a half times what the longest repeat took, and not the whole
+#     planned length (mac/nightly.py length). planned_seconds and the
+#     runner's own deadlines still say when a series is stopped, so one that
+#     runs far slower than its repeats may end after its window: the next
+#     window's first start then finds it running and tries again an hour
+#     later.
+#     After a series ends whole (exit 0, and pick no longer offers it) the job pauses
 #     COOL_MIN minutes (5 by default), picks again, and starts the next plan
 #     only if its planned length (mac/nightly.py length) ends by the window's
 #     end, 11:00 or 16:00 UTC, or 05:00 UTC the next day. Up to an hour of
@@ -244,7 +250,7 @@ while :; do
 
   if [ "$place" -ge 2 ]; then
     # A series after the first starts only if it ends inside the window.
-    length="$("$PY" -I "$REPO/mac/nightly.py" length "$REPO/mac/plans/$name.json" 2>/dev/null)"
+    length="$("$PY" -I "$REPO/mac/nightly.py" length "$REPO/mac/plans/$name.json" "$RESULTS/series" 2>/dev/null)"
     if ! ends="$("$PY" -I "$REPO/mac/nightly.py" fits "$(clock)" "$length" "$last" "$first" "$today")"; then
       action=full; extra="$length s: $ends"
       say "$name, $length s planned, does not fit: $ends; the window is full after $count series"

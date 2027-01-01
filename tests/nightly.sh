@@ -16,6 +16,11 @@
 #   - a plan that says its own length (planned_seconds) runs only if it ends
 #     by the window's end, the window's first series included; it is passed
 #     over for the next plan, and a next plan left incomplete still reads so;
+#   - once a repeat of such a plan is done whole, the window has to hold one
+#     and a half times what the longest repeat took, and 60 s, never more than
+#     planned_seconds; a repeat not whole, one that does not say both its
+#     times and a plan that is not the same say nothing, and the job's own
+#     check before a later series goes by the same length;
 #   - a series' planned length is 60 s plus, a unit, (min_seconds + 30) a
 #     level and 120 s, and a series fits when it ends by the window's end;
 #   - outside the windows (every day, Sunday included, starts 06:00 to 10:59
@@ -272,6 +277,69 @@ then
   pass "a plan that says its own length runs only if it ends by the window's end, and is passed over for the next one when it does not"
 else
   fail "a plan that says its own length starts where the window cannot hold it, or one that fits is passed over"
+fi
+
+# A repeat done whole says how long the next one takes.
+if python3 -I - "$ROOT/mac/nightly.py" "$work/ml" <<'PY'
+import importlib.util, json, os, shutil, sys
+spec = importlib.util.spec_from_file_location("nightly", sys.argv[1])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+plans, series = os.path.join(sys.argv[2], "plans"), os.path.join(sys.argv[2], "series")
+os.makedirs(plans); os.makedirs(series)
+two = [{"id": "a", "evals": True}, {"id": "b", "evals": True}]
+def plan(n, **kw):
+    p = dict({"series": "m4pro-%d" % n, "_about": "series %d" % n, "planned_seconds": 14100, "units": two}, **kw)
+    json.dump({k: v for k, v in p.items() if v is not None}, open(os.path.join(plans, "m4pro-%d.json" % n), "w"))
+def unit(n, uid, started, ended, day="2026-12-20"):
+    d = os.path.join(series, "m4pro-%d" % n, "units", uid)
+    os.makedirs(d, exist_ok=True)
+    says = {"started": "%sT%sZ" % (day, started)}
+    if ended:
+        says["ended"] = "%sT%sZ" % (day, ended)
+    json.dump(says, open(os.path.join(d, "manifest.json"), "w"))
+    open(os.path.join(d, "done"), "w").close()
+def takes(n=1): return m.length(json.load(open(os.path.join(plans, "m4pro-%d.json" % n))), plans, series)
+def pick(t): return m.pick(plans, series, "2026-12-29", "2026-12-29T" + t, "10", "6")
+for n in (1, 2, 3):
+    plan(n)
+ok = [takes() == 14100, pick("08:00:00") == ["full", "m4pro-1", "14100"]]
+# From the first unit's start to the last one's end: 4000 s, then 5000 s in
+# the third series. 5000 s and half again and 60 s is 7560 s.
+unit(2, "a", "06:00:00", "06:30:00"); unit(2, "b", "06:31:00", "07:06:40")
+ok += [takes() == 6060, pick("08:00:00") == ["run", "m4pro-1", "1"]]
+later = "2026-12-21"
+unit(3, "a", "06:00:00", "06:30:00", later); unit(3, "b", "06:31:00", "07:23:20", later)
+ok += [takes() == 7560,
+       pick("08:54:00") == ["run", "m4pro-1", "0"],
+       pick("08:54:01") == ["full", "m4pro-1", "7560"],
+       # With no results named, the plan's own length.
+       m.length(json.load(open(os.path.join(plans, "m4pro-1.json")))) == 14100]
+# Never more than the plan's own length: 12000 s and half again is above it.
+unit(3, "b", "06:31:00", "09:20:00", later)
+ok.append(takes() == 14100)
+# Not whole, or silent about an end: it says nothing, and the other does.
+unit(3, "b", "06:31:00", "07:23:20", later)
+os.remove(os.path.join(series, "m4pro-3", "units", "b", "done"))
+ok.append(takes() == 6060)
+unit(3, "b", "06:31:00", None, later)
+ok.append(takes() == 6060)
+shutil.rmtree(os.path.join(series, "m4pro-3"))
+# The same units under another length of the plan are another series; one that
+# differs only in its place in the queue is the same.
+plan(2, planned_seconds=9000)
+ok.append(takes() == 14100)
+plan(2, queue_first=True, not_before="2026-12-19")
+ok.append(takes() == 6060)
+# A speed plan does not say its length, and its repeats change nothing.
+plan(1, planned_seconds=None); plan(2, planned_seconds=None)
+ok.append(takes() == 300)
+print(ok, file=sys.stderr)
+sys.exit(0 if all(ok) else 1)
+PY
+then
+  pass "once a repeat is done whole, a plan that says its length is held to one and a half times what the longest repeat took, and never to more than it says"
+else
+  fail "a repeat's own time is not what the window has to hold, or a repeat not whole or not the same is taken for one"
 fi
 
 # The night window, from 16 to 4: its date, its end the next day, behaviour
@@ -960,6 +1028,24 @@ if [ "$(calls3)" = "m4pro-2 m4pro-3 m4pro-4 m4pro-1 m4pro-5 m4pro-6 m4pro-8 " ] 
   pass "once its model file is on the bench, the plan passed over runs in the same night"
 else
   fail "a plan passed over for a missing model file stays passed over once the file is there ($(calls3))"
+fi
+
+# Tuesday's night window at 03:05: m4pro-9 runs first, 30 minutes. m4pro-10
+# says 10800 s and could not end by 05:00, but its repeat m4pro-11 took 30
+# minutes, so it is given 2760 s and runs second.
+behave 9 3000
+for n in 10 11; do
+  printf '{"series": "m4pro-%d", "planned_seconds": 10800, "units": [{"id": "a", "model": "twin", "evals": true}]}\n' "$n" >"$b3/repo/mac/plans/m4pro-$n.json"
+done
+mkdir -p "$b3/results/series/m4pro-11/units/a" && touch "$b3/results/series/m4pro-11/units/a/done"
+printf '{"started": "2027-01-02T10:00:00Z", "ended": "2027-01-02T10:30:00Z"}\n' >"$b3/results/series/m4pro-11/units/a/manifest.json"
+n0="$(calls3 | wc -w)"
+at3 2027-01-06T03:05; rc=$?
+if [ "$rc" = 0 ] && [ "$(calls3 | cut -d' ' -f"$((n0 + 1))-")" = "m4pro-9 m4pro-10 " ] \
+   && subjects3 3 | grep -q '|window 2027-01-05 3: run m4pro-10 place 2|window 2027-01-05 3: run m4pro-9 place 1|$'; then
+  pass "a later series of the window is held to the time its repeat took too, not to its planned length"
+else
+  fail "the job holds a later series to its planned length though its repeat says how long it takes (exit $rc, $(calls3), $(subjects3 3))"
 fi
 
 if [ "$(git -C "$bench/repo" rev-parse HEAD)" = "$head0" ] && [ -z "$(git -C "$bench/repo" status --porcelain)" ] \

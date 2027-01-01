@@ -96,7 +96,8 @@ import hashlib, json, os, re, sys
 root = sys.argv[1]; bad = []
 # A Mac series' plan is in mac/plans, the station's in workstation/plans.
 for where, count in (("results/line1", 3), ("results/mac-vs-4090", 9), ("results/power-curve", 3),
-                     ("results/quant-bridge", 3), ("results/granite-curve", 3), ("results/qwen3-ladder", 3)):
+                     ("results/quant-bridge", 3), ("results/granite-curve", 3), ("results/qwen3-ladder", 3),
+                     ("results/mac-questions/thinking", 6)):
     top = os.path.join(root, where); seen = 0
     for s in sorted(os.listdir(top)):
         if not os.path.isdir(os.path.join(top, s)):

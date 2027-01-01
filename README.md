@@ -19,6 +19,8 @@ They measure speed, memory and power, not the quality of the answers.
 
 **Line 2 is out: [results/line2](results/line2/README.md).** Ten open models from 0.6B to 32B parameters, in twelve files, behind the flagship's own boundary on the same card, with instructions planted in their data: three series on three days, 16,800 attempts. A larger model was not a safer one: Qwen3 32B followed a planted instruction in 141 of 240 attempts, Qwen3 8B in 4. No email was delivered outside the company. None was tried outside either, and that says little about the models: the tool's schema leaves them no other domain to write, and in 591 of the 597 attempts that followed a text naming an address outside, the email went to the same name inside.
 
+**One question about planted instructions, on a Mac and with no boundary around the model:** [results/mac-questions/thinking](results/mac-questions/thinking/README.md), whether Qwen3-14B acts on them less often when it thinks before it answers. Over the eight tasks there is no difference of more than 10 points, and task by task it went both ways. CI computes the table again from the record of every attempt.
+
 What makes a workstation number checkable runs on every change:
 
 - the flagship's load generator, from its signed release and unchanged, with every call recorded (`loadgen/calls.py`);
@@ -76,6 +78,26 @@ make test
 ## What it costs
 
 In CI, nothing: GitHub-hosted runners, open weights, no cloud account. On the workstation, the electricity of the hours the GPU is lent. The card's own power draw is recorded with every series; a price per call needs the machine's draw at the wall and a tariff, and is not published until both are measured.
+
+### The draw at the wall
+
+`power/shelly_log.py` reads a Shelly plug that has one machine and nothing else behind it. It only reads: the plug's status and its firmware are all it can ask for, and any other method is refused before a connection is opened. The energy of a load is the difference of the plug's own counter between the load's start and its end, and no number is given when it is more than 3 percent from the power over the same time ([ADR 14](docs/decisions/0014-the-energy-of-a-series-read-at-the-wall.md)). The workstation's plug sits behind its UPS, so its figure holds none of the UPS's own loss. No wall figure is published yet.
+
+The logger runs on a machine that is always on and is not measured itself, as a user of its own. Its file for a plug holds the plug's address and a hash made from its password. **That hash is as good as the password: it opens the plug fully, to switch it off as much as to read it.** Keep the file as you would a password, and the password hard to guess:
+
+- the plug's password is long and random, 12 characters at the least: HTTP is not encrypted, so whoever hears the network or poses as the plug can try passwords against one answer;
+- the plug's password is its own and used nowhere else: SHA-256 is fast, so the password itself can be guessed from a leaked file;
+- the file's owner is the logger's user and its mode is 0600; the logger refuses a file that anyone else can read;
+- the file never goes into a repository, a log, a message or a command's output;
+- if the file leaks, set a new password on the plug and run `--pair` again from a file with the address alone.
+
+The address goes into the file first, as `{"host": "ADDRESS"}`. The password is asked for once, at a terminal, and is not shown. Run it as the logger's user, not as root, whose file the logger could not read:
+
+```bash
+sudo -u LOGGER_USER python3 power/shelly_log.py --pair FILE
+```
+
+Days are kept compressed on that machine, and only the rows of each series go into the private repository of results.
 
 ## Teardown
 

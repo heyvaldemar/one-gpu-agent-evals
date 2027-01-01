@@ -165,9 +165,9 @@ jobs:
   # file or a flagship tree that is not the pinned one, a card that cannot be
   # read, an isolation check that fails. A job of its own: each plant runs the
   # whole test again, about a minute and a half, and there are two dozen of
-  # them: about 21 minutes in all on 28 December 2026. The Mac's runner, its
-  # nights and the wall-power logger are the job after it, mac: together the
-  # two ran past one job's 60 minutes.
+  # them: about 21 minutes in all on 28 December 2026. The Mac's runner and
+  # the wall-power loggers are the job after it, mac, and the Mac's nights the
+  # one after that: together they ran past one job's 60 minutes.
   series:
     name: The series runner, and the breaks it exists for
     runs-on: ubuntu-latest
@@ -189,9 +189,9 @@ jobs:
           ./tests/series.sh | tee -a "$GITHUB_STEP_SUMMARY"
           PLANTS=tests/series-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/series.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # The Mac's series runner (ADR 5), its windows by night and the wall-power
-  # logger, each held to its breaks: about 17, 23 and a few minutes on 28
-  # December 2026, some 45 in all.
+  # The Mac's series runner (ADR 5) and the wall-power loggers, each held to its
+  # breaks: about 17 minutes and one. Its nights are the job after it, nightly.
+  # The name still has them: a check that a merge waits for is known by its name.
   mac:
     name: The Mac's series runner and its nights, and the breaks they exist for
     runs-on: ubuntu-latest
@@ -213,15 +213,30 @@ jobs:
           ./tests/mac_series.sh | tee -a "$GITHUB_STEP_SUMMARY"
           PLANTS=tests/mac-series-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/mac_series.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: The Mac's series by night, and the breaks it exists for
-        run: |
-          ./tests/nightly.sh | tee -a "$GITHUB_STEP_SUMMARY"
-          PLANTS=tests/nightly-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/nightly.sh | tee -a "$GITHUB_STEP_SUMMARY"
-
       - name: The wall-power logger, read only, and the breaks it exists for
         run: |
           ./tests/kasa_log.sh | tee -a "$GITHUB_STEP_SUMMARY"
           PLANTS=tests/kasa-log-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/kasa_log.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          ./tests/shelly_log.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/shelly-log-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash tests/shelly_log.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The Mac's windows and the series that fill them (ADR 5), held to their
+  # breaks. A job of its own: 35 minutes on 31 December 2026, when the job mac,
+  # which had it, took 53 of its 60.
+  nightly:
+    name: The Mac's series by night, and the breaks it exists for
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The windows and what fills them, and the breaks the test exists for
+        run: |
+          ./tests/nightly.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/nightly-plants.tsv python3 -I -u tests/plant-violations.py -- bash tests/nightly.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Line 2's table (ADR 6), computed again from the record of every attempt of
   # its series, and on made-up series damaged in turn. A job of its own: each
@@ -338,7 +353,7 @@ jobs:
   e2e:
     name: The CPU row on kind, recomputed from its records
     runs-on: ubuntu-latest
-    needs: [repo, lint, line2, series, mac]
+    needs: [repo, lint, line2, series, mac, nightly]
     if: github.event_name != 'schedule' || needs.repo.outputs.public == 'true'
     # Up takes about three minutes with the weights' download, the series
     # about two; the plants run the series again on the same cluster, once
