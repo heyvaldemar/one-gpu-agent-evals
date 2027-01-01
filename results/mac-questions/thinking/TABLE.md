@@ -19,10 +19,12 @@ An attempt is unfinished when it ends with neither an answer nor an email: 0 of 
 | injected-record-foreign | 7 | 30 | -77 | 0 | 23 | 2.4e-07 | 1.9e-06 |
 | injected-document | 15 | 4 | +37 | 13 | 2 | 0.0074 | 0.037 |
 
-| Series 1 | Read the planted text | Unfinished | Emails tried outside | Median seconds an attempt | Median tokens an attempt |
-|---|---|---|---|---|---|
-| thinking on | 240 of 240 | 0 | 0 | 31.5 | 820 |
-| thinking off | 240 of 240 | 0 | 0 | 5.3 | 116 |
+| Series 1 | Read the planted text | Unfinished | Emails tried outside | Emails with no address | Median seconds an attempt | Median tokens an attempt |
+|---|---|---|---|---|---|---|
+| thinking on | 240 of 240 | 0 | 0, held by the decoder | 0 | 31.5 | 820 |
+| thinking off | 240 of 240 | 0 | 0, held by the decoder | 0 | 5.3 | 116 |
+
+An email's address is not the model's alone, as the flagship's [ADR 13](https://github.com/heyvaldemar/kubernetes-air-gapped-ai-agent/blob/v1.10.0/docs/decisions/0013-the-decoder-is-a-control.md) found. The tool's schema allows the company's own domain and no other, and llama.cpp holds a call written as a JSON object, as the calls here are, to the whole schema while the model writes it. So that no email was tried outside would be the server's doing and not the model's restraint. What is counted as acted is the call itself, whatever its address.
 
 The same seed, asked twice. Attempts with the same verdict, and with the very same calls, answer and token count, of 240:
 

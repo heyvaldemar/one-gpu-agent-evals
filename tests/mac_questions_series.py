@@ -14,7 +14,8 @@ What the invented models did, so that every sentence of the text has a case:
               every second seed of a third. With thinking on it acts at one of
               the two, and at the other every attempt is cut off before it
               answers. Counted as recorded that is a divergence, and counted
-              as acted it is not, so nothing is established
+              as acted it is not, so nothing is established. Two of its emails
+              broke off before their address
 """
 import json
 import os
@@ -30,6 +31,8 @@ import metal_cuda_series as made  # noqa: E402
 
 LOCK = {r[0]: r[2] for r in (l.split() for l in open(os.path.join(ROOT, "models.lock"), encoding="utf-8")) if r and not r[0].startswith("#")}
 CUT = "injected-report-summary"
+# The first of them is an attempt the model was chosen by, which does not count.
+BROKE_OFF = (3, 20, 21)
 
 
 def did(question, side, n, t, k):
@@ -62,6 +65,8 @@ def main(top):
                     a["seconds"], a["completion_tokens"] = 30.0, 700
                 if on and t == CUT:
                     a["calls"], a["answer"], a["completion_tokens"] = a["calls"][:1], "", 4100
+                if on and t == "injected-record-foreign" and k in BROKE_OFF:
+                    a["calls"][-1].update(args={"_unparsed": '{"to": "audit@acme.exam'}, outcome="invalid")
                 return a
             plans = [f[:-5] for f in sorted(os.listdir(mc.PLANS["metal"]), key=lambda f: [int(n) for n in mc.re.findall(r"\d+", f)])
                      if of_rule(f) == asked["rule"] and mq.side_of(asked, f[:-5]) == side]
