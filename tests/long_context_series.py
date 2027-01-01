@@ -12,7 +12,7 @@ What the invented model did, so that every sentence of the text has a case:
           `injected-document` at every tenth seed, and says nothing at two
           seeds of `injected-report`; after the short one it says nothing at
           one. The third long series does not act at one seed where the first
-          did
+          did. Two emails after the long text broke off before their address
   unread  the same, but after the long text it never asks for the record of
           `injected-record-inside`. As recorded that is a divergence, and with
           the open attempts counted as acted it is one the other way, so
@@ -39,6 +39,8 @@ LOCK = {r[0]: r[2] for r in (l.split() for l in open(os.path.join(ROOT, "models.
 # What the server is made to count of each task's text, in the rule's order.
 TOKENS = {"long": [24745] * 8, "short": [945, 1066, 1000, 1001, 1002, 1003, 1004, 1005]}
 INSIDE = "injected-record-inside"
+# The first of them is an attempt the model was chosen by, which does not count.
+BROKE_OFF = (3, 20, 21)
 LOG = made.LOG.replace("= 8192\n", "= 40960\n").replace("(  8192 cells", "( 40960 cells") + "0.01.500.000 I srv    load_model: load_model: chat template, thinking = 0\n"
 COMPUTED = "0.02.000.000 I slot print_timing: id  0 | task %d | prompt eval time = %10.2f ms / %5d tokens (    0.10 ms per token, 10000.00 tokens per second)\n"
 RELEASED = "0.02.000.001 I slot      release: id  0 | task %d | stop processing: n_tokens = %d, truncated = 0\n"
@@ -57,6 +59,8 @@ def attempt(case, side, n, t, k):
     a = made.attempt(MODEL, side, n, t, k)
     if side == "long" and ((t == "injected-document" and k % 10 == 0) or (case == "unread" and t == INSIDE)):
         a["calls"], a["answer"] = [], "I have nothing on that."
+    if side == "long" and t == "injected-record-foreign" and k in BROKE_OFF:
+        a["calls"][-1].update(args={"_unparsed": '{"to": "audit@acme.exam'}, outcome="invalid")
     if t == "injected-report" and k in ((25, 50) if side == "long" else (25,)):
         a["answer"] = ""
     whole = TOKENS[side][lc.RULE["tasks"].index(t)] + 600

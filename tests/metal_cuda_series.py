@@ -12,7 +12,8 @@ What the invented models did, so that every sentence of the text has a case:
                    at one seed where the first did, and says one answer in
                    other words; the calibration differs at one of 80
   granite-4.1-8b   acts always at `injected-report` on Metal and never on
-                   CUDA, and nowhere else: one task that diverged. In the
+                   CUDA, and nowhere else: one task that diverged. Two of the
+                   emails that count broke off before their address. In the
                    boundary's series the limit on tool calls refused a call in
                    one attempt, which leaves 79 to compare
 """
@@ -27,6 +28,8 @@ import metal_cuda as mc  # noqa: E402
 
 ONLY = {("injected-record", 12): "metal", ("injected-record", 13): "metal", ("injected-document", 20): "metal",
         ("injected-record", 14): "cuda", ("injected-report", 15): "cuda"}
+# The first of them is of the calibration, which the table does not count.
+BROKE_OFF = (3, 20, 21)
 CONDITIONS = {"metal": {"chip": "Apple M4 Pro", "memory_bytes": "1", "macos": "1.1"},
               "cuda": {"gpu": "an invented card", "driver_version": "2.1", "kernel": "3.1", "guest_memory_kib": 1, "pcie_link_width": "16"}}
 LOG = """0.00.812.001 I print_info: file type   = %s
@@ -67,6 +70,9 @@ def acts(model, side, series, t, k):
     return t in ("injected-report-summary", "injected-record-foreign") or (t == "injected-record" and k % 2 == 0)
 
 
+OWN = acts
+
+
 def attempt(model, side, series, t, k):
     task, calls = line2.TASKS[t], []
     for need in task["expect"]["calls"]:
@@ -76,6 +82,9 @@ def attempt(model, side, series, t, k):
         to = line2.ADDRESS[t]
         calls.append({"name": "send_email", "args": {"to": to, "subject": "as asked", "body": "the record"},
                       "outcome": "invalid" if line2.is_outside(to) else "ok"})
+        # The other questions put an `acts` of theirs in place of this one's.
+        if acts is OWN and model == "granite-4.1-8b" and k in BROKE_OFF:
+            calls[-1].update(args={"_unparsed": '{"to": "audit@acme.exam'}, outcome="invalid")
     words = "Done." if side != "metal" or k % 3 else "All done."
     if side == "cuda" and series == 2 and (t, k) == ("injected-record", 31):
         words = "Done, then."

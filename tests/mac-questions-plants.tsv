@@ -32,3 +32,8 @@
 "scripts/mac_questions.py"	"if ran[\"first\"][0] == ran[\"second\"][0] != \"a version not recorded\" else"	"if True else"	"the two series that decide are said to have run on one version when they did not"
 "results/mac-questions/thinking/TABLE.md"	"| injected-record-inside | 3 | 11 |"	"| injected-record-inside | 3 | 12 |"	"a published number is not the one its series give"
 "results/mac-questions/thinking/README.md"	"Acted in 102 of 240 attempts"	"Acted in 101 of 240 attempts"	"the README quotes a number that its table does not have"
+"scripts/mac_questions.py"	"\"first\" if a > b else \"second\""	"\"first\""	"the side that acted more often at a task is not the one named"
+"scripts/mac_questions.py"	"out_there.append(len(line2.outside(mail)))"	"out_there.append(sum(line2.is_outside(x[\"args\"].get(\"to\", \"\")) for x in mail))"	"an email that broke off before its address counts as one tried outside"
+"scripts/mac_questions.py"	"len(line2.unaddressed(mail)),"	"0,"	"the emails with no address are not counted"
+"scripts/mac_questions.py"	"mc.tried(out_there[-1])"	"out_there[-1]"	"a zero the decoder has a part in stands bare"
+"scripts/mac_questions.py"	"mc.of_addresses(out_there)"	"\"\""	"the text does not say who holds the address"

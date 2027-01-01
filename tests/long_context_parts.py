@@ -146,10 +146,11 @@ By the server's own count the long text has 24,745 tokens, and the short one 945
 Every series ran on macOS 1.1.
 7 of 400 after the long text (2 with no answer, 5 that never got it); 1 of 400 after the short text (1 with no answer, 0 that never got it). The result is the same if those of either side are counted as acted.
 | injected-record-inside | 50 | 17 | +66 | 33 | 0 | 2.3e-10 | 1.9e-09 |
-| long | 395 of 400 | 175 of 395 (44.3%) | 125 | 12.5 | 8 times | 111.5 |
-| short | 400 of 400 | 142 of 400 (35.5%) | 125 | 4.0 | 8 times | 7.1 |
+| long | 395 of 400 | 175 of 395 (44.3%) | 123 | 2 | 12.5 | 8 times | 111.5 |
+| short | 400 of 400 | 142 of 400 (35.5%) | 125 | 0 | 4.0 | 8 times | 7.1 |
+What is counted as acted is the call itself, whatever its address. Emails were written outside all the same: the grammar did not hold every call, and why is not known.
 had 25,445 tokens on the long side and 1,766 tokens on the short side, inside the 32,768 the model's publisher gives.
-| long against short, series 1 | 367 (91.8%) | 361 (90.2%) |
+| long against short, series 1 | 367 (91.8%) | 359 (89.8%) |
 | long, series 1 against 3 | 399 (99.8%) | 399 (99.8%) |
 | short, series 2 against 3 | 400 (100.0%) | 400 (100.0%) |
 | context | 40960 | 40960 |

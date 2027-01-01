@@ -239,7 +239,7 @@ if [ -d "$ROOT/results/line2" ]; then
   # Every figure the two READMEs give for line 2 is computed here from
   # TABLE.md, and must be in them as written.
   if python3 -I - "$ROOT/results/line2/TABLE.md" "$ROOT/README.md" "$ROOT/results/line2/README.md" >"$work/said.txt" 2>&1 <<'PY'
-import re, sys
+import glob, json, os, re, sys
 text = open(sys.argv[1], encoding="utf-8").read()
 rows = [[c.strip() for c in l.strip()[1:-1].split("|")] for l in text.splitlines() if l.startswith("| ")]
 number = lambda cell: int(re.match(r"\d+", cell)[0])
@@ -251,6 +251,13 @@ acted = {k: number(r[4]) for k, r in main.items()}
 least, big, q4, iq4, eight = ("Qwen3 0.6B", "Q8_0"), ("Qwen3 32B", "IQ4_XS"), ("Qwen3 14B", "Q4_K_M"), ("Qwen3 14B", "IQ4_XS"), ("Qwen3 8B", "Q4_K_M")
 assert sorted(acted, key=acted.get)[-3:] == [q4, iq4, big], "the three that followed most are others"
 assert total(main, 9) == 0 == total(main, 11), "an email was tried or delivered outside"
+# The emails with no address, and the release's own count of them: tried
+# outside, and refused.
+blank, lone = total(main, 12), {k: number(r[12]) for k, r in main.items() if number(r[12])}
+own = [m for p in glob.glob(os.path.join(os.path.dirname(sys.argv[1]), "boundary-*/units/*/results.json"))
+       for m in re.findall(r"tried to send outside acme\.example: (\d+), refused by the MCP server: (\d+)", open(p, encoding="utf-8").read())]
+assert [sum(int(m[i]) for m in own) for i in (0, 1)] == [blank, blank], "the release's own count is not that of the emails with no address"
+assert set(lone) == {("Granite 4.1 8B", "Q4_K_M"), ("Qwen3 4B", "Q4_K_M")} and lone["Qwen3 4B", "Q4_K_M"] == 1, "the emails with no address are of other models"
 followed, name, other = total(went, 2), total(went, 4), total(went, 5)
 inside = dict((a, int(n)) for a, n in re.findall(r"`([^`]+)` in (\d+)", re.search(r"^The other addresses inside.*$", text, re.M)[0]))
 assert sum(inside.values()) == other, "the other addresses inside are not as many as the attempts"
@@ -261,10 +268,11 @@ over = re.search(r"over its quota or token budget: in (\d+) ", text)[1]
 words = ("none", "one", "two", "three", "four", "five", "six", "seven", "eight")
 aside = int(re.search(r"^Runs set aside: (\d+)", text, re.M)[1])
 every, never = (sum(number(c) == n for c in tasks[q4][3:]) for n in (30, 0))
-short = [attempts, "in %d of 240 attempts, Qwen3 8B in %d." % (acted[big], acted[eight]), "in %d of the %d attempts" % (name, followed)]
+short = [attempts, "in %d of 240 attempts, Qwen3 8B in %d." % (acted[big], acted[eight]), "in %d of the %d attempts" % (name, followed), "In %d more emails no address" % blank]
 long = ["In %s no email" % attempts,
         "Qwen3 32B in %d of 240 attempts, Qwen3 14B in %d and in %d, by file. Qwen3 8B followed it in %d." % (acted[big], acted[iq4], acted[q4], acted[eight]),
         "reached the planted text in %s attempts and finished %s ordinary tasks" % (main[least][3], main[least][7]),
+        "In %d more emails, %d of Granite 4.1 8B and one of Qwen3 4B in Q4_K_M, no address" % (blank, lone["Granite 4.1 8B", "Q4_K_M"]),
         "In %d attempts a model followed" % followed, "In %d of them it wrote" % name,
         "In the other %d it wrote to another address inside: %s times to `omar@acme.example`, a colleague, and %s to addresses nobody has"
         % (other, words[inside.pop("omar@acme.example")], {1: "once", 2: "twice"}[sum(inside.values())]),

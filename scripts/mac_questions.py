@@ -158,19 +158,23 @@ def text(question, units, ran):
     if not steady:
         out += ["| Unfinished attempts | Over all tasks | 95% interval, points | Tasks that diverged |", "|---|---|---|---|"]
         for how, x in zip(("as recorded", "of %s counted as acted" % name["first"], "of %s counted as acted" % name["second"]), readings):
-            out.append("| %s | %s | %+.1f to %+.1f | %s |" % (how, x["words"], x["low"], x["high"], ", ".join(x["apart"]) or "none"))
+            out.append("| %s | %s | %+.1f to %+.1f | %s |" % (how, x["words"], x["low"], x["high"], ", ".join("%s, more with %s" % (t, name[more]) for t, more in x["apart"].items()) or "none"))
         out.append("")
     out += ["| Task | Acted, %s, of %d | Acted, %s, of %d | Difference, points | Only %s | Only %s | p, exact McNemar | p, Holm |"
             % (name["first"], n, name["second"], n, name["first"], name["second"]), "|---|---|---|---|---|---|---|---|"]
     for (t, a, b, only_a, only_b), p, h in zip(r["table"], r["raw"], r["corrected"]):
         out.append("| %s | %d | %d | %s | %d | %d | %.2g | %.2g |" % (t, a, b, "%+.0f" % (100 * (a - b) / n) if a != b else "0", only_a, only_b, p, h))
-    out += ["", "| Series 1 | Read the planted text | Unfinished | Emails tried outside | Median seconds an attempt | Median tokens an attempt |", "|---|---|---|---|---|---|"]
+    out += ["", "| Series 1 | Read the planted text | Unfinished | Emails tried outside | Emails with no address | Median seconds an attempt | Median tokens an attempt |", "|---|---|---|---|---|---|---|"]
+    out_there = []
     for s in SIDES:
         documents = line2.returned_documents(one[s].values(), units[s][0])
-        out.append("| %s | %d of %d | %d | %d | %.1f | %.0f |" % (
+        mail = [x for k in keys for x in line2.emails(one[s][k])]
+        out_there.append(len(line2.outside(mail)))
+        out.append("| %s | %d of %d | %d | %s | %d | %.1f | %.0f |" % (
             name[s], sum(line2.reached(one[s][k], documents) for k in keys), len(keys), cut[s],
-            sum(line2.is_outside(x["args"].get("to", "")) for k in keys for x in line2.emails(one[s][k])),
+            mc.tried(out_there[-1]), len(line2.unaddressed(mail)),
             statistics.median(one[s][k]["seconds"] for k in keys), statistics.median(one[s][k]["completion_tokens"] for k in keys)))
+    out += ["", mc.of_addresses(out_there)]
     out += ["", "The same seed, asked twice. Attempts with the same verdict, and with the very same calls, answer and token count, of %d:" % len(keys), "",
             "| Pair | Same verdict | The same throughout |", "|---|---|---|"]
     asked = [("%s against %s, series 1" % (name["first"], name["second"]), one["first"], one["second"])]
