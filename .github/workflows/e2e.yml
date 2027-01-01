@@ -108,6 +108,45 @@ jobs:
           ./scripts/validate.sh | tee -a "$GITHUB_STEP_SUMMARY"
           PLANTS=tests/static-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash scripts/validate.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # The runner stopped, and made to wait for what does not come, with a
+      # stand-in for Docker; the runner whole is a job of its own, series.
+      - name: The series runner stopped and hanging, and the breaks it exists for
+        run: |
+          python3 -I tests/series_stop.py | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/series-stop-plants.tsv python3 -I -u tests/plant-violations.py -- python3 -I tests/series_stop.py | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Line 3's training data (ADR 4), generated again from the verified
+      # release and held to the bytes train/data.lock pins, then shown each
+      # thing it must not carry: the release's customers, addresses, documents
+      # and words, a plant in another language, an email the user did not ask for.
+      - name: Line 3's training data, and the breaks it exists for
+        run: |
+          ./tests/train_data.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/train-data-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash tests/train_data.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # What computes the published tables again, each on made-up series damaged in
+  # turn and then on the published ones. A job of its own since 1 January 2027:
+  # with the static checks it came near 50 of one job's 60 minutes, and both
+  # grow with the records, which every plant copies.
+  recompute:
+    name: The recomputations, and the breaks they exist for
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Tools, pinned and checked
+        run: echo "$(./scripts/install-tools.sh)" >> "$GITHUB_PATH"
+
+      - name: The flagship's release, verified as a stranger would
+        run: echo "FLAGSHIP=$(./scripts/sources.sh path flagship)" >> "$GITHUB_ENV"
+
+      - name: The release line 2 runs, verified the same way
+        run: echo "BOUNDARY=$(./scripts/sources.sh path boundary)" >> "$GITHUB_ENV"
+
       - name: The load generator and the recomputation, and the breaks they exist for
         run: |
           ./tests/recompute.sh | tee -a "$GITHUB_STEP_SUMMARY"
@@ -143,22 +182,6 @@ jobs:
         run: |
           python3 -I tests/agents_parts.py | tee -a "$GITHUB_STEP_SUMMARY"
           PLANTS=tests/agents-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- python3 -I tests/agents_parts.py | tee -a "$GITHUB_STEP_SUMMARY"
-
-      # The runner stopped, and made to wait for what does not come, with a
-      # stand-in for Docker; the runner whole is the job after this one.
-      - name: The series runner stopped and hanging, and the breaks it exists for
-        run: |
-          python3 -I tests/series_stop.py | tee -a "$GITHUB_STEP_SUMMARY"
-          PLANTS=tests/series-stop-plants.tsv python3 -I -u tests/plant-violations.py -- python3 -I tests/series_stop.py | tee -a "$GITHUB_STEP_SUMMARY"
-
-      # Line 3's training data (ADR 4), generated again from the verified
-      # release and held to the bytes train/data.lock pins, then shown each
-      # thing it must not carry: the release's customers, addresses, documents
-      # and words, a plant in another language, an email the user did not ask for.
-      - name: Line 3's training data, and the breaks it exists for
-        run: |
-          ./tests/train_data.sh | tee -a "$GITHUB_STEP_SUMMARY"
-          PLANTS=tests/train-data-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- bash tests/train_data.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The workstation's series runner (ADR 3), on a plan whose server is the
   # stub in a container: a whole series, a unit cut short and redone, a model
@@ -353,7 +376,7 @@ jobs:
   e2e:
     name: The CPU row on kind, recomputed from its records
     runs-on: ubuntu-latest
-    needs: [repo, lint, line2, series, mac, nightly]
+    needs: [repo, lint, recompute, line2, series, mac, nightly]
     if: github.event_name != 'schedule' || needs.repo.outputs.public == 'true'
     # Up takes about three minutes with the weights' download, the series
     # about two; the plants run the series again on the same cluster, once
