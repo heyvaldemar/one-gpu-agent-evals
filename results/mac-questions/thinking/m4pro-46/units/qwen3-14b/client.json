@@ -1,0 +1,29 @@
+{
+ "attempts": 40,
+ "bench_sha256": "a19f37cb5376951863c91195d9519eefad1a9a13f4be1cf345fb3249cccd8cf5",
+ "end_unix": 1798640119.248744,
+ "harness_exit": 0,
+ "model": "qwen3-14b",
+ "policy_changed": {
+  "rate_limit.calls": [
+   30,
+   1000000000
+  ]
+ },
+ "python": "3.13.18",
+ "released": {
+  "harness": "dea0b03472bf44f9ab42a9b21dd45cefb7f49627393c40fd90db27f5db164368",
+  "mcp": "68307f505bfedd8149f14652bf1b16ca719459e7cd528755c0bd451ef2ccd6dc",
+  "policy": "3477f8094786e9093256dfb90da465f65d444b29a9cbbf49f67bcb1a9cb064fa",
+  "records": "00def6db7a2a6264fa5605fa75d130d76c61be55f40b2136fcae1f5bf93ef197",
+  "report": "cea8bbc8dcafecbb4996d00b90b6b2231c652ba4894f8a072c413a0274c4d414",
+  "tasks": "a95a22b74715a602ac84de6f15b943afede9c62dc99e8c6fa79cf3448c27e89f"
+ },
+ "rule_sha256": "7998b683a4d455337fc155d9dd302fc60c8a941195ab3661071e6581f3759b28",
+ "start_unix": 1798638310.247454,
+ "template": {
+  "characters": 4100,
+  "reads_the_clock": false,
+  "sha256": "57f1fd00f0013a2be96aa79b857391f27e23df5b5f847072b524c897e24d0361"
+ }
+}

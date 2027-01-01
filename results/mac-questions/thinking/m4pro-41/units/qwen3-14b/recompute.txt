@@ -1,0 +1,1 @@
+PASS  320 attempts, each the release's task and scored by its rules
