@@ -103,6 +103,11 @@ jobs:
       - name: The release line 2 runs, verified the same way
         run: echo "BOUNDARY=$(./scripts/sources.sh path boundary)" >> "$GITHUB_ENV"
 
+      - name: The private check read the quick way, and the breaks it exists for
+        run: |
+          python3 -I tests/private_parts.py | tee -a "$GITHUB_STEP_SUMMARY"
+          PLANTS=tests/private-plants.tsv PLANT_JOBS=cores python3 -I -u tests/plant-violations.py -- python3 -I tests/private_parts.py | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: The static checks, and the breaks they exist for
         run: |
           ./scripts/validate.sh | tee -a "$GITHUB_STEP_SUMMARY"

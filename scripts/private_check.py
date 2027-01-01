@@ -22,6 +22,12 @@ one in 172.16/12. Only that prefix is skipped; the rest of the line is read.
 Documentation addresses (192.0.2/24, 198.51.100/24, 203.0.113/24, RFC 5737)
 and loopback are not a place, and pass. A finding prints the file, the line
 and what kind of thing it is, never the matched text.
+
+The records are large, and every plant of the static checks reads them again.
+So a file's whole text is searched first for what a finding cannot be without
+(HINTS), and only the lines that hold such a thing are read by the rules. A
+hint takes in more than its rule and never less: tests/private_parts.py holds
+the two ways of reading to the same findings.
 """
 import base64
 import ipaddress
@@ -39,7 +45,28 @@ PRIVATE_V4 = [ipaddress.IPv4Network((base, bits)) for base, bits in
 PRIVATE_V6 = [ipaddress.IPv6Network((0xFE80 << 112, 10)), ipaddress.IPv6Network((0xFC00 << 112, 7))]
 LOCAL_TIME = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s?([+-])(\d{2}):?(\d{2})(?!\d)")
 LLAMA_LOG_TIME = re.compile(r"^\d+\.\d{2}\.\d{3}\.\d{3} [DIWE] ")
+# In lower case. Each begins with a literal, which is what makes it quick.
+HINTS = [re.compile(h) for h in
+         [re.escape(n) for n in NAMES]
+         + [r"10\.\d", r"172\.\d", r"192\.168\.", r"100\.\d", r"169\.254\."]  # the first octets of PRIVATE_V4
+         + [r"f[c-e][0-9a-f]{2}:"]  # the first group of PRIVATE_V6
+         + [r":(?=\d{2}(?:\.\d+)?\s?[+-]\d{2}:?\d{2}(?!\d))"]]  # the end of a LOCAL_TIME
 SKIP_DIRS = {".git", ".cache", "__pycache__"}
+
+
+def worth_reading(text):
+    """(where it starts, the text) of each stretch between two newlines that
+    holds a hint, in order."""
+    low = text.lower()
+    if len(low) != len(text):  # a letter that is two in lower case moves the rest
+        return [(0, text)]
+    out, end = [], -1
+    for at in sorted(m.start() for h in HINTS for m in h.finditer(low)):
+        if at > end:
+            start, end = text.rfind("\n", 0, at) + 1, text.find("\n", at)
+            end = len(text) if end < 0 else end
+            out.append((start, text[start:end]))
+    return out
 
 
 def findings(path):
@@ -48,7 +75,17 @@ def findings(path):
     except (UnicodeDecodeError, OSError):
         return []
     out = []
-    is_log = path.endswith(".log")
+    for start, piece in worth_reading(text):
+        found = read(piece, path.endswith(".log"))
+        if found:
+            before = len(text[:start].splitlines())
+            out += [(before + n, what) for n, what in found]
+    return out
+
+
+def read(text, is_log):
+    """(line, what it holds) for every finding, each line by every rule."""
+    out = []
     for n, line in enumerate(text.splitlines(), 1):
         if is_log:
             line = LLAMA_LOG_TIME.sub("", line, count=1)

@@ -185,10 +185,13 @@ for q in compressed thinking; do
     pass "results/mac-questions/$q/TABLE.md is the text its series give"
   else fail "results/mac-questions/$q/TABLE.md is not the text its series give: $(head -1 "$work/err")"; fi
   # What the README beside it quotes, each a line that begins with "> - ".
+  # Looked for in a file and not in a pipe: grep -q stops reading at the first
+  # match, and with pipefail a writer that had not finished would fail it.
+  sed 's/\*\*//g' "$P/TABLE.md" >"$work/plain.md"
   quoted=0 wrong=""
   while IFS= read -r line; do
     quoted=$((quoted + 1))
-    sed 's/\*\*//g' "$P/TABLE.md" | grep -qF -- "$line" || wrong="$line"
+    grep -qF -- "$line" "$work/plain.md" || wrong="$line"
   done < <(sed -n 's/^> - //p' "$P/README.md")
   if [ "$quoted" -gt 0 ] && [ -z "$wrong" ]; then pass "results/mac-questions/$q/README.md quotes its table: $quoted lines"
   else fail "results/mac-questions/$q/README.md quotes what its table does not say: ${wrong:-nothing is quoted}"; fi
