@@ -1,0 +1,167 @@
+{
+ "checks": [
+  {
+   "name": "docker.io/library/busybox:1.37@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec came up, pulled through the mirror inside",
+   "passed": true
+  },
+  {
+   "name": "control: the probe pod opens a connection to the registry inside (TCP 5000)",
+   "passed": true
+  },
+  {
+   "name": "a pod cannot reach 1.1.1.1",
+   "passed": true
+  },
+  {
+   "name": "a pod cannot open TCP to 1.1.1.1:443",
+   "passed": true
+  },
+  {
+   "name": "a pod cannot open TCP to 8.8.8.8:53",
+   "passed": true
+  },
+  {
+   "name": "a pod cannot open TCP to 9.9.9.9:853",
+   "passed": true
+  },
+  {
+   "name": "a pod cannot open TCP to 140.82.112.3:22",
+   "passed": true
+  },
+  {
+   "name": "a pod cannot ask a public resolver directly (DNS over UDP to 1.1.1.1)",
+   "passed": true
+  },
+  {
+   "name": "a pod cannot reach the metadata address (the host has no metadata service here: 000)",
+   "passed": true
+  },
+  {
+   "name": "a pod can open no port on the host (<inside>; tried 22 53 80 443 3128 8080)",
+   "passed": true
+  },
+  {
+   "name": "a pod cannot resolve an outside name through the host (<inside>)",
+   "passed": true
+  },
+  {
+   "name": "a pod cannot resolve example.com",
+   "passed": true
+  },
+  {
+   "name": "a pod still resolves cluster names",
+   "passed": true
+  },
+  {
+   "name": "the node cannot resolve example.com",
+   "passed": true
+  },
+  {
+   "name": "control: the node reaches the registry inside over TLS",
+   "passed": true
+  },
+  {
+   "name": "the node cannot reach 1.1.1.1",
+   "passed": true
+  },
+  {
+   "name": "the node cannot pull docker.io/library/alpine:3.20 (not inside the boundary)",
+   "passed": true
+  },
+  {
+   "name": "a pod resolves registry.boundary.internal to the registry inside (<inside>)",
+   "passed": true
+  },
+  {
+   "name": "the registry answers TLS (200) and refuses plain HTTP (got 400)",
+   "passed": true
+  },
+  {
+   "name": "image-by-tag: refused (named by digest)",
+   "passed": true
+  },
+  {
+   "name": "image-not-carried: refused (one the bundle carried)",
+   "passed": true
+  },
+  {
+   "name": "model-by-tag: refused (by digest)",
+   "passed": true
+  },
+  {
+   "name": "model-licence-concluded: admitted",
+   "passed": true
+  },
+  {
+   "name": "model-licence-expression: refused (names each licence by its SPDX id, with no expression)",
+   "passed": true
+  },
+  {
+   "name": "model-licence-mixed: refused (every model in the AI-BOM declares only licences the site allows)",
+   "passed": true
+  },
+  {
+   "name": "model-licence-second: refused (every model in the AI-BOM declares only licences the site allows)",
+   "passed": true
+  },
+  {
+   "name": "model-nobom: refused (model weights carry an AI-BOM signed with the operator's key)",
+   "passed": true
+  },
+  {
+   "name": "model-signed: admitted",
+   "passed": true
+  },
+  {
+   "name": "model-stranger: refused (signed with the operator's key)",
+   "passed": true
+  },
+  {
+   "name": "model-unlicensed: refused (every model in the AI-BOM declares only licences the site allows)",
+   "passed": true
+  },
+  {
+   "name": "model-unsigned: refused (signed with the operator's key)",
+   "passed": true
+  },
+  {
+   "name": "vault-not-carried: refused (one the bundle carried)",
+   "passed": true
+  },
+  {
+   "name": "volume-elsewhere: refused (only from registry.boundary.internal:5000/models)",
+   "passed": true
+  },
+  {
+   "name": "volume-not-carried: refused (one the bundle carried)",
+   "passed": true
+  },
+  {
+   "name": "the registry inside held nothing when the bundle was loaded",
+   "passed": true
+  },
+  {
+   "name": "it holds exactly what the bundle carried (31 tags, by digest)",
+   "passed": true
+  },
+  {
+   "name": "a bundle changed by one byte is refused, and loads nothing",
+   "passed": true
+  },
+  {
+   "name": "every pod outside the node image's namespaces runs images the bundle carried (14 pods, 136 digests)",
+   "passed": true
+  },
+  {
+   "name": "control: with the loader's password, a push starts (HTTP 202); cancelled: HTTP 204",
+   "passed": true
+  },
+  {
+   "name": "the registry inside refuses a push with no password (HTTP 401) and with a wrong one (HTTP 401)",
+   "passed": true
+  }
+ ],
+ "measured": [
+  "IPv6 route out from the runner: none (so the ip6tables rule is untested here)"
+ ]
+}

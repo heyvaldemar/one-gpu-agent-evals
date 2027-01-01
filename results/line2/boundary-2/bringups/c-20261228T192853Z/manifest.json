@@ -1,0 +1,31 @@
+{
+  "acceptance": {
+    "checks": 40,
+    "failed": []
+  },
+  "addresses_replaced": {
+    "bringup.log": 8,
+    "e2e.json": 3
+  },
+  "bundle_sha256": "d5aae8a3fccac1495183a458150bad2f7b25e359dfc70580c6b62789c0fb514a",
+  "ended": "2026-12-28T19:34:35Z",
+  "group": "c",
+  "outside": {
+    "host_still_reached_it_after_close": true,
+    "node_reached_it_after_close": false,
+    "node_reached_it_before_close": true
+  },
+  "seconds": {
+    "acceptance": 56.5,
+    "admission": 26.3,
+    "close": 1.8,
+    "cluster": 28.1,
+    "cpu_server": 12.3,
+    "device_plugin": 12.8,
+    "gateway": 7.9,
+    "load": 88.1,
+    "tools": 43.2
+  },
+  "staged_at": "2026-12-26T17:48:54Z",
+  "started": "2026-12-28T19:28:53Z"
+}

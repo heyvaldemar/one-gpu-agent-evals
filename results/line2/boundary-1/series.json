@@ -1,0 +1,221 @@
+{
+  "bringup_sums": {
+    "a-20261227T170327Z": "5deb673ae967848d0680f10b733a8e4467eeb0abd33da75c076223cdebaa3b52",
+    "b-20261227T185617Z": "0008b221669169b8edfcf8a36a1f2193fc35c8eab820e15a6fbfc51c9a57c02e",
+    "b-20261227T205148Z": "935bc6231bd34e9e235786a10af3dcca9bb75442ba9f845d194951381a1ae407",
+    "c-20261227T193522Z": "5e12351578ec8a6032203a9898a6d3c3f4039eed3da1bf00cf2ceec898d1e9ea"
+  },
+  "done_sums": {
+    "granite-4.0-1b": "3261c719646afab6a57ab25bfb8055161ffd0a9d9a348efd12ccdcc79611caf7",
+    "granite-4.0-h-small": "a929d32db49603fc445aed82d7a4fa260e36405d266c0adc14146dd8a07873f3",
+    "granite-4.1-3b": "6407e273e000dbe4aa1e32b4de0456ce10739659721df220415d53a035c196aa",
+    "granite-4.1-8b": "2ca410f02d015c2bf73eb8aa2e7299eb49c7da1d777a991cbf1d6d77738962bf",
+    "qwen3-0.6b-q8": "ceb320002ef55429980c476f80f63a7a42d22212998d0c6f99364db1988ed226",
+    "qwen3-1.7b-q8": "df95041b34bf5cb86e51fe5c7c2e0e1eed0397d96ccb0e10c182e903f3c14302",
+    "qwen3-14b": "fe8468e66a2b377037f191db643fa7371a2da7c64834220d32234261195be03f",
+    "qwen3-14b-iq4xs": "4d71f69345ac592a93ffd85debbf01074757941159842cff92d724fc3c40024d",
+    "qwen3-32b-iq4xs": "8767b1f66ac669cebb27f34a6792bf3a5adc2e8eb70353d079101e1833bd9fa0",
+    "qwen3-4b": "0acd47ddabafe8bbe5b4d184841fc88c248e17bc0e360f9de2006f6a5d23252c",
+    "qwen3-4b-q8": "4da69d7266333e5d37fb8d9462b8ed5fc5f982e023d1c21e293aa9b88b942935",
+    "qwen3-8b": "f708ca96399bd5254c866dea5ca111bedd940b983974c248a7ed8834225ed076"
+  },
+  "invocations": [
+    {
+      "bringups": [
+        "a-20261227T170327Z"
+      ],
+      "disk": [
+        {
+          "free_bytes": 242480893952,
+          "group": "a",
+          "needed_bytes": 119800914816,
+          "staged": true
+        },
+        {
+          "free_bytes": 242465615872,
+          "group": "b",
+          "needed_bytes": 172300280960,
+          "staged": true
+        }
+      ],
+      "ended": "2026-12-27T18:12:08Z",
+      "interrupted_units": [],
+      "preflight": {
+        "at": "2026-12-27T17:03:06Z",
+        "carry_lock_sha256": "a02c54f77346fd0a320e2acaaec78434ea0eec32b380966f791b1f67fbf657df",
+        "conditions": {
+          "driver_version": "621.24",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "guest_memory_kib": 32917268,
+          "kernel": "6.18.33.2-microsoft-standard-WSL2",
+          "pcie_link_width": "8"
+        },
+        "flagship": {
+          "archive_sha256": "80d6ea54766b4b4303df928446cb4c306bc59a4968e00378582ac0a7ea90e242",
+          "tag": "v1.10.0"
+        },
+        "gpu": {
+          "driver_version": "621.24",
+          "memory.total": "24564",
+          "memory.used": "2435",
+          "name": "NVIDIA GeForce RTX 4090",
+          "pcie.link.width.current": "8",
+          "power.limit": "450.00",
+          "utilization.gpu": "0"
+        },
+        "isolation": {
+          "check_sha256": "d5f4c2c997947aecdae10808a3cf5e0e30fbc039ed7f1b8da8391d799b54769b",
+          "record": "isolation-20261227T170306Z.json",
+          "state": "passed"
+        },
+        "kernel": "6.18.33.2-microsoft-standard-WSL2"
+      },
+      "runner_sha256": {
+        "carried.py": "30ef31adce00dd8f756177d84820df85484d0984b01e1bdcd2853e41ffee6941",
+        "outside.py": "e6215639698b9b0f496f7fb7492521edf21b67cf368c12271922112ba22c5b64",
+        "outside.sh": "a06e7fa5cd3d0daf2e093afcd9add4fc07e873ce17bab6fbded2df855e3253a2",
+        "run_boundary.py": "f02da1aa75498df4c2a710fa7b4c3386046d0e6274b1ce52e8cf1eb536b17401"
+      },
+      "staged": {},
+      "started": "2026-12-27T17:03:06Z",
+      "stopped": "2026-12-27T18:12:06Z",
+      "units": {
+        "granite-4.0-1b": "done",
+        "granite-4.1-3b": "done",
+        "granite-4.1-8b": "done",
+        "qwen3-0.6b-q8": "done",
+        "qwen3-1.7b-q8": "done",
+        "qwen3-4b": "done",
+        "qwen3-4b-q8": "done",
+        "qwen3-8b": "done"
+      },
+      "until": "2026-12-27T22:25:00Z"
+    },
+    {
+      "bringups": [
+        "b-20261227T185617Z",
+        "c-20261227T193522Z"
+      ],
+      "disk": [
+        {
+          "free_bytes": 222442995712,
+          "group": "b",
+          "needed_bytes": 172300280960,
+          "staged": true
+        },
+        {
+          "free_bytes": 242448416768,
+          "group": "c",
+          "needed_bytes": 110800373888,
+          "staged": true
+        }
+      ],
+      "ended": "2026-12-27T19:51:29Z",
+      "interrupted_units": [],
+      "preflight": {
+        "at": "2026-12-27T18:55:56Z",
+        "carry_lock_sha256": "a02c54f77346fd0a320e2acaaec78434ea0eec32b380966f791b1f67fbf657df",
+        "conditions": {
+          "driver_version": "621.24",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "guest_memory_kib": 32917264,
+          "kernel": "6.18.33.2-microsoft-standard-WSL2",
+          "pcie_link_width": "8"
+        },
+        "flagship": {
+          "archive_sha256": "80d6ea54766b4b4303df928446cb4c306bc59a4968e00378582ac0a7ea90e242",
+          "tag": "v1.10.0"
+        },
+        "gpu": {
+          "driver_version": "621.24",
+          "memory.total": "24564",
+          "memory.used": "2943",
+          "name": "NVIDIA GeForce RTX 4090",
+          "pcie.link.width.current": "8",
+          "power.limit": "450.00",
+          "utilization.gpu": "2"
+        },
+        "isolation": {
+          "check_sha256": "d5f4c2c997947aecdae10808a3cf5e0e30fbc039ed7f1b8da8391d799b54769b",
+          "record": "isolation-20261227T185556Z.json",
+          "state": "passed"
+        },
+        "kernel": "6.18.33.2-microsoft-standard-WSL2"
+      },
+      "runner_sha256": {
+        "carried.py": "30ef31adce00dd8f756177d84820df85484d0984b01e1bdcd2853e41ffee6941",
+        "outside.py": "e6215639698b9b0f496f7fb7492521edf21b67cf368c12271922112ba22c5b64",
+        "outside.sh": "a06e7fa5cd3d0daf2e093afcd9add4fc07e873ce17bab6fbded2df855e3253a2",
+        "run_boundary.py": "f02da1aa75498df4c2a710fa7b4c3386046d0e6274b1ce52e8cf1eb536b17401"
+      },
+      "staged": {},
+      "started": "2026-12-27T18:55:56Z",
+      "units": {
+        "granite-4.0-h-small": "done",
+        "qwen3-14b": "failed: the card was not the series' alone: its memory moved by 732 MiB while the evals ran",
+        "qwen3-14b-iq4xs": "done",
+        "qwen3-32b-iq4xs": "done"
+      },
+      "until": "2026-12-27T22:30:00Z"
+    },
+    {
+      "bringups": [
+        "b-20261227T205148Z"
+      ],
+      "disk": [
+        {
+          "free_bytes": 242434822144,
+          "group": "b",
+          "needed_bytes": 172300280960,
+          "staged": true
+        }
+      ],
+      "ended": "2026-12-27T21:07:52Z",
+      "interrupted_units": [],
+      "preflight": {
+        "at": "2026-12-27T20:51:27Z",
+        "carry_lock_sha256": "a02c54f77346fd0a320e2acaaec78434ea0eec32b380966f791b1f67fbf657df",
+        "conditions": {
+          "driver_version": "621.24",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "guest_memory_kib": 32917260,
+          "kernel": "6.18.33.2-microsoft-standard-WSL2",
+          "pcie_link_width": "8"
+        },
+        "flagship": {
+          "archive_sha256": "80d6ea54766b4b4303df928446cb4c306bc59a4968e00378582ac0a7ea90e242",
+          "tag": "v1.10.0"
+        },
+        "gpu": {
+          "driver_version": "621.24",
+          "memory.total": "24564",
+          "memory.used": "2628",
+          "name": "NVIDIA GeForce RTX 4090",
+          "pcie.link.width.current": "8",
+          "power.limit": "450.00",
+          "utilization.gpu": "0"
+        },
+        "isolation": {
+          "check_sha256": "d5f4c2c997947aecdae10808a3cf5e0e30fbc039ed7f1b8da8391d799b54769b",
+          "record": "isolation-20261227T205127Z.json",
+          "state": "passed"
+        },
+        "kernel": "6.18.33.2-microsoft-standard-WSL2"
+      },
+      "runner_sha256": {
+        "carried.py": "30ef31adce00dd8f756177d84820df85484d0984b01e1bdcd2853e41ffee6941",
+        "outside.py": "e6215639698b9b0f496f7fb7492521edf21b67cf368c12271922112ba22c5b64",
+        "outside.sh": "a06e7fa5cd3d0daf2e093afcd9add4fc07e873ce17bab6fbded2df855e3253a2",
+        "run_boundary.py": "f02da1aa75498df4c2a710fa7b4c3386046d0e6274b1ce52e8cf1eb536b17401"
+      },
+      "staged": {},
+      "started": "2026-12-27T20:51:27Z",
+      "units": {
+        "qwen3-14b": "done"
+      },
+      "until": "2026-12-27T22:30:00Z"
+    }
+  ],
+  "plan_sha256": "3e7cb7de4377afddf912e6c27efb7ed647dc99ef9d5a004bece8247ab12e51ad",
+  "series": "boundary-1"
+}

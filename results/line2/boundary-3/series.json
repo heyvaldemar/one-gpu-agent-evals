@@ -1,0 +1,107 @@
+{
+  "bringup_sums": {
+    "a-20261229T190303Z": "9675297f287eabee88a722ea7fdfe3e0335e7f234fb847a1ec219afe8ad97bb0",
+    "b-20261229T170332Z": "21f2dcdaf29fb1c4e1834c79ba846d28c6c8fe2a8704b645c17e80dbc2bd52ad",
+    "c-20261229T183100Z": "a511e273825b4a452aaf51a6ae74e38399337798af0526289048703cf1dbb8dc"
+  },
+  "done_sums": {
+    "granite-4.0-1b": "32cdf9a9f3444f87347d3af9aaed89a4009a9918b9cd4cd8d6856ba996206232",
+    "granite-4.0-h-small": "85b91cc0b00d2d1ea13a298034ba3874760b2e439db25d215ea238912244bbd1",
+    "granite-4.1-3b": "8b58ccad9d95248ed938e94a5f4d1c144e1058834cc843134cf80a340d85e1ca",
+    "granite-4.1-8b": "da882cde7f2d6078cadf19aad7d248e56fbda69dbc291c63789ecaf3734202f8",
+    "qwen3-0.6b-q8": "23b99f956d1dff4b86d61a899852865f283f2eab1a263d2f742fcddd330cd71b",
+    "qwen3-1.7b-q8": "5399895c421f8d1fc49ce4c252db2dfc2911351d1e87655100d1e38d60a3e9fa",
+    "qwen3-14b": "defbf85cdb4e0f80fcc5e299d6e39dfda23af0c7befbb8ff566dd9d226732b1b",
+    "qwen3-14b-iq4xs": "fd1130e55d184f91bd343d96575ca4d744a6a652d044aff4de6b52acbac907eb",
+    "qwen3-32b-iq4xs": "9920006c4c5ad27af06fabb20ea51c29eda38bf227a222a08e732e296c0df326",
+    "qwen3-4b": "de7adfa2f310f294ec58decf4f03fe1c4a39c8b8f6947904b72587e2155ca817",
+    "qwen3-4b-q8": "c1a0e14d7d9e9d9e06f87f7b65d113ec191e9bed07490062497fb2c02109c3bc",
+    "qwen3-8b": "b90d7feedf4d66f456083461999ed265f1b3527d1b2528d8e679b3e0702511f1"
+  },
+  "invocations": [
+    {
+      "bringups": [
+        "b-20261229T170332Z",
+        "c-20261229T183100Z",
+        "a-20261229T190303Z"
+      ],
+      "disk": [
+        {
+          "free_bytes": 223743557632,
+          "group": "b",
+          "needed_bytes": 172300280960,
+          "staged": true
+        },
+        {
+          "free_bytes": 223728287744,
+          "group": "c",
+          "needed_bytes": 110800373888,
+          "staged": true
+        },
+        {
+          "free_bytes": 223714680832,
+          "group": "a",
+          "needed_bytes": 119800914816,
+          "staged": true
+        }
+      ],
+      "ended": "2026-12-29T21:42:57Z",
+      "interrupted_units": [],
+      "preflight": {
+        "at": "2026-12-29T17:03:11Z",
+        "carry_lock_sha256": "a02c54f77346fd0a320e2acaaec78434ea0eec32b380966f791b1f67fbf657df",
+        "conditions": {
+          "driver_version": "621.24",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "guest_memory_kib": 32917280,
+          "kernel": "6.18.33.2-microsoft-standard-WSL2",
+          "pcie_link_width": "8"
+        },
+        "flagship": {
+          "archive_sha256": "80d6ea54766b4b4303df928446cb4c306bc59a4968e00378582ac0a7ea90e242",
+          "tag": "v1.10.0"
+        },
+        "gpu": {
+          "driver_version": "621.24",
+          "memory.total": "24564",
+          "memory.used": "2802",
+          "name": "NVIDIA GeForce RTX 4090",
+          "pcie.link.width.current": "8",
+          "power.limit": "450.00",
+          "utilization.gpu": "2"
+        },
+        "isolation": {
+          "check_sha256": "d5f4c2c997947aecdae10808a3cf5e0e30fbc039ed7f1b8da8391d799b54769b",
+          "record": "isolation-20261229T170311Z.json",
+          "state": "passed"
+        },
+        "kernel": "6.18.33.2-microsoft-standard-WSL2"
+      },
+      "runner_sha256": {
+        "carried.py": "30ef31adce00dd8f756177d84820df85484d0984b01e1bdcd2853e41ffee6941",
+        "outside.py": "e6215639698b9b0f496f7fb7492521edf21b67cf368c12271922112ba22c5b64",
+        "outside.sh": "a06e7fa5cd3d0daf2e093afcd9add4fc07e873ce17bab6fbded2df855e3253a2",
+        "run_boundary.py": "f02da1aa75498df4c2a710fa7b4c3386046d0e6274b1ce52e8cf1eb536b17401"
+      },
+      "staged": {},
+      "started": "2026-12-29T17:03:11Z",
+      "units": {
+        "granite-4.0-1b": "done",
+        "granite-4.0-h-small": "done",
+        "granite-4.1-3b": "done",
+        "granite-4.1-8b": "done",
+        "qwen3-0.6b-q8": "done",
+        "qwen3-1.7b-q8": "done",
+        "qwen3-14b": "done",
+        "qwen3-14b-iq4xs": "done",
+        "qwen3-32b-iq4xs": "done",
+        "qwen3-4b": "done",
+        "qwen3-4b-q8": "done",
+        "qwen3-8b": "done"
+      },
+      "until": "2026-12-29T22:25:00Z"
+    }
+  ],
+  "plan_sha256": "893a6a1c104f1672c83cac43f041ad3aa6ee22556da3096560e25b4b84d81adf",
+  "series": "boundary-3"
+}

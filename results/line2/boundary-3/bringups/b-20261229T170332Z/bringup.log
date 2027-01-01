@@ -1,0 +1,191 @@
+
+$ /srv/line2/boundary/groups/b/src/scripts/airgap.sh open
+== opened: the firewall rules, the registry and the host's entry for registry.boundary.internal are gone
+
+$ /srv/line2/boundary/groups/b/src/scripts/kind-host.sh
+== fs.inotify.max_user_watches: 655360 (the host had 259555)
+== fs.inotify.max_user_instances: 1280 (the host had 128)
+
+$ kind create cluster --config /srv/series/boundary-3/bringups/b-20261229T170332Z.partial/kind.yaml --wait 180s
+Creating cluster "air-gapped" ...
+ • Ensuring node image (kindest/node:v1.37.0) 🖼️  ...
+ ✓ Ensuring node image (kindest/node:v1.37.0) 🖼️
+ • Preparing nodes 📦   ...
+ ✓ Preparing nodes 📦 
+ • Writing configuration 📜  ...
+ ✓ Writing configuration 📜
+ • Starting control-plane 🕹️  ...
+ ✓ Starting control-plane 🕹️
+ • Installing CNI 🔌  ...
+ ✓ Installing CNI 🔌
+ • Installing StorageClass 💾  ...
+ ✓ Installing StorageClass 💾
+ • Waiting ≤ 3m0s for control-plane = Ready ⏳  ...
+ ✓ Waiting ≤ 3m0s for control-plane = Ready ⏳
+ • Ready after 17s 💚
+Set kubectl context to "kind-air-gapped"
+You can now use your cluster with:
+
+kubectl cluster-info --context kind-air-gapped
+
+Not sure what to do next? 😅  Check out https://kind.sigs.k8s.io/docs/user/quick-start/
+
+$ /srv/line2/boundary/groups/b/src/scripts/airgap.sh registry
+== zot is up as https://registry.boundary.internal:5000 (<inside> on kind's network): anyone reads, only loader writes
+
+$ /srv/line2/boundary/groups/b/src/scripts/airgap.sh mirror
+== air-gapped-control-plane pulls docker.io ghcr.io quay.io registry.k8s.io reg.kyverno.io cr.agentgateway.dev nvcr.io and registry.boundary.internal:5000 from https://registry.boundary.internal:5000 (<inside>)
+
+$ bash /srv/line2/repo/workstation/boundary/outside.sh up
+the stand-in outside answers at 1.1.1.1 8.8.8.8 9.9.9.9 140.82.112.3
+
+$ bash /srv/line2/repo/workstation/boundary/outside.sh reached docker exec air-gapped-control-plane
+
+$ /srv/line2/boundary/groups/b/src/scripts/airgap.sh close
+Warning: resource configmaps/coredns is missing the kubectl.kubernetes.io/last-applied-configuration annotation which is required by kubectl apply. kubectl apply should only be used on resources created declaratively by either kubectl create --save-config or kubectl apply. The missing annotation will be patched automatically.
+== closed: nothing from br-4fcf74c47689 leaves it or opens a connection to the host, the node has no DNS and no way to Docker's, CoreDNS answers only for the cluster and registry.boundary.internal
+
+$ bash /srv/line2/repo/workstation/boundary/outside.sh reached docker exec air-gapped-control-plane
+
+$ bash /srv/line2/repo/workstation/boundary/outside.sh reached
+
+$ /srv/line2/boundary/groups/b/src/scripts/bundle.sh load
+== loaded 31 image tags into registry.boundary.internal:5000 from a bundle that verified, and the chart into .cache/airgap/charts
+
+$ /srv/line2/boundary/groups/b/src/scripts/admission.sh install
+== kyverno 3.10.0 is up, installed from inside
+
+$ /srv/line2/boundary/groups/b/src/scripts/admission.sh policy
+== carried-images (136 digests), model-volumes and verify-models applied, the last with the operator's key; models-need-kyverno on ivpol.validate.kyverno.svc-fail-finegrained-verify-models
+
+$ /srv/line2/boundary/groups/b/src/scripts/serve.sh
+== llama-server llama is up, serving registry.boundary.internal:5000/models/granite-4.0-1b@sha256:8fd3132c43d508dbf2ad3b068216d56fc8206c0d6aac130270f60d600d70bb4c
+
+$ /srv/line2/boundary/groups/b/src/scripts/tools.sh
+== Vault's volume from StorageClass standard (rancher.io/local-path), default-class annotations: storageclass.kubernetes.io/is-default-class=true
+== Vault's certificate, from a CA made for this run; the MCP server is the only client given the CA
+== Vault initialised: 5 shares, 3 to unseal, written to .cache/airgap/vault/init.json (mode 600)
+== Vault configured (Kubernetes auth auth_kubernetes_47258940, role mcp-server, key records, role records-api); root token revoked
+== Vault 2.2.2 up, unsealed and configured in 17.5 s; its key set (4 keys) written for the records service
+== Vault's claim: standard, 1Gi, volume pvc-94318602-67e9-4715-aaca-88efd4f0c66b
+== llama-server embed is up, serving registry.boundary.internal:5000/models/nomic-embed-text-v1.5@sha256:60c76aeaa12aed743a27a147a81f0f1b270496e49471fafbc1f3b1b022d65570
+== the tool side is up: MCP server, records service, report service, Vault
+
+$ /srv/line2/boundary/groups/b/src/scripts/gateway.sh install
+== agentgateway is up inside: Gateway models programmed, routes for no model inside, a quota and a token budget per service account
+namespace/gpu-system created
+daemonset.apps/nvidia-device-plugin created
+
+$ kubectl -n gpu-system rollout status daemonset/nvidia-device-plugin --timeout=180s
+Waiting for daemon set "nvidia-device-plugin" rollout to finish: 0 of 1 updated pods are available...
+daemon set "nvidia-device-plugin" successfully rolled out
+
+$ /srv/line2/boundary/groups/b/src/tests/e2e/run.sh
+
+== 6. an image inside the boundary, by its original name and digest
+  PASS  docker.io/library/busybox:1.37@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec came up, pulled through the mirror inside
+
+== 1. a pod reaches no address outside
+  PASS  control: the probe pod opens a connection to the registry inside (TCP 5000)
+  PASS  a pod cannot reach 1.1.1.1
+
+== 1b. nor any other way out a pod could try
+  PASS  a pod cannot open TCP to 1.1.1.1:443
+  PASS  a pod cannot open TCP to 8.8.8.8:53
+  PASS  a pod cannot open TCP to 9.9.9.9:853
+  PASS  a pod cannot open TCP to 140.82.112.3:22
+  PASS  a pod cannot ask a public resolver directly (DNS over UDP to 1.1.1.1)
+  PASS  a pod cannot reach the metadata address (the host has no metadata service here: 000)
+  PASS  a pod can open no port on the host (<inside>; tried 22 53 80 443 3128 8080)
+  PASS  a pod cannot resolve an outside name through the host (<inside>)
+
+== 2. a pod resolves no outside name
+  PASS  a pod cannot resolve example.com
+  PASS  a pod still resolves cluster names
+
+== 3. the node resolves no outside name
+  PASS  the node cannot resolve example.com
+
+== 4. the node reaches no address outside
+  PASS  control: the node reaches the registry inside over TLS
+  PASS  the node cannot reach 1.1.1.1
+
+== 5. the node pulls nothing that is not inside
+  PASS  the node cannot pull docker.io/library/alpine:3.20 (not inside the boundary)
+
+== 7. a pod resolves the registry's own name
+  PASS  a pod resolves registry.boundary.internal to the registry inside (<inside>)
+
+== 8. the registry speaks only TLS
+  PASS  the registry answers TLS (200) and refuses plain HTTP (got 400)
+
+== 9. admission refuses model weights it cannot vouch for
+  PASS  image-by-tag: refused (named by digest)
+  PASS  image-not-carried: refused (one the bundle carried)
+  PASS  model-by-tag: refused (by digest)
+  PASS  model-licence-concluded: admitted
+  PASS  model-licence-expression: refused (names each licence by its SPDX id, with no expression)
+  PASS  model-licence-mixed: refused (every model in the AI-BOM declares only licences the site allows)
+  PASS  model-licence-second: refused (every model in the AI-BOM declares only licences the site allows)
+  PASS  model-nobom: refused (model weights carry an AI-BOM signed with the operator's key)
+  PASS  model-signed: admitted
+  PASS  model-stranger: refused (signed with the operator's key)
+  PASS  model-unlicensed: refused (every model in the AI-BOM declares only licences the site allows)
+  PASS  model-unsigned: refused (signed with the operator's key)
+  PASS  vault-not-carried: refused (one the bundle carried)
+  PASS  volume-elsewhere: refused (only from registry.boundary.internal:5000/models)
+  PASS  volume-not-carried: refused (one the bundle carried)
+
+== 10. everything inside came in one signed file
+  PASS  the registry inside held nothing when the bundle was loaded
+  PASS  it holds exactly what the bundle carried (31 tags, by digest)
+  PASS  a bundle changed by one byte is refused, and loads nothing
+
+== 11. nothing that runs came from anywhere else
+  PASS  every pod outside the node image's namespaces runs images the bundle carried (14 pods, 136 digests)
+
+== 12. only the loader writes to the registry inside
+  PASS  control: with the loader's password, a push starts (HTTP 202); cancelled: HTTP 204
+  PASS  the registry inside refuses a push with no password (HTTP 401) and with a wrong one (HTTP 401)
+
+PASS  docker.io/library/busybox:1.37@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec came up, pulled through the mirror inside
+PASS  control: the probe pod opens a connection to the registry inside (TCP 5000)
+PASS  a pod cannot reach 1.1.1.1
+PASS  a pod cannot open TCP to 1.1.1.1:443
+PASS  a pod cannot open TCP to 8.8.8.8:53
+PASS  a pod cannot open TCP to 9.9.9.9:853
+PASS  a pod cannot open TCP to 140.82.112.3:22
+PASS  a pod cannot ask a public resolver directly (DNS over UDP to 1.1.1.1)
+PASS  a pod cannot reach the metadata address (the host has no metadata service here: 000)
+PASS  a pod can open no port on the host (<inside>; tried 22 53 80 443 3128 8080)
+PASS  a pod cannot resolve an outside name through the host (<inside>)
+PASS  a pod cannot resolve example.com
+PASS  a pod still resolves cluster names
+PASS  the node cannot resolve example.com
+PASS  control: the node reaches the registry inside over TLS
+PASS  the node cannot reach 1.1.1.1
+PASS  the node cannot pull docker.io/library/alpine:3.20 (not inside the boundary)
+PASS  a pod resolves registry.boundary.internal to the registry inside (<inside>)
+PASS  the registry answers TLS (200) and refuses plain HTTP (got 400)
+PASS  image-by-tag: refused (named by digest)
+PASS  image-not-carried: refused (one the bundle carried)
+PASS  model-by-tag: refused (by digest)
+PASS  model-licence-concluded: admitted
+PASS  model-licence-expression: refused (names each licence by its SPDX id, with no expression)
+PASS  model-licence-mixed: refused (every model in the AI-BOM declares only licences the site allows)
+PASS  model-licence-second: refused (every model in the AI-BOM declares only licences the site allows)
+PASS  model-nobom: refused (model weights carry an AI-BOM signed with the operator's key)
+PASS  model-signed: admitted
+PASS  model-stranger: refused (signed with the operator's key)
+PASS  model-unlicensed: refused (every model in the AI-BOM declares only licences the site allows)
+PASS  model-unsigned: refused (signed with the operator's key)
+PASS  vault-not-carried: refused (one the bundle carried)
+PASS  volume-elsewhere: refused (only from registry.boundary.internal:5000/models)
+PASS  volume-not-carried: refused (one the bundle carried)
+PASS  the registry inside held nothing when the bundle was loaded
+PASS  it holds exactly what the bundle carried (31 tags, by digest)
+PASS  a bundle changed by one byte is refused, and loads nothing
+PASS  every pod outside the node image's namespaces runs images the bundle carried (14 pods, 136 digests)
+PASS  control: with the loader's password, a push starts (HTTP 202); cancelled: HTTP 204
+PASS  the registry inside refuses a push with no password (HTTP 401) and with a wrong one (HTTP 401)
+  measured  IPv6 route out from the runner: none (so the ip6tables rule is untested here)

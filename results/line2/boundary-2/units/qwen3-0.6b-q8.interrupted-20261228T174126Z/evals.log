@@ -1,0 +1,15 @@
+
+$ docker exec air-gapped-control-plane crictl pull ghcr.io/ggml-org/llama.cpp:server-cuda-b11429@sha256:a863a2d1dc2cbc5326c995ae380eec9c57f37a7e1cac944f0c6f43e4e9afff23
+Image is up to date for sha256:d065576149e1feed710f4f6aa4377391fefb800baa63556f07a31b85c533cfe8
+
+$ docker exec air-gapped-control-plane crictl pull registry.boundary.internal:5000/models/qwen3-0.6b-q8@sha256:8c0c9bb0ec9ef6fe27fce4313ec2aa68a6c990189a5bbb4a8c4519a3a1e6d72e
+Image is up to date for sha256:aed4861051a03408545a910e82a030923901ae5eea5fb4186c95872f45e68057
+
+$ /srv/line2/boundary/groups/a/src/scripts/serve.sh
+== llama-server llama-gpu is up, serving registry.boundary.internal:5000/models/qwen3-0.6b-q8@sha256:8c0c9bb0ec9ef6fe27fce4313ec2aa68a6c990189a5bbb4a8c4519a3a1e6d72e
+
+$ /srv/line2/boundary/groups/a/src/scripts/gateway.sh route qwen3-0.6b-q8=llama-gpu
+== the gateway routes qwen3-0.6b-q8=llama-gpu too
+
+$ /srv/line2/boundary/groups/a/src/scripts/gpu.sh reset
+== the records service, the MCP server and the gateway's proxy restarted

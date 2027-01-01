@@ -1,0 +1,409 @@
+# HELP agentgateway_xds_message Total number of messages received (unstable).
+# TYPE agentgateway_xds_message counter
+agentgateway_xds_message_total{url="type.googleapis.com/istio.workload.Address"} 13
+agentgateway_xds_message_total{url="type.googleapis.com/agentgateway.dev.resource.Resource"} 1
+# HELP agentgateway_xds_message_bytes Total number of bytes received (unstable).
+# TYPE agentgateway_xds_message_bytes counter
+# UNIT agentgateway_xds_message_bytes bytes
+agentgateway_xds_message_bytes_total{url="type.googleapis.com/agentgateway.dev.resource.Resource"} 2039
+agentgateway_xds_message_bytes_total{url="type.googleapis.com/istio.workload.Address"} 8910
+# HELP agentgateway_config_synchronized Whether the last configuration load/reload was successful or not, being synchronized with the on-disk configuration.
+# TYPE agentgateway_config_synchronized gauge
+agentgateway_config_synchronized 1
+# HELP agentgateway_tokio_global_queue_depth number of tasks currently scheduled in the runtime’s global queue
+# TYPE agentgateway_tokio_global_queue_depth gauge
+agentgateway_tokio_global_queue_depth 0
+# HELP agentgateway_tokio_num_alive_tasks number of currently alive tasks in the runtime
+# TYPE agentgateway_tokio_num_alive_tasks gauge
+agentgateway_tokio_num_alive_tasks 5
+# HELP agentgateway_tokio_num_workers number of worker threads used by the runtime
+# TYPE agentgateway_tokio_num_workers gauge
+agentgateway_tokio_num_workers 8
+# HELP agentgateway_cgroup_usage current memory usage
+# TYPE agentgateway_cgroup_usage gauge
+agentgateway_cgroup_usage 28962816
+# HELP agentgateway_cgroup_working_set current working set
+# TYPE agentgateway_cgroup_working_set gauge
+agentgateway_cgroup_working_set 23953408
+# HELP agentgateway_cgroup_anon current anonymous usage
+# TYPE agentgateway_cgroup_anon gauge
+agentgateway_cgroup_anon 11067392
+# HELP agentgateway_cgroup_inactive_anon current inactive anonymous usage
+# TYPE agentgateway_cgroup_inactive_anon gauge
+agentgateway_cgroup_inactive_anon 10743808
+# HELP agentgateway_cgroup_active_anon current active anonymous usage
+# TYPE agentgateway_cgroup_active_anon gauge
+agentgateway_cgroup_active_anon 4096
+# HELP agentgateway_cgroup_file current file usage
+# TYPE agentgateway_cgroup_file gauge
+agentgateway_cgroup_file 16142336
+# HELP agentgateway_cgroup_file_mapped current mapped file usage
+# TYPE agentgateway_cgroup_file_mapped gauge
+agentgateway_cgroup_file_mapped 3231744
+# HELP agentgateway_cgroup_active_file current active file usage
+# TYPE agentgateway_cgroup_active_file gauge
+agentgateway_cgroup_active_file 11378688
+# HELP agentgateway_cgroup_inactive_file current inactive file usage
+# TYPE agentgateway_cgroup_inactive_file gauge
+agentgateway_cgroup_inactive_file 5009408
+# HELP agentgateway_cgroup_shmem current shmem usage
+# TYPE agentgateway_cgroup_shmem gauge
+agentgateway_cgroup_shmem 0
+# HELP agentgateway_cgroup_kernel current kernel usage
+# TYPE agentgateway_cgroup_kernel gauge
+agentgateway_cgroup_kernel 1175552
+# HELP agentgateway_cgroup_kernel_stack current kernel stack usage
+# TYPE agentgateway_cgroup_kernel_stack gauge
+agentgateway_cgroup_kernel_stack 294912
+# HELP agentgateway_cgroup_pagetables current pagetables usage
+# TYPE agentgateway_cgroup_pagetables gauge
+agentgateway_cgroup_pagetables 442368
+# HELP agentgateway_cgroup_percpu current percpu usage
+# TYPE agentgateway_cgroup_percpu gauge
+agentgateway_cgroup_percpu 520
+# HELP agentgateway_cgroup_sock current socket memory usage
+# TYPE agentgateway_cgroup_sock gauge
+agentgateway_cgroup_sock 0
+# HELP agentgateway_cgroup_slab current slab usage
+# TYPE agentgateway_cgroup_slab gauge
+agentgateway_cgroup_slab 406264
+# HELP agentgateway_cgroup_slab_reclaimable current reclaimable slab usage
+# TYPE agentgateway_cgroup_slab_reclaimable gauge
+agentgateway_cgroup_slab_reclaimable 109152
+# HELP agentgateway_cgroup_slab_unreclaimable current unreclaimable slab usage
+# TYPE agentgateway_cgroup_slab_unreclaimable gauge
+agentgateway_cgroup_slab_unreclaimable 297112
+# HELP agentgateway_cgroup_pgfault cgroup page faults
+# TYPE agentgateway_cgroup_pgfault counter
+agentgateway_cgroup_pgfault_total 7081
+# HELP agentgateway_cgroup_pgmajfault cgroup major page faults
+# TYPE agentgateway_cgroup_pgmajfault counter
+agentgateway_cgroup_pgmajfault_total 12
+# HELP agentgateway_cgroup_workingset_refault_anon anonymous workingset refaults
+# TYPE agentgateway_cgroup_workingset_refault_anon counter
+agentgateway_cgroup_workingset_refault_anon_total 0
+# HELP agentgateway_cgroup_workingset_refault_file file workingset refaults
+# TYPE agentgateway_cgroup_workingset_refault_file counter
+agentgateway_cgroup_workingset_refault_file_total 3939
+# HELP agentgateway_cgroup_workingset_activate_anon anonymous workingset activations
+# TYPE agentgateway_cgroup_workingset_activate_anon counter
+agentgateway_cgroup_workingset_activate_anon_total 0
+# HELP agentgateway_cgroup_workingset_activate_file file workingset activations
+# TYPE agentgateway_cgroup_workingset_activate_file counter
+agentgateway_cgroup_workingset_activate_file_total 2775
+# HELP agentgateway_cgroup_workingset_restore_anon anonymous workingset restores
+# TYPE agentgateway_cgroup_workingset_restore_anon counter
+agentgateway_cgroup_workingset_restore_anon_total 0
+# HELP agentgateway_cgroup_workingset_restore_file file workingset restores
+# TYPE agentgateway_cgroup_workingset_restore_file counter
+agentgateway_cgroup_workingset_restore_file_total 2775
+# HELP agentgateway_process_size size memory usage
+# TYPE agentgateway_process_size gauge
+agentgateway_process_size 0
+# HELP agentgateway_process_rss rss memory usage
+# TYPE agentgateway_process_rss gauge
+agentgateway_process_rss 46374912
+# HELP agentgateway_process_pss pss memory usage
+# TYPE agentgateway_process_pss gauge
+agentgateway_process_pss 46366720
+# HELP agentgateway_process_pss_dirty pss_dirty memory usage
+# TYPE agentgateway_process_pss_dirty gauge
+agentgateway_process_pss_dirty 11030528
+# HELP agentgateway_process_shared_clean shared_clean memory usage
+# TYPE agentgateway_process_shared_clean gauge
+agentgateway_process_shared_clean 8192
+# HELP agentgateway_process_shared_dirty shared_dirty memory usage
+# TYPE agentgateway_process_shared_dirty gauge
+agentgateway_process_shared_dirty 0
+# HELP agentgateway_process_private_clean private_clean memory usage
+# TYPE agentgateway_process_private_clean gauge
+agentgateway_process_private_clean 35336192
+# HELP agentgateway_process_private_dirty private_dirty memory usage
+# TYPE agentgateway_process_private_dirty gauge
+agentgateway_process_private_dirty 11030528
+# HELP agentgateway_process_referenced referenced memory usage
+# TYPE agentgateway_process_referenced gauge
+agentgateway_process_referenced 46338048
+# HELP agentgateway_process_anonymous anonymous memory usage
+# TYPE agentgateway_process_anonymous gauge
+agentgateway_process_anonymous 11071488
+# HELP agentgateway_process_lazy_free lazy free memory usage
+# TYPE agentgateway_process_lazy_free gauge
+agentgateway_process_lazy_free 40960
+# HELP agentgateway_process_anon_huge_pages anonymous huge pages usage
+# TYPE agentgateway_process_anon_huge_pages gauge
+agentgateway_process_anon_huge_pages 0
+# HELP agentgateway_process_shmem_huge_pages shared memory huge pages usage
+# TYPE agentgateway_process_shmem_huge_pages gauge
+agentgateway_process_shmem_huge_pages 0
+# HELP agentgateway_process_shmem_pmd_mapped shared memory pmd mapped usage
+# TYPE agentgateway_process_shmem_pmd_mapped gauge
+agentgateway_process_shmem_pmd_mapped 0
+# HELP agentgateway_process_file_pmd_mapped file pmd mapped usage
+# TYPE agentgateway_process_file_pmd_mapped gauge
+agentgateway_process_file_pmd_mapped 0
+# HELP agentgateway_process_shared_hugetlb shared hugetlb usage
+# TYPE agentgateway_process_shared_hugetlb gauge
+agentgateway_process_shared_hugetlb 0
+# HELP agentgateway_process_private_hugetlb private hugetlb usage
+# TYPE agentgateway_process_private_hugetlb gauge
+agentgateway_process_private_hugetlb 0
+# HELP agentgateway_process_swap process swap usage
+# TYPE agentgateway_process_swap gauge
+agentgateway_process_swap 0
+# HELP agentgateway_process_swap_pss process proportional swap usage
+# TYPE agentgateway_process_swap_pss gauge
+agentgateway_process_swap_pss 0
+# HELP agentgateway_process_locked process locked memory usage
+# TYPE agentgateway_process_locked gauge
+agentgateway_process_locked 0
+# HELP agentgateway_build Agentgateway build information.
+# TYPE agentgateway_build info
+agentgateway_build_info{tag="1.6.0"} 1
+# HELP agentgateway_gen_ai_client_token_usage Number of tokens used per request.
+# TYPE agentgateway_gen_ai_client_token_usage histogram
+agentgateway_gen_ai_client_token_usage_sum{gen_ai_token_type="output",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 35022.0
+agentgateway_gen_ai_client_token_usage_count{gen_ai_token_type="output",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="1.0",gen_ai_token_type="output",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 0
+agentgateway_gen_ai_client_token_usage_bucket{le="4.0",gen_ai_token_type="output",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 10
+agentgateway_gen_ai_client_token_usage_bucket{le="16.0",gen_ai_token_type="output",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 66
+agentgateway_gen_ai_client_token_usage_bucket{le="64.0",gen_ai_token_type="output",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 510
+agentgateway_gen_ai_client_token_usage_bucket{le="256.0",gen_ai_token_type="output",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 644
+agentgateway_gen_ai_client_token_usage_bucket{le="1024.0",gen_ai_token_type="output",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="4096.0",gen_ai_token_type="output",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="16384.0",gen_ai_token_type="output",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="65536.0",gen_ai_token_type="output",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="262144.0",gen_ai_token_type="output",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="1048576.0",gen_ai_token_type="output",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="4194304.0",gen_ai_token_type="output",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="16777216.0",gen_ai_token_type="output",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="67108864.0",gen_ai_token_type="output",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="+Inf",gen_ai_token_type="output",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_sum{gen_ai_token_type="input_cache_read",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 418371.0
+agentgateway_gen_ai_client_token_usage_count{gen_ai_token_type="input_cache_read",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="1.0",gen_ai_token_type="input_cache_read",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 1
+agentgateway_gen_ai_client_token_usage_bucket{le="4.0",gen_ai_token_type="input_cache_read",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 1
+agentgateway_gen_ai_client_token_usage_bucket{le="16.0",gen_ai_token_type="input_cache_read",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 1
+agentgateway_gen_ai_client_token_usage_bucket{le="64.0",gen_ai_token_type="input_cache_read",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 1
+agentgateway_gen_ai_client_token_usage_bucket{le="256.0",gen_ai_token_type="input_cache_read",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 4
+agentgateway_gen_ai_client_token_usage_bucket{le="1024.0",gen_ai_token_type="input_cache_read",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 657
+agentgateway_gen_ai_client_token_usage_bucket{le="4096.0",gen_ai_token_type="input_cache_read",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="16384.0",gen_ai_token_type="input_cache_read",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="65536.0",gen_ai_token_type="input_cache_read",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="262144.0",gen_ai_token_type="input_cache_read",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="1048576.0",gen_ai_token_type="input_cache_read",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="4194304.0",gen_ai_token_type="input_cache_read",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="16777216.0",gen_ai_token_type="input_cache_read",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="67108864.0",gen_ai_token_type="input_cache_read",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="+Inf",gen_ai_token_type="input_cache_read",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_sum{gen_ai_token_type="input",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 475645.0
+agentgateway_gen_ai_client_token_usage_count{gen_ai_token_type="input",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="1.0",gen_ai_token_type="input",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 0
+agentgateway_gen_ai_client_token_usage_bucket{le="4.0",gen_ai_token_type="input",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 0
+agentgateway_gen_ai_client_token_usage_bucket{le="16.0",gen_ai_token_type="input",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 0
+agentgateway_gen_ai_client_token_usage_bucket{le="64.0",gen_ai_token_type="input",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 0
+agentgateway_gen_ai_client_token_usage_bucket{le="256.0",gen_ai_token_type="input",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 0
+agentgateway_gen_ai_client_token_usage_bucket{le="1024.0",gen_ai_token_type="input",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 628
+agentgateway_gen_ai_client_token_usage_bucket{le="4096.0",gen_ai_token_type="input",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="16384.0",gen_ai_token_type="input",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="65536.0",gen_ai_token_type="input",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="262144.0",gen_ai_token_type="input",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="1048576.0",gen_ai_token_type="input",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="4194304.0",gen_ai_token_type="input",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="16777216.0",gen_ai_token_type="input",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="67108864.0",gen_ai_token_type="input",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_client_token_usage_bucket{le="+Inf",gen_ai_token_type="input",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+# HELP agentgateway_gen_ai_server_request_duration Duration of a generative AI request in seconds; failed operations have error_type="_OTHER" and successful operations omit the label.
+# TYPE agentgateway_gen_ai_server_request_duration histogram
+agentgateway_gen_ai_server_request_duration_sum{gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="unknown",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown",error_type="_OTHER"} 0.007318085
+agentgateway_gen_ai_server_request_duration_count{gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="unknown",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown",error_type="_OTHER"} 8
+agentgateway_gen_ai_server_request_duration_bucket{le="0.01",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="unknown",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown",error_type="_OTHER"} 8
+agentgateway_gen_ai_server_request_duration_bucket{le="0.02",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="unknown",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown",error_type="_OTHER"} 8
+agentgateway_gen_ai_server_request_duration_bucket{le="0.04",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="unknown",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown",error_type="_OTHER"} 8
+agentgateway_gen_ai_server_request_duration_bucket{le="0.08",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="unknown",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown",error_type="_OTHER"} 8
+agentgateway_gen_ai_server_request_duration_bucket{le="0.16",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="unknown",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown",error_type="_OTHER"} 8
+agentgateway_gen_ai_server_request_duration_bucket{le="0.32",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="unknown",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown",error_type="_OTHER"} 8
+agentgateway_gen_ai_server_request_duration_bucket{le="0.64",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="unknown",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown",error_type="_OTHER"} 8
+agentgateway_gen_ai_server_request_duration_bucket{le="1.28",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="unknown",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown",error_type="_OTHER"} 8
+agentgateway_gen_ai_server_request_duration_bucket{le="2.56",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="unknown",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown",error_type="_OTHER"} 8
+agentgateway_gen_ai_server_request_duration_bucket{le="5.12",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="unknown",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown",error_type="_OTHER"} 8
+agentgateway_gen_ai_server_request_duration_bucket{le="10.24",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="unknown",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown",error_type="_OTHER"} 8
+agentgateway_gen_ai_server_request_duration_bucket{le="20.48",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="unknown",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown",error_type="_OTHER"} 8
+agentgateway_gen_ai_server_request_duration_bucket{le="40.96",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="unknown",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown",error_type="_OTHER"} 8
+agentgateway_gen_ai_server_request_duration_bucket{le="81.92",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="unknown",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown",error_type="_OTHER"} 8
+agentgateway_gen_ai_server_request_duration_bucket{le="+Inf",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="unknown",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown",error_type="_OTHER"} 8
+agentgateway_gen_ai_server_request_duration_sum{gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 292.7516542690001
+agentgateway_gen_ai_server_request_duration_count{gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_server_request_duration_bucket{le="0.01",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 0
+agentgateway_gen_ai_server_request_duration_bucket{le="0.02",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 0
+agentgateway_gen_ai_server_request_duration_bucket{le="0.04",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 10
+agentgateway_gen_ai_server_request_duration_bucket{le="0.08",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 10
+agentgateway_gen_ai_server_request_duration_bucket{le="0.16",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 102
+agentgateway_gen_ai_server_request_duration_bucket{le="0.32",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 453
+agentgateway_gen_ai_server_request_duration_bucket{le="0.64",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 541
+agentgateway_gen_ai_server_request_duration_bucket{le="1.28",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 625
+agentgateway_gen_ai_server_request_duration_bucket{le="2.56",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 646
+agentgateway_gen_ai_server_request_duration_bucket{le="5.12",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_server_request_duration_bucket{le="10.24",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_server_request_duration_bucket{le="20.48",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_server_request_duration_bucket{le="40.96",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_server_request_duration_bucket{le="81.92",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_gen_ai_server_request_duration_bucket{le="+Inf",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+# HELP agentgateway_substrate_request_parking_active Number of requests waiting for a Substrate actor to become routable.
+# TYPE agentgateway_substrate_request_parking_active gauge
+agentgateway_substrate_request_parking_active 0
+# HELP agentgateway_requests The total number of HTTP requests sent.
+# TYPE agentgateway_requests counter
+agentgateway_requests_total{backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_requests_total{backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 12
+agentgateway_requests_total{backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+# HELP agentgateway_cost_catalog_lookups Total number of model cost catalog lookups by resolution status.
+# TYPE agentgateway_cost_catalog_lookups counter
+agentgateway_cost_catalog_lookups_total{status="Missing",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="granite-4.1-8b",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_cost_catalog_lookups_total{status="Missing",gen_ai_operation_name="chat",gen_ai_system="custom",gen_ai_request_model="granite-4.1-8b",gen_ai_response_model="unknown",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+# HELP agentgateway_downstream_connections The total number of downstream connections established.
+# TYPE agentgateway_downstream_connections counter
+agentgateway_downstream_connections_total{bind="8080/gateway/models",gateway="unknown",listener="unknown",protocol="http"} 683
+# HELP agentgateway_downstream_connections_shed Total downstream connections closed by the active connection limit.
+# TYPE agentgateway_downstream_connections_shed counter
+agentgateway_downstream_connections_shed_total{bind="8080/gateway/models"} 0
+# HELP agentgateway_requests_shed Total downstream requests rejected by the in-flight request limit.
+# TYPE agentgateway_requests_shed counter
+agentgateway_requests_shed_total{bind="8080/gateway/models"} 0
+# HELP agentgateway_response_bytes Total HTTP response bytes received.
+# TYPE agentgateway_response_bytes counter
+# UNIT agentgateway_response_bytes bytes
+agentgateway_response_bytes_total{backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 228
+agentgateway_response_bytes_total{backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 591247
+agentgateway_response_bytes_total{backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 2103
+# HELP agentgateway_request_duration_seconds Duration of HTTP requests (seconds).
+# TYPE agentgateway_request_duration_seconds histogram
+# UNIT agentgateway_request_duration_seconds seconds
+agentgateway_request_duration_seconds_sum{backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 0.0018303569999999995
+agentgateway_request_duration_seconds_count{backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 12
+agentgateway_request_duration_seconds_bucket{le="0.001",backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 12
+agentgateway_request_duration_seconds_bucket{le="0.005",backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 12
+agentgateway_request_duration_seconds_bucket{le="0.01",backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 12
+agentgateway_request_duration_seconds_bucket{le="0.025",backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 12
+agentgateway_request_duration_seconds_bucket{le="0.05",backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 12
+agentgateway_request_duration_seconds_bucket{le="0.1",backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 12
+agentgateway_request_duration_seconds_bucket{le="0.25",backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 12
+agentgateway_request_duration_seconds_bucket{le="0.5",backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 12
+agentgateway_request_duration_seconds_bucket{le="1.0",backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 12
+agentgateway_request_duration_seconds_bucket{le="2.5",backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 12
+agentgateway_request_duration_seconds_bucket{le="5.0",backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 12
+agentgateway_request_duration_seconds_bucket{le="10.0",backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 12
+agentgateway_request_duration_seconds_bucket{le="30.0",backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 12
+agentgateway_request_duration_seconds_bucket{le="80.0",backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 12
+agentgateway_request_duration_seconds_bucket{le="+Inf",backend="unknown",protocol="http",method="POST",status="429",reason="RateLimit",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 12
+agentgateway_request_duration_seconds_sum{backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 292.7516542690001
+agentgateway_request_duration_seconds_count{backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_request_duration_seconds_bucket{le="0.001",backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 0
+agentgateway_request_duration_seconds_bucket{le="0.005",backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 0
+agentgateway_request_duration_seconds_bucket{le="0.01",backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 0
+agentgateway_request_duration_seconds_bucket{le="0.025",backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+agentgateway_request_duration_seconds_bucket{le="0.05",backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 10
+agentgateway_request_duration_seconds_bucket{le="0.1",backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 10
+agentgateway_request_duration_seconds_bucket{le="0.25",backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 380
+agentgateway_request_duration_seconds_bucket{le="0.5",backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 503
+agentgateway_request_duration_seconds_bucket{le="1.0",backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 599
+agentgateway_request_duration_seconds_bucket{le="2.5",backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 646
+agentgateway_request_duration_seconds_bucket{le="5.0",backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_request_duration_seconds_bucket{le="10.0",backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_request_duration_seconds_bucket{le="30.0",backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_request_duration_seconds_bucket{le="80.0",backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_request_duration_seconds_bucket{le="+Inf",backend="inference/llama-gpu",protocol="llm",method="POST",status="200",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 663
+agentgateway_request_duration_seconds_sum{backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 0.007318085
+agentgateway_request_duration_seconds_count{backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+agentgateway_request_duration_seconds_bucket{le="0.001",backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 7
+agentgateway_request_duration_seconds_bucket{le="0.005",backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+agentgateway_request_duration_seconds_bucket{le="0.01",backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+agentgateway_request_duration_seconds_bucket{le="0.025",backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+agentgateway_request_duration_seconds_bucket{le="0.05",backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+agentgateway_request_duration_seconds_bucket{le="0.1",backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+agentgateway_request_duration_seconds_bucket{le="0.25",backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+agentgateway_request_duration_seconds_bucket{le="0.5",backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+agentgateway_request_duration_seconds_bucket{le="1.0",backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+agentgateway_request_duration_seconds_bucket{le="2.5",backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+agentgateway_request_duration_seconds_bucket{le="5.0",backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+agentgateway_request_duration_seconds_bucket{le="10.0",backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+agentgateway_request_duration_seconds_bucket{le="30.0",backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+agentgateway_request_duration_seconds_bucket{le="80.0",backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+agentgateway_request_duration_seconds_bucket{le="+Inf",backend="inference/llama-gpu",protocol="llm",method="POST",status="500",reason="Upstream",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+# HELP agentgateway_request_processing_seconds Duration from receiving an HTTP request to sending the primary outbound call (seconds).
+# TYPE agentgateway_request_processing_seconds histogram
+# UNIT agentgateway_request_processing_seconds seconds
+agentgateway_request_processing_seconds_sum{backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 0.1354642509999998
+agentgateway_request_processing_seconds_count{backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 671
+agentgateway_request_processing_seconds_bucket{le="0.00005",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 0
+agentgateway_request_processing_seconds_bucket{le="0.0001",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 0
+agentgateway_request_processing_seconds_bucket{le="0.00025",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 650
+agentgateway_request_processing_seconds_bucket{le="0.0005",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 669
+agentgateway_request_processing_seconds_bucket{le="0.001",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 670
+agentgateway_request_processing_seconds_bucket{le="0.0025",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 670
+agentgateway_request_processing_seconds_bucket{le="0.005",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 671
+agentgateway_request_processing_seconds_bucket{le="0.01",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 671
+agentgateway_request_processing_seconds_bucket{le="0.05",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 671
+agentgateway_request_processing_seconds_bucket{le="0.25",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 671
+agentgateway_request_processing_seconds_bucket{le="+Inf",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 671
+# HELP agentgateway_response_processing_seconds Duration from receiving the primary outbound response to sending the HTTP response (seconds).
+# TYPE agentgateway_response_processing_seconds histogram
+# UNIT agentgateway_response_processing_seconds seconds
+agentgateway_response_processing_seconds_sum{backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 0.04733640899999999
+agentgateway_response_processing_seconds_count{backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 671
+agentgateway_response_processing_seconds_bucket{le="0.00005",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 8
+agentgateway_response_processing_seconds_bucket{le="0.0001",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 643
+agentgateway_response_processing_seconds_bucket{le="0.00025",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 671
+agentgateway_response_processing_seconds_bucket{le="0.0005",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 671
+agentgateway_response_processing_seconds_bucket{le="0.001",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 671
+agentgateway_response_processing_seconds_bucket{le="0.0025",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 671
+agentgateway_response_processing_seconds_bucket{le="0.005",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 671
+agentgateway_response_processing_seconds_bucket{le="0.01",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 671
+agentgateway_response_processing_seconds_bucket{le="0.05",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 671
+agentgateway_response_processing_seconds_bucket{le="0.25",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 671
+agentgateway_response_processing_seconds_bucket{le="+Inf",backend="inference/llama-gpu",bind="8080/gateway/models",gateway="gateway/models",listener="http",route="gateway/llama-gpu",route_rule="unknown"} 671
+# HELP agentgateway_downstream_received_bytes Total TCP bytes received per connection labels.
+# TYPE agentgateway_downstream_received_bytes counter
+# UNIT agentgateway_downstream_received_bytes bytes
+agentgateway_downstream_received_bytes_total{bind="8080/gateway/models",gateway="unknown",listener="unknown",protocol="http"} 2794414
+# HELP agentgateway_downstream_sent_bytes Total TCP bytes transmitted per connection labels.
+# TYPE agentgateway_downstream_sent_bytes counter
+# UNIT agentgateway_downstream_sent_bytes bytes
+agentgateway_downstream_sent_bytes_total{bind="8080/gateway/models",gateway="unknown",listener="unknown",protocol="http"} 796677
+# HELP agentgateway_upstream_connect_duration_seconds Duration to establish upstream connection (seconds).
+# TYPE agentgateway_upstream_connect_duration_seconds histogram
+# UNIT agentgateway_upstream_connect_duration_seconds seconds
+agentgateway_upstream_connect_duration_seconds_sum{transport="plaintext"} 0.0035766260000000005
+agentgateway_upstream_connect_duration_seconds_count{transport="plaintext"} 15
+agentgateway_upstream_connect_duration_seconds_bucket{le="0.0005",transport="plaintext"} 14
+agentgateway_upstream_connect_duration_seconds_bucket{le="0.0015",transport="plaintext"} 15
+agentgateway_upstream_connect_duration_seconds_bucket{le="0.0043",transport="plaintext"} 15
+agentgateway_upstream_connect_duration_seconds_bucket{le="0.0126",transport="plaintext"} 15
+agentgateway_upstream_connect_duration_seconds_bucket{le="0.0368",transport="plaintext"} 15
+agentgateway_upstream_connect_duration_seconds_bucket{le="0.108",transport="plaintext"} 15
+agentgateway_upstream_connect_duration_seconds_bucket{le="0.316",transport="plaintext"} 15
+agentgateway_upstream_connect_duration_seconds_bucket{le="0.924",transport="plaintext"} 15
+agentgateway_upstream_connect_duration_seconds_bucket{le="2.71",transport="plaintext"} 15
+agentgateway_upstream_connect_duration_seconds_bucket{le="8.0",transport="plaintext"} 15
+agentgateway_upstream_connect_duration_seconds_bucket{le="+Inf",transport="plaintext"} 15
+# HELP agentgateway_upstream_call_duration_seconds Duration of outbound calls made by agentgateway (seconds).
+# TYPE agentgateway_upstream_call_duration_seconds histogram
+# UNIT agentgateway_upstream_call_duration_seconds seconds
+agentgateway_upstream_call_duration_seconds_sum{kind="Primary",subtype="Llm"} 292.56616775999978
+agentgateway_upstream_call_duration_seconds_count{kind="Primary",subtype="Llm"} 671
+agentgateway_upstream_call_duration_seconds_bucket{le="0.001",kind="Primary",subtype="Llm"} 7
+agentgateway_upstream_call_duration_seconds_bucket{le="0.005",kind="Primary",subtype="Llm"} 8
+agentgateway_upstream_call_duration_seconds_bucket{le="0.01",kind="Primary",subtype="Llm"} 8
+agentgateway_upstream_call_duration_seconds_bucket{le="0.025",kind="Primary",subtype="Llm"} 16
+agentgateway_upstream_call_duration_seconds_bucket{le="0.05",kind="Primary",subtype="Llm"} 18
+agentgateway_upstream_call_duration_seconds_bucket{le="0.1",kind="Primary",subtype="Llm"} 18
+agentgateway_upstream_call_duration_seconds_bucket{le="0.25",kind="Primary",subtype="Llm"} 389
+agentgateway_upstream_call_duration_seconds_bucket{le="0.5",kind="Primary",subtype="Llm"} 511
+agentgateway_upstream_call_duration_seconds_bucket{le="1.0",kind="Primary",subtype="Llm"} 607
+agentgateway_upstream_call_duration_seconds_bucket{le="2.5",kind="Primary",subtype="Llm"} 654
+agentgateway_upstream_call_duration_seconds_bucket{le="5.0",kind="Primary",subtype="Llm"} 671
+agentgateway_upstream_call_duration_seconds_bucket{le="10.0",kind="Primary",subtype="Llm"} 671
+agentgateway_upstream_call_duration_seconds_bucket{le="30.0",kind="Primary",subtype="Llm"} 671
+agentgateway_upstream_call_duration_seconds_bucket{le="80.0",kind="Primary",subtype="Llm"} 671
+agentgateway_upstream_call_duration_seconds_bucket{le="+Inf",kind="Primary",subtype="Llm"} 671
+# EOF
